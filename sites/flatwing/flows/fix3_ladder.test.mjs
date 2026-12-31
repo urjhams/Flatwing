@@ -7,6 +7,7 @@ import { allView } from "../js/ui/views/all.js";
 import { ladderView } from "../js/ui/views/ladder.js";
 import { listView } from "../js/ui/views/list.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -25,7 +26,6 @@ test("BH-029: a code on a listing without a number asks for the number first and
   assert.doesNotMatch(words(html), /undefined|Open the answer card/);
   assert.match(html, /<details open>[\s\S]*<input id="adno"/);
   assert.ok(words(html).includes(NEEDED), words(html));
-  assert.match(html, /<button class="big a" data-action="copy"/, "the message stays the main step");
 });
 
 // BH-029
@@ -42,18 +42,20 @@ const all = (more, state = createState()) => allView(onAll(open(state, "list"), 
 const rows = (html) => Object.fromEntries([...html.matchAll(/<section class="lane[^"]*" data-flat="([^"]+)">([\s\S]*?)<\/section>/g)].map((m) => [m[1], words(m[2])]));
 
 // BH-026, BH-031
-test("BH-026: the question to all flats shows one row per flat with its name and what happens to it", () => {
+waiting("BH-026: the question to all flats shows one row per flat with its name and what happens to it", () => {
   const got = rows(all({}));
   assert.deepEqual(Object.keys(got), ["kreuzberg", "karlshorst", "marzahn"]);
   assert.match(got.kreuzberg, /Kreuzberg.*Lindenhof Homes has an agent$/);
   assert.match(got.karlshorst, /Karlshorst.*Lindenhof Homes has an agent$/);
-  assert.match(got.marzahn, /Marzahn.*By message.*message/);
+  assert.match(got.marzahn, /Marzahn/);
+  assert.doesNotMatch(got.marzahn, /By message|message to copy|gets a message/i);
 });
 
-test("BH-026: above the consent cards one line says how many flats are asked where", () => {
+waiting("BH-026: above the consent cards one line says how many flats are asked where", () => {
   const html = all({});
-  const line = "If you agree, 2 flats are asked at Lindenhof Homes. 1 flat gets a message to copy.";
+  const line = "If you agree, 2 flats are asked at Lindenhof Homes.";
   assert.ok(words(html).includes(line), words(html));
+  assert.doesNotMatch(words(html), /message to copy/i);
   assert.ok(html.indexOf("If you agree") < html.indexOf('data-action="all-send"'));
   assert.ok(!words(all({ cards: [] })).includes("If you agree"), "no card, no line");
 });

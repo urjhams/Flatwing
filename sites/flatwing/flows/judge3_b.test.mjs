@@ -5,11 +5,12 @@ import { test } from "node:test";
 import { read_reply } from "../js/reply.js";
 import { readFileSync } from "node:fs";
 import { isClear } from "../js/ladder.js";
-import { createState, addText, openFit, siteSaid, replied, checkFlat } from "../js/ui/store.js";
+import { createState, openFit, siteSaid, replied, checkFlat } from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { ownerView } from "../js/ui/views/owner.js";
 import { allView } from "../js/ui/views/all.js";
 import { KARL, soon, until, visit } from "./remembered_page.mjs";
+import { addText } from "./see_flat.mjs";
 
 const pets = (text) => read_reply(text, { flat: "x", fact: "pets", date: "2026-12-26" }).settle?.value;
 

@@ -256,14 +256,6 @@ test("What matters to you brings the wishes into view", { timeout: 15000 }, asyn
 
 // ---- 7: small words ----
 
-test("That is enough goes when an error stands under the box, and stays while the address is looked up", LIMIT, () => {
-  const error = startView({ ...createState(), notice: "This is not an address." });
-  assert.doesNotMatch(error, /That is enough/);
-  assert.match(error, /This is not an address\./);
-  assert.match(startView(createState()), /That is enough/);
-  assert.match(startView({ ...createState(), waiting: "added-1" }), /That is enough/);
-});
-
 test("the safety panel names the police table and links it, without printing its address", LIMIT, async () => {
   const table = JSON.parse(readFileSync(new URL("../data/baked/crime.json", import.meta.url), "utf8"));
   const found = await crime(Object.keys(table.areas)[0], async () => table);

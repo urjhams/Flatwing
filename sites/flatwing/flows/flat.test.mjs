@@ -14,12 +14,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { bySide } from "../tests/noise_sun.mjs";
 import { readFileSync } from "node:fs";
-import { createState, addText, found, open, answer, dismiss } from "../js/ui/store.js";
+import { createState, found, open, answer, dismiss } from "../js/ui/store.js";
 import { settle } from "../js/settle.js";
 import { icon } from "../../../prototype/icons.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { tileWords } from "../js/ui/views/city.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { addText } from "./see_flat.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -230,8 +231,7 @@ test("in the running page a press opens the panel and close shuts it", async (t)
 
   const click = (b) => listeners.click({ target: { closest: () => ({ dataset: Object.fromEntries([...b.attrs.matchAll(/data-([a-z]+)="([^"]*)"/g)].map(([, k, v]) => [k, v])) }) } });
   const shown = () => elements.pages.innerHTML;
-  const kreuzberg = buttons(elements.land.innerHTML).find((b) => attr(b, "data-id") === "kreuzberg");
-  click(kreuzberg);
+  click({ attrs: 'data-action="open" data-id="kreuzberg"' }); // the start page need not have a tile for it
   click(tile(shown(), "Night noise"));
   assert.match(words(panelOf(shown())), /39 ?dB/, "the night panel is on the flat's page");
   const close = buttons(panelOf(shown())).find((b) => /close/i.test(`${b.label} ${b.text}`));

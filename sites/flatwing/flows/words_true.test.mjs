@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
 import { noPlaceholders } from "../js/ui/assistant.js";
-import { addText, createState, onDesk, openFit, open } from "../js/ui/store.js";
+import { createState, onDesk, openFit, open } from "../js/ui/store.js";
 import { directory } from "../js/directory.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { cityPanel } from "../js/ui/views/city.js";
@@ -19,6 +19,8 @@ import { replied } from "../js/ui/store.js";
 import { listView } from "../js/ui/views/list.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { startView } from "../js/ui/views/start.js";
+import { addText } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const LIMIT = { timeout: 8_000 };
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -218,11 +220,11 @@ test("the technical details hold one request, and say what its short name stands
   assert.match(lines, /"genuine" is the request's name for your question: really on offer\?[\s\S]*Exactly as sent: ask_owner \{"flat":"marzahn","fact":"genuine"\}$/);
 });
 
-test("the start screen's foot and the technical details lead builders to the four tools", LIMIT, (t) => {
+waiting("More on the start screen and the technical details lead builders to the four tools (BH-265)", LIMIT, (t) => {
   connect({ get: () => createState() });
   t.after(() => connect(null));
   const start = startView(createState());
-  assert.match(start, new RegExp(`<a class="builders" href="${TOOLS_PAGE}" target="_blank" rel="noopener noreferrer">For builders: four tools you can reuse</a><div class="device">`));
+  assert.match(start, new RegExp(`<summary[^>]*>More\\b[\\s\\S]*<a class="builders" href="${TOOLS_PAGE}" target="_blank" rel="noopener noreferrer">For builders: four tools you can reuse</a>[\\s\\S]*</details>`), "inside More");
   const link = details(t, "ask_owner", { flat: "marzahn", fact: "pets" }).flatMap((c) => c.children ?? []).find((c) => c.tag === "a");
   assert.deepEqual([link.href, link.textContent, link.target, link.rel], [TOOLS_PAGE, "For builders: four tools you can reuse", "_blank", "noopener noreferrer"]);
 });

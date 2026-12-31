@@ -264,20 +264,6 @@ test("the guide has one short sentence about a street that is not calculated", (
   for (const file of ["flatwing.hocon", "flatwing.network.json"]) assert.ok(readFileSync(new URL(`../${file}`, import.meta.url), "utf8").includes(said), file);
 });
 
-// BH-010, D-020
-test("the message can ask about the night noise and the bedroom side, in German with its meaning, without a figure", async () => {
-  const { german, meaning } = write_message({ ref: "WS-103" }, "night");
-  assert.match(german, /nachts/); assert.match(german, /Schlafzimmer zum Hof oder zur Straße/); assert.match(german, /WS-103/);
-  assert.match(meaning, /at night/); assert.match(meaning, /bedroom/);
-  assert.doesNotMatch(`${german} ${meaning}`.replaceAll("WS-103", ""), /dB|Dezibel|decibel|\d\d/);
-  const wrote = [], actions = new Map(), state = createState();
-  registerActions({ register: (a) => actions.set(a.name, a) });
-  connect({ get: () => state, update: () => {}, wrote: (list) => wrote.push(...list) });
-  try { assert.match((await inTime(actions.get("write_message").execute({ flat: "marzahn", question: "night" }))).german, /nachts/); } finally { connect(null); }
-  assert.equal(wrote[0].written, false, "one of the fixed questions, not the assistant's own words");
-  assert.match(JSON.stringify(actions.get("write_message").inputSchema), /night/);
-});
-
 /* Hints from OpenStreetMap */
 
 const BAKED = { date: "2026-12-25", bars: [["bar", 10, 0], ["pub", 0, 90], ["pub", 0, -99], ["nightclub", 50, 50], ["bar", 101, 0]], cobbles: { "Weserstraße": [[-50, 20, 100, 0]], "Fuldastraße": [[0, 5, 0, 9]], "Sonnenallee": [[0, 70, 90, 0]] } };

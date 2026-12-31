@@ -116,49 +116,6 @@ function panel(t, { refuses = false } = {}) {
 }
 const GERMAN = "Guten Tag, ich habe eine Frage zur Wohnung WS-103: Sind Haustiere erlaubt? Bitte antworten Sie so: 1 = ja, 2 = nein. Viele Grüße";
 
-// BH-010
-test("a message the assistant asked for stands under its answer with its meaning and a copy button", LIMIT, async (t) => {
-  pageIn(t, createState());
-  const { answers, copied, end, shown } = panel(t);
-  answers.begin("Is my cat allowed in Marzahn?");
-  await run("write_message", { flat: "marzahn", question: "pets" });
-  await run("write_message", { flat: "marzahn", question: "pets" });
-  end("Marzahn has no company to ask. Send this message.");
-  assert.match(shown().textContent, /^Marzahn has no company to ask\. Send this message\. The free AI model: +it wrote these words\. It can be wrong\. Message for Marzahn Guten Tag/);
-  assert.equal(shown().all("p").filter((p) => p.textContent === GERMAN).length, 1, "once, also when it was written twice");
-  assert.match(shown().textContent, /Hello, I have a question about flat WS-103: Are pets allowed\?/);
-  const [button, ...more] = shown().all("button");
-  assert.equal(button.textContent, "Copy the message");
-  assert.deepEqual(more, []);
-  await button.handlers.click();
-  assert.deepEqual(copied, [GERMAN]);
-  assert.match(shown().textContent, /Message copied$/);
-});
-
-// BH-010
-test("a message that the answer already quotes is not shown twice, and keeps its meaning and its button", LIMIT, async (t) => {
-  pageIn(t, createState());
-  const { answers, end, shown } = panel(t, { refuses: true });
-  answers.begin("Is my cat allowed in Marzahn?");
-  await run("write_message", { flat: "marzahn", question: "pets" });
-  end(`Send this: ${GERMAN.replace(" Bitte", "\n Bitte")}`);
-  assert.equal(shown().textContent.split("Guten Tag").length, 2, shown().textContent);
-  assert.match(shown().textContent, /Hello, I have a question about flat WS-103/);
-  await shown().all("button")[0].handlers.click();
-  assert.match(shown().textContent, /I could not copy it\. Select the message and copy it\.$/);
-});
-
-test("the panel shows a message only while its own question runs, and none for a flat with only an address", LIMIT, async (t) => {
-  const page = pageIn(t, addText(createState(), "Turmstraße 21, 10559 Berlin"));
-  const { answers, end, shown } = panel(t);
-  answers.begin("Which flat is first?");
-  await run("write_message", { flat: page.state.flats.at(-1).id, question: "pets" }); // D-015: there is no owner yet
-  end("Kreuzberg.");
-  await run("write_message", { flat: "marzahn", question: "pets" }); // another agent, later
-  answers.paint();
-  assert.equal(shown().textContent, "Kreuzberg.");
-});
-
 // ---- 3. a question for flats with and without a company ----
 /** The real page with a stand-in company that knows WS-101 only, or stays away; the visitor presses "Send it". */
 async function asked(t, name, args) {
@@ -201,13 +158,4 @@ test("the note that only red flats are left has a bold headline, as the other no
   const state = createState();
   const html = listView({ ...state, at: "list", flats: state.flats.map((f) => ({ ...f, text: red })) });
   assert.match(html, /<div class="note"><b>Don't pay and don't send your ID<\/b><p>Every flat left here has a red warning, so none of them is first\.<\/p><\/div>/);
-});
-
-test("while the start screen offers the assistant, the note about an address is hidden, and only that one (guards the rule text only)", LIMIT, () => {
-  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
-  assert.match(css, /#land:has\(>#free-words:not\(:empty\)\)>#enough\{display:none\}/);
-  const html = startView({ ...createState(), history: [{}] });
-  assert.match(html, /<p class="asked" id="free-words"[^>]*><\/p>/, "empty until a question is in the box, so an address keeps the note");
-  assert.match(html, /<p class="enough" id="enough">That is enough\./);
-  assert.equal(html.match(/id="enough"/g).length, 1, "what Start over does stays");
 });

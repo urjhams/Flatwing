@@ -87,15 +87,6 @@ test("Go again with a floor for an address that is still looked up gives that fl
 
 const words = (html) => html.replace(/<[^>]*>/g, " ");
 
-// No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
-test("one sentence at Start over says it forgets the houses, and when they go without it", LIMIT, () => {
-  const note = /Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after 30 days\./;
-  const kept = startView({ ...createState(), kept: true });
-  assert.match(words(kept), note);
-  assert.ok(kept.indexOf('data-action="restart"') < kept.search(note), "at the button");
-  assert.doesNotMatch(words(startView(createState())), /30 days/, "nothing kept, nothing said");
-});
-
 // BH-022
 test("on a phone, a status at the box brings a shade of the night behind the start's text", LIMIT, () => {
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, "");

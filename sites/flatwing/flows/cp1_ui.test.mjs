@@ -8,11 +8,12 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { El, soon, stand, visit } from "./remembered_page.mjs";
 import { planView, takePlan, turnPlan, withPlan } from "../js/ui/plan.js";
-import { addText, createState, open, openPanel } from "../js/ui/store.js";
+import { createState, open, openPanel } from "../js/ui/store.js";
 import { cityPanel } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { ASK_FREE } from "../js/ui/views/start.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
+import { addText, seeing } from "./see_flat.mjs";
 
 const LIMIT = { timeout: 20_000 };
 const CSS = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
@@ -404,8 +405,7 @@ async function running(t) {
   /** A listing typed into the box: a flat of his own, which has no rooms yet. */
   const add = async (text) => {
     get("q").value = text;
-    await listeners.submit({ target: {}, preventDefault() {} });
-    await soon();
+    await seeing(async () => { await listeners.submit({ target: {}, preventDefault() {} }); await soon(); });
   };
   return { press, add, until, host, html: () => get("pages").innerHTML };
 }

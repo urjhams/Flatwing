@@ -8,9 +8,11 @@ import { registerActions } from "../agents/site-actions.js";
 import { approve, connect, page } from "../agents/page_link.js";
 import { partners } from "../js/ui/partners.js";
 import { openPage as openRealPage } from "../tests/conversations/harness.mjs";
-import { addText, checkFlat, createState, found, hardSign, open, ranking, removeFlat, routeOf, undo } from "../js/ui/store.js";
+import { checkFlat, createState, found, hardSign, open, ranking, removeFlat, routeOf, undo } from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { startView } from "../js/ui/views/start.js";
+import { addText } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const LIMIT = { timeout: 5_000 };
 const DAY = "2026-12-22";
@@ -209,19 +211,14 @@ test("with only red and ruled-out flats left, no notice calls a red flat first",
 
 // ---- 6. the start for a returning visitor ----
 // BH-022
-test("the start's headline rests where it does on a first visit: Your flats and Start over take their room below (guards the rule text only)", LIMIT, () => {
+waiting("the headline rests where it does on a first visit, with and without the row Continue with your flats (BH-263)", LIMIT, () => {
   const added = addText(createState(), "Oranienstraße 25, 10999 Berlin");
   const back = startView({ ...added, at: null, waiting: null });
-  const block = /<div class="yours">([\s\S]*?)<\/div><\/div>$/.exec(back);
-  assert.ok(block, "the block is the last thing of the start, on its own");
-  for (const words of ['data-action="list">Your flats', 'data-action="restart">Start over', "Start over forgets"]) assert.ok(block[1].includes(words), words);
-  // "Forget everything on this device" stands out of the flow in the same place, also on a first visit.
-  const first = startView(createState()).replace(/<div class="device">[\s\S]*?<\/div>/, "");
-  assert.doesNotMatch(first, /class="yours"/);
-  assert.equal(back.replace(block[0], "</div>"), first.replace(/$/, ""), "all above the block is the first visit's");
-  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
-  const round = css.slice(css.indexOf("/* review 17 round 3 */"));
-  // Out of the flow, under the last thing of a first visit: it moves nothing above it, and the start scrolls to it.
-  assert.match(round, /\.tries\{position:relative\}/);
-  assert.match(round, /\.tries \.yours\{position:absolute;top:100%;left:0;right:0;/);
+  const row = /Continue with your 1 flat\b/;
+  assert.match(back, row);
+  assert.doesNotMatch(back, /data-action="restart"/, "no Start over block");
+  const first = startView(createState());
+  const above = (html) => html.slice(0, html.indexOf('id="ask-bar"'));
+  assert.equal(above(back), above(first), "the headline stands on the same as on a first visit");
+
 });

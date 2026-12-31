@@ -264,30 +264,6 @@ async function written(t, question, meaning) {
   return { out, block: host.children.at(-1) };
 }
 
-// BH-010
-test("a message that is not one of the fixed questions says that the assistant wrote it, above the text, with its meaning under it", LIMIT, async (t) => {
-  // Changed by the review of pull request 20: an own question about money is refused, so this one asks about the kitchen
-  const own = "Ist eine Einbauküche dabei?";
-  const meaning = "Is there a fitted kitchen?"; // Changed by review 17 round 4: an own question carries its English meaning
-  const { out, block } = await written(t, own, meaning);
-  const lines = block.children.map((c) => c.textContent);
-  const at = lines.indexOf(out.german);
-  assert.ok(at > 0, "the German text stands in the block, also where the answer quotes it");
-  assert.equal(lines[at - 1], LABEL);
-  // Changed by the review of pull request 20: a line that names the English as the assistant's claim stands between them
-  assert.equal(lines[at + 1], "What the assistant says this means. Not a checked translation.");
-  assert.match(lines[at + 2], /^Hello, I have a question about flat /);
-  assert.ok(lines[at + 2].includes(meaning), "the English meaning stands under the German words");
-  assert.doesNotMatch(lines[at + 2], /Your own question/);
-});
-
-// BH-010
-test("a fixed question keeps its look", LIMIT, async (t) => {
-  const { out, block } = await written(t, "pets");
-  assert.deepEqual(block.children.map((c) => c.textContent).slice(0, 3), ["Message for Marzahn", out.meaning, "Copy the message"]);
-  assert.ok(!block.textContent.includes(LABEL));
-});
-
 // ---- 5. one line that asks for money or an ID ----
 // BH-035
 test("a line with an amount and a demand to pay or to send an ID is read by the page's own checks", LIMIT, () => {

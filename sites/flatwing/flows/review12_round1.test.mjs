@@ -100,12 +100,6 @@ test("without browser storage, or with one that never answers, forgetting does n
   assert.equal(await kept.forget({ store: { delete: () => new Promise(() => {}) } }), false);
 });
 
-test("where Start over is offered, the page says that it also forgets the looked-up houses", () => {
-  const note = /Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after 30 days\./;
-  assert.doesNotMatch(words(startView(createState())), note, "no button, no sentence");
-  assert.match(words(startView(addText(createState(), "Turmstr. 21, 10559 Berlin"))), note);
-});
-
 // No behavior in BEHAVIORS.md fits: whose walls a figure was calculated for.
 test("night noise taken from the house next door says so, and how far that is, to an agent", LIMIT, async (t) => {
   const actions = new Map();

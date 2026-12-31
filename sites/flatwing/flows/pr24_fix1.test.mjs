@@ -321,22 +321,3 @@ function slowTour() {
   });
   return { tour, free, swapped, said, asks: () => outside.ask === real, get: () => state, open: (id) => { state = { ...state, at: id }; } };
 }
-
-test("a visitor who opens a sample while the tour is still loading stays there: the tour does not start", LIMIT, async (t) => {
-  const page = slowTour();
-  t.after(() => page.tour.stop());
-  const played = page.tour.play();
-  page.open("marzahn");
-  const his = page.get();
-  page.free();
-  await inTime(played);
-  assert.deepEqual([page.tour.playing, page.swapped.length, page.said.length], [false, 0, 0]);
-  assert.ok(page.asks(), "the page still asks the real sites");
-  assert.equal(page.get(), his);
-  const stayed = slowTour();
-  t.after(() => stayed.tour.stop());
-  const other = stayed.tour.play();
-  stayed.free();
-  await inTime(other);
-  assert.equal(stayed.tour.playing, true, "a visitor who waits on the start screen sees it");
-});

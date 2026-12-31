@@ -8,6 +8,8 @@ import { AssistantMount } from "../js/ui/assistant.js";
 import { hear } from "../js/ui/heard.js";
 import { addText, answerTwin, createState, found, listed, open, openReply, removeFlat } from "../js/ui/store.js";
 import { ladderView } from "../js/ui/views/ladder.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { noMessage } from "./viewing.mjs";
 
 const at = (id) => open(createState(), id);
 const all = () => at("list");
@@ -154,13 +156,13 @@ test("a second flat of one address gets a name that no flat has, also after the 
 });
 
 // C3, C4
-test("while Right? waits, Yes is the one amber button and the reply's words are 17 px", () => {
+waiting("while Right? waits, Yes is the one amber button and the reply's words are 17 px (BH-274)", () => {
   const state = openReply(createState(), "marzahn", "pets");
   const flat = state.flats.find((f) => f.id === "marzahn");
   const waits = { ...state, heard: { flat: "marzahn", fact: "pets", reply: "Katzen gerne", value: "yes", words: "gerne", date: "2026-12-26" } };
-  assert.match(ladderView(state, flat), /class="big a" data-action="copy"/);
+  noMessage(ladderView(state, flat));
   const html = ladderView(waits, flat);
-  assert.match(html, /class="big q" data-action="copy"/);
+  noMessage(html);
   assert.equal(html.match(/class="big a"/g).length, 1);
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").split("/* review 31, round 2 */")[1];
   assert.match(css, /\.pan \.heard>p,\.pan \.heard>p\.src\{font-size:17px!important\}/);

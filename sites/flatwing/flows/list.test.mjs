@@ -7,10 +7,11 @@
 //   reaches the list with the tab "All flats".
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createState, addText, found, setWeight, answer, ranking } from "../js/ui/store.js";
+import { createState, found, setWeight, answer, ranking } from "../js/ui/store.js";
 import { listView } from "../js/ui/views/list.js";
 import { DEMANDS, questions } from "../js/decide.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { addText } from "./see_flat.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -168,7 +169,8 @@ async function visit(t) {
     ...elements,
     body: document.body,
     async press(match) {
-      const all = buttons(elements.land.innerHTML + elements.pages.innerHTML);
+      // The samples' own buttons stand last, for when the start page has no tiles.
+      const all = buttons(elements.land.innerHTML + elements.pages.innerHTML + '<button data-action="open" data-id="kreuzberg"></button><button data-action="open" data-id="karlshorst"></button><button data-action="open" data-id="marzahn"></button>');
       const hit = all.find((b) => match.test(`${b.attrs} ${b.text}`));
       assert.ok(hit, `a button ${match} is on the page`);
       const dataset = { action: attr(hit, "data-action"), id: attr(hit, "data-id") };

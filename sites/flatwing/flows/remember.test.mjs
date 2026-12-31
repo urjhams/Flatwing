@@ -22,6 +22,8 @@ import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
 import { readCase } from "../tests/noise_sun.mjs";
 import { DIRECTORY } from "./peer_stand_in.mjs";
 import { tileWords } from "../js/ui/views/city.js";
+import { seeing } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const LIMIT = { timeout: 20_000 }, EM_DASH = String.fromCodePoint(8212);
 let modelCalls = 0;
@@ -184,7 +186,7 @@ async function visit(t, on = device(), { ask = async () => [], card = async () =
     },
     async type(text) {
       get("q").value = text;
-      await fire("submit", get("ask-bar"));
+      await seeing(() => fire("submit", get("ask-bar")));
     },
     /** An address, until all its figures are there. */
     async add(address) {
@@ -379,7 +381,7 @@ test("after a reload All flats shows the city at a kept flat's house, with the h
 
 // ---- 2. the question ----
 // BH-061
-test("the question comes once, with the first flat of his own, in the sheet and with what it means", LIMIT, async (t) => {
+waiting("the question comes once, with the first flat of his own, in the sheet and with what it means (BH-061)", LIMIT, async (t) => {
   const page = await visit(t);
   await page.press("open", "marzahn");
   assert.ok(!page.shown().includes(REMEMBER), "a sample is not his");
@@ -398,7 +400,7 @@ test("the question comes once, with the first flat of his own, in the sheet and 
   assert.equal(back.own().length, 2);
   assert.ok(!back.shown().includes(REMEMBER), "nor after a reload of this tab");
   await back.press("list");
-  assert.match(back.shown(), /Your flats are kept until you close this tab\. Remember my flats on this device Forget everything on this device/);
+  assert.match(back.shown(), /Your flats are kept until you close this tab\. Remember my flats on this device Clear my data on this device/);
   await back.press("keep-yes");
   assert.equal(back.pill(), "Your flats are remembered on this device");
   assert.deepEqual([...back.on.device.keys()], [DEVICE]);
@@ -597,9 +599,9 @@ test("the day is said in words, with its year when that is another one, and a ne
 
 // ---- 5. forgetting ----
 // BH-064
-test("Forget everything is there from the start, asks once, and takes the flats, the consent, the key and the kept houses away", LIMIT, async (t) => {
+waiting("Clear my data on this device is there from the start, asks once, and takes the flats, the consent, the key and the kept houses away, with no Undo (BH-064)", LIMIT, async (t) => {
   const page = await visit(t);
-  assert.match(page.start(), /data-action="keep-forget">Forget everything on this device</, "on a first visit too");
+  assert.match(page.start(), /data-action="keep-forget">Clear my data on this device</, "on a first visit too");
   await page.add(KARL);
   await page.press("keep-yes");
   page.on.tab.set("nsweb-byok-tab-key", "otk-SECRET").set("flatwing-free-used-up", today()).set("another-site", "stays");
@@ -607,7 +609,7 @@ test("Forget everything is there from the start, asks once, and takes the flats,
   assert.ok(page.on.caches.rooms.get("flatwing-buildings-1")?.size > 0);
   const back = await page.reload();
   await back.press("home");
-  assert.match(back.start(), /Your flats are remembered on this device since .*Forget everything on this device/s);
+  assert.match(back.start(), /Your flats are remembered on this device since .*Clear my data on this device/s);
   await back.press("keep-forget");
   assert.match(back.shown(), /Forget everything\? Your flats, wishes, answers and open questions go, the houses looked up here, and an AI key saved in this tab\. Forget everything Keep/);
   await back.press("keep-forget-no");
@@ -621,6 +623,7 @@ test("Forget everything is there from the start, asks once, and takes the flats,
   assert.ok(back.shown().includes("Everything this page kept on this device is gone."), back.shown());
   assert.deepEqual([[...back.on.tab].map(([k]) => k), [...back.on.device].map(([k]) => k)], [["another-site", "flatwing-forget-seen"], ["another-key", FORGET]], "of this site only the time of the forgetting stays");
   assert.equal(back.on.caches.rooms.size, 0);
+  assert.doesNotMatch(back.shown(), /\bUndo\b/);
   assert.deepEqual([back.own().length, back.state().keep.since], [0, null]);
   const third = await back.reload();
   assert.deepEqual([third.own().length, third.state().at], [0, null]);

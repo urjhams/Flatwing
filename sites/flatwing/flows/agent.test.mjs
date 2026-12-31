@@ -5,7 +5,7 @@
 //
 //   agent-manifest.json    actions.module registers the page's actions; bridge/bridge-actions.js the shared ones
 //   arguments              show_on_map { flat, property }, add_listing { text }, set_demand { demand, weight },
-//                          check_listing { flat }, write_message { flat, question }, note_reply { flat, fact, reply },
+//                          check_listing { flat }, note_reply { flat, fact, reply },
 //                          ask_owner { flat, fact }, ask_all { fact }, address_facts { address }
 //   a refusal              { ok: false, reason }, never a throw
 //   get_comparison         { demands, ranking: [{ id }], questions, sources, version }
@@ -15,6 +15,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { checkFlat, createState, ranking } from "../js/ui/store.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const at = (path) => new URL(`../${path}`, import.meta.url);
 function read(path) {
@@ -26,7 +27,7 @@ const json = (path) => JSON.parse(read(path));
 // SPEC section 4: action and effect. read_floor_plan is P1 and may come later.
 const EFFECTS = {
   get_comparison: "read", show_on_map: "read", add_listing: "write", set_demand: "write", ask_owner: "irreversible",
-  check_listing: "read", write_message: "read", ask_all: "irreversible", note_reply: "irreversible", address_facts: "read",
+  check_listing: "read", ask_all: "irreversible", note_reply: "irreversible", address_facts: "read",
 };
 
 async function registered(path) {
@@ -109,8 +110,9 @@ test("the manifest names flatwing, its two files of actions and the bridge", () 
   assert.equal(bridge.actions.module, "./bridge-actions.js");
 });
 
-test("every action of SPEC section 4 is registered with its effect; only ask_owner and ask_all cannot be undone", async () => {
+waiting("every action of SPEC section 4 is registered with its effect, none writes a message; only ask_owner and ask_all cannot be undone (BH-274)", async () => {
   const actions = await pageActions();
+  assert.ok(!actions.has("write_message"), "no tool writes a message");
   for (const [name, effect] of Object.entries(EFFECTS)) {
     const a = actions.get(name);
     assert.ok(a, name);
@@ -212,14 +214,6 @@ test("check_listing gives the same result as \"Really on offer?\", with sources"
   assert.ok(out.signs.every((s) => s.source), "every sign says where it comes from");
 });
 
-test("write_message gives German text with its meaning, and no link", async (t) => {
-  const { run } = await setUp(t);
-  const out = await run("write_message", { flat: "kreuzberg", question: "side" });
-  assert.match(out.german, /WS-101.*Schlafzimmer/);
-  assert.match(out.meaning, /bedroom/);
-  assert.doesNotMatch(out.german, /https?:|www\.|\.de\b/);
-});
-
 test("note_reply quotes a clear reply; an unclear one changes nothing", async (t) => {
   const { run } = await setUp(t);
   const start = (await run("get_comparison")).version;
@@ -241,7 +235,7 @@ test("made-up values break nothing and reach no partner", async (t) => {
     assert.ok(actions.has(name), name);
     for (const args of [madeUp(actions.get(name).inputSchema), {}]) await assert.doesNotReject(run(name, args), name);
   }
-  for (const name of ["ask_owner", "check_listing", "write_message", "note_reply", "show_on_map"]) {
+  for (const name of ["ask_owner", "check_listing", "note_reply", "show_on_map"]) {
     assert.equal((await run(name, { flat: "made-up", fact: "side", question: "side", reply: "ja", property: "night" })).ok, false, name);
   }
   assert.ok(!page.made.includes("iframe"), "no partner frame was opened");

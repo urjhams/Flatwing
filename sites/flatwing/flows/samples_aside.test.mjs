@@ -9,6 +9,8 @@ import { flatView, tabs } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { allView } from "../js/ui/views/all.js";
 import { createBridge } from "../js/ui/world_bridge.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing, noMessage } from "./viewing.mjs";
 
 const SAMPLES = ["kreuzberg", "karlshorst", "marzahn"];
 const NAMES = /Kreuzberg|Karlshorst|Marzahn|WS-10\d/;
@@ -63,17 +65,20 @@ test("a found address, a pasted listing and a map pin each take the samples out 
 });
 
 // BH-026
-test("BH-026: Ask all reaches no sample that left the list: no card, no flat number, no message", async () => {
+waiting("BH-026: Ask all reaches no sample that left the list: no card, no flat number, and his own flat has the question to check at the viewing", async () => {
   const before = await askAll(createState().flats, "pets", { owners: OWNERS, listings: listings(createState().flats) });
   assert.deepEqual(before.cards[0]?.refs, ["WS-101", "WS-102"], "the demo asks the company about its two, the third gets a message");
   // His flat with a listing gets the message. One with only an address needs the listing first (D-015).
-  for (const [mine, says] of [[addText(createState(), LISTING), /Message for Leipziger Straße 47/], [address(), /Oranienstraße 25.*needs the listing/]]) {
+  for (const [mine, says] of [[addText(createState(), LISTING), /Leipziger Straße 47/], [address(), /Oranienstraße 25.*needs the listing/]]) {
     const state = list(mine);
     const after = await askAll(state.flats, "pets", { owners: OWNERS, listings: listings(state.flats) });
     assert.deepEqual(after.cards, []);
     const shown = allView(onAll(state, { id: 1, fact: "pets", fixed: true, cards: after.cards, notes: [], declined: [] }));
     assert.doesNotMatch(shown, NAMES);
     assert.match(words(shown), says);
+    noMessage(shown);
+    const own = state.flats.find((f) => f.id === "added-1");
+    if (own.text) atViewing(flatView(open(state, "added-1")), /pets|cat|dog/i);
   }
 });
 
@@ -178,7 +183,7 @@ test("an agent reads and asks all of the listed flats only", async (t) => {
 test("an agent that names a sample reaches it with its number, and showing it brings the samples back", async (t) => {
   t.after(() => connect(null));
   const run = actions(address());
-  assert.match((await run("write_message", { flat: "kreuzberg", question: "pets" })).german, /WS-101/);
+  assert.match(JSON.stringify(await run("ask_owner", { flat: "kreuzberg", fact: "pets" })), /WS-101/);
   assert.equal((await run("show_on_map", { flat: "kreuzberg", property: "night" })).ok, true);
   assert.equal((await run("get_comparison")).ranking.length, 4);
 });
