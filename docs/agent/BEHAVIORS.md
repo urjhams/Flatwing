@@ -21,9 +21,9 @@ This file lists one behavior per state of the hero flow, copied from the complet
 ## BH-002 First flight
 
 - Given: the start page
-- When: a sample or an address is chosen
-- Then: one movement to the house of about 4 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its row of questions on Cost. A tap makes it faster. With reduced motion the picture changes at once, and a slow device cross-fades (BH-098). The address parameter of BH-095 does not change this flight (D-078)
-- Observable: one movement to the house of about 4 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its row of questions on Cost. A tap makes it faster. With reduced motion the picture changes at once, and a slow device cross-fades (BH-098). The address parameter of BH-095 does not change this flight (D-078)
+- When: a sample is chosen
+- Then: one movement to the house of about 4 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its row of questions on Cost. A tap makes it faster. With reduced motion the picture changes at once, and a slow device cross-fades (BH-098). The address parameter of BH-095 does not change this flight (D-078). An address typed on the start page shows on the city map first, and the camera comes down from there in at most 0.8 s, as before.
+- Observable: one movement to the house of about 4 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its row of questions on Cost. A tap makes it faster. With reduced motion the picture changes at once, and a slow device cross-fades (BH-098). The address parameter of BH-095 does not change this flight (D-078). An address typed on the start page shows on the city map first, and the camera comes down from there in at most 0.8 s, as before.
 - Hero: yes
 - Status: planned
 - Source: completion bar; order of 31 December 2026 on the flight (D-078)
@@ -902,7 +902,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the new building is still being built
 - When: it is chosen
-- Then: the camera leaves as in BH-094, the old picture stays and moves on very slowly, and the flight goes on when the building stands: no haze while it waits, never an empty picture and never a picture without movement; after the patience time the flat map takes over
+- Then: the camera leaves as in BH-094, the old picture stays and moves on very slowly, and the flight goes on when the building stands: no haze while it waits, never an empty picture and never a picture without movement; after the patience time the flat map takes over. When the building stands, a camera that was held does not go further out: the old picture dissolves from where it was held, and the arrival starts at once.
 - Observable: consecutive pictures differ while the building is waited for, and none is empty
 - Hero: no
 - Status: planned
