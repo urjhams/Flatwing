@@ -313,6 +313,8 @@ Quân ended this task with these five pull requests. What is left of his order o
 
 ## Page, next prompt
 
+**First screen of All flats (31 December).** `sites/flatwing/scripts/check_first.mjs` fails on dev fff604c8 as staged for the preview. Quân: this does not block main, All flats is rebuilt in the next prompt. The lines: at 390, samples: row 2 is not in the first screen; own: rows 1 and 2 are not in the first screen; answered: rows 1 and 2 are not in the first screen. At 390 and 1280, own and flat: the question about remembering takes 81 px. It was not run on main, so it is not known whether main has these too. Pictures: .claude/worktrees/_preview-keep/phase/shots-first/ (not in the repository).
+
 D-036 to D-058 as they stand on dev (2887bc1b), by reading the code; no browser was run. "seen": a visitor sees it. "code only": the code exists and no page code imports it. "not built": no code, or the page still does the old thing. Paths are under sites/flatwing/ unless they start with packages/.
 
 | Decision | Thing | State | Where |
