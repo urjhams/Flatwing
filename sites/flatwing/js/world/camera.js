@@ -23,8 +23,8 @@ export const turnTo = (from, to) => from + Math.atan2(Math.sin(to - from), Math.
 /** Milliseconds. */
 // D-040: a change of screen takes about 0.4 s, a long camera flight up to 0.8 s.
 export const TIMES = {
-  arriveHere: 4000, // first flight, to the house the start page shows
-  arriveThere: 4000, // first flight, to another house
+  arriveHere: 3000, // first flight, to the house the start page shows
+  arriveThere: 3000, // first flight, to another house
   between: 2200, // from one building to another (D-078), also 1800 or 2600 with ?flight= in the page's address
   look: 400, layer: 400, city: 400, close: 400, settle: 400, land: 800, plan: 400, sheet: 400,
   sky: 400,
@@ -35,8 +35,12 @@ export const DOWN = 800;
 export const DAWN = { after: 0.44, takes: 0.5 };
 /** How much faster everything moves after a tap. */
 export const RUSH = 3.2;
-/** At this share of a flight between two houses the next house takes the place, and the old picture dissolves for as long again. */
+/** At this share of a flight between two houses the next house takes the place, inside a full haze. */
 export const SWAP = 0.42;
+/** Milliseconds the haze takes to close before that, and to open after it. The haze is 0.5 or more for the last 0.29 of each. */
+export const HAZE = 500;
+const FULL = 20; // ms the haze stays full before and after SWAP: the pictures on both sides of the change are in it
+const RECOVER = 200; // ms the clock of a slowed flight takes back to full speed, once the next house stands
 const HOLD = 0.65; // share of the leave a flight goes while the next house is not ready
 const DRIFT = 0.028; // share of its distance the camera covers in a second while the next house is being built
 export const GROWN = 900;
@@ -247,25 +251,30 @@ export function above(house, screen, { at: [east, north], scale, x, y }) {
   return { yaw: 0, pitch: 1.5, dist: screen.height / (LENS * scale), lx: east - house.at[0], lz: house.at[1] - north, offx: screen.width / 2 - x, offy: screen.height / 2 - y, clear: 0 };
 }
 
+/** A haze that a flight began in opens as after a change of house: from `haze`, `since` ms ago. */
+const opened = (haze, since) => Math.max(0, Math.sqrt(haze) - since / HAZE) ** 2;
+
 /** The first flight when the start page already shows the house: a turn, a little up, and down to it. */
-export function flightHere(k, a, b) {
+export function flightHere(k, a, b, ms = TIMES.arriveHere) {
   const s = soft(k), up = Math.sin(Math.PI * k), now = {};
-  for (const key of ["offx", "offy", "glass", "clear", "lx", "lz", "haze"]) now[key] = mix(a[key], b[key], s);
+  for (const key of ["offx", "offy", "glass", "clear", "lx", "lz"]) now[key] = mix(a[key], b[key], s);
   return {
-    ...now, flat: mix(a.flat, 0, Math.min(1, s * 2)), yaw: mix(a.yaw, turnTo(a.yaw, b.yaw), s) - up * 0.34,
+    ...now, haze: opened(a.haze, k * ms * 0.6), // a little slower here: no picture steps in the first flight
+    flat: mix(a.flat, 0, Math.min(1, s * 2)), yaw: mix(a.yaw, turnTo(a.yaw, b.yaw), s) - up * 0.34,
     pitch: mix(a.pitch, b.pitch, s) + up * 0.07, dist: mix(a.dist, b.dist, s) + up * 34,
   };
 }
 
 /**
- * A flight to another house, on the old flight's path, never a cut and without haze (D-078). Up to SWAP the camera
- * leaves 250 m towards the next house and rises, so that the city passes below. There the last picture stays as a still
- * and dissolves (index.js), while the camera arrives from 310 m before the next house, comes down and slows down softly.
+ * A flight to another house, on the old flight's path, never a cut and never two houses at once (D-078, D-120). Up to
+ * SWAP the camera leaves 250 m towards the next house and rises, while the old house goes into the haze. The house
+ * changes inside the full haze, and the camera arrives from 310 m before the next one as the haze opens, comes down and
+ * slows down softly. close: how far the haze has closed, 0 to 1 (by default in the last HAZE ms before SWAP).
  * toward is that direction as [east, north], of length 1. reach: the distance the shadows are made for (light.js), so
  * that their reach does not change on the way. The glass stays as it is, so night stays night, and half glass, where
  * the faces of an added house fight for depth (city.js), is never drawn.
  */
-export function flightThere(k, a, b, toward) {
+export function flightThere(k, a, b, toward, ms = TIMES.between, close = clamp(1 - ((SWAP - k) * ms - FULL) / HAZE)) {
   const [east, north] = toward, all = soft(k);
   const now = { yaw: mix(a.yaw, turnTo(a.yaw, b.yaw), all), offx: mix(a.offx, b.offx, all), offy: mix(a.offy, b.offy, all), up: 0 };
   const high = Math.max(a.dist * 1.05, b.dist, 430); // where one house changes to the other
@@ -273,13 +282,14 @@ export function flightThere(k, a, b, toward) {
     const u = k / SWAP, s = soft(u);
     return {
       ...now, up: a.up, reach: a.dist, lx: a.lx + east * 250 * u * u, lz: a.lz - north * 250 * u * u, dist: mix(a.dist, high, s), pitch: mix(a.pitch, 0.42, s),
-      haze: a.haze * (1 - s), flat: a.flat * (1 - Math.min(1, u * 2.4)), clear: a.clear * (1 - s), glass: a.glass,
+      // a squared ramp: it starts softly and passes 0.5 late. A haze that the flight began in opens on the same curve.
+      haze: Math.max(close ** 2, opened(a.haze, k * ms)), flat: a.flat * (1 - Math.min(1, u * 2.4)), clear: a.clear * (1 - s), glass: a.glass,
     };
   }
   const u = (k - SWAP) / (1 - SWAP), s = soft(u), left = Math.pow(1 - u, 2.2);
   return {
     ...now, reach: b.dist, lx: b.lx - east * 310 * left, lz: b.lz + north * 310 * left, dist: mix(high, b.dist, s), pitch: mix(0.42, b.pitch, s),
-    haze: 0, flat: 0, clear: b.clear * soft(clamp((u - 0.45) / 0.55)), glass: b.glass,
+    haze: clamp(1 - ((k - SWAP) * ms - FULL) / HAZE) ** 2, flat: 0, clear: b.clear * soft(clamp((u - 0.45) / 0.55)), glass: b.glass,
   };
 }
 
@@ -375,7 +385,7 @@ export function createCamera({ calm = false, state = {} } = {}) {
       for (const key of [...moves.keys()]) if (key !== "day") moves.delete(key);
       if (dawn) setNight(false, ms * DAWN.takes, ms * DAWN.after);
       s.wave = GROWN;
-      return new Promise((done) => { flight = { a: { ...s }, end, to, ms, drift: 0, toward: towards(from, to), same, shown: same, ready, onHouse, wait, held, stood: null, start: wait ? Infinity : clock, rush: 1, done }; });
+      return new Promise((done) => { flight = { a: { ...s }, end, to, ms, drift: 0, rate: 1, low: 1, close: 0, toward: towards(from, to), same, shown: same, ready, onHouse, wait, held, stood: null, start: wait ? Infinity : clock, rush: 1, done }; });
     },
 
     /** A tap during a flight. */
@@ -414,18 +424,23 @@ export function createCamera({ calm = false, state = {} } = {}) {
         if (stands >= flight.wait && (stands >= HELD || !flight.held())) flight.start = clock;
       }
       // Waiting for the next house: the leave slows down and is held at HOLD of its way, where the old neighbourhood still
-      // fills the picture (further out the built city ends), and it never stops dead.
-      if (flight && !flight.shown && flight.start !== Infinity && !flight.ready()) {
-        const slowing = HOLD * SWAP * flight.ms / 3, left = flight.start + HOLD * SWAP * flight.ms - (clock - step);
-        const late = step - clamp(left * Math.min(1, step / slowing), 0, step);
-        flight.start += late; flight.drift += late;
-        flight.stayed ||= left < 1; // really held: within 1 ms of the flight of HOLD. Slowing down alone is not.
-      }
-      // A house that was waited for: further out the old city ends, and it may be dark there. The old picture dissolves
-      // from where the camera was held, and the new house arrives at once.
-      if (flight?.stayed && !flight.shown && flight.ready()) {
-        const skip = flight.start - (clock - SWAP * flight.ms);
-        flight.start -= skip; flight.drift -= skip;
+      // fills the picture (further out the built city ends), and it never stops dead. The haze closes only for a house
+      // that stands. A camera that was really held stays there until the haze is full, and goes no further out.
+      if (flight && !flight.shown && flight.start !== Infinity) {
+        const f = flight, stands = f.ready();
+        let late = 0;
+        if (!stands) {
+          const slowing = HOLD * SWAP * f.ms / 3, left = f.start + HOLD * SWAP * f.ms - (clock - step);
+          late = step - clamp(left * Math.min(1, step / slowing), 0, step);
+          f.rate = f.low = clamp(left / slowing);
+          f.stayed ||= left < 1; // really held: within 1 ms of the flight of HOLD. Slowing down alone is not.
+        } else if (f.stayed) late = step;
+        else if (f.rate < 1) { // back to full speed, not in one frame
+          f.rate = Math.min(1, f.rate + (step * (1 - f.low)) / RECOVER);
+          late = step * (1 - f.rate);
+        }
+        f.start += late; f.drift += late;
+        if (stands) f.close += (f.stayed ? step : clamp(clock - f.start - (SWAP * f.ms - FULL - HAZE), 0, step - late)) / HAZE;
       }
       for (const [key, m] of moves) {
         if (clock < m.start) continue;
@@ -436,18 +451,18 @@ export function createCamera({ calm = false, state = {} } = {}) {
         if (k === 1) moves.delete(key);
       }
       if (flight) {
-        const f = flight, k = clamp((clock - f.start) / f.ms);
-        if (!f.shown && k >= SWAP) {
-          if (f.stayed) s.yaw += (Math.sign(turnTo(f.a.yaw, f.end().yaw) - f.a.yaw) || 1) * (DRIFT / Math.cos(s.pitch)) * (step / 1000); // as goOn() turns, one frame further
-          else if (!f.same) { // the last picture of the old house is one frame further on: it becomes the still, never a picture twice
-            const b = f.end();
-            Object.assign(s, flightThere(SWAP - 1e-6, f.a, b, f.toward));
-            goOn(s, f, b, f.drift + clock - f.start, SWAP * f.ms);
-          }
+        const f = flight;
+        if (!f.shown && f.close > 0.999 + FULL / HAZE) { // the haze is full: the house changes, and the arrival begins here
+          // after a wait or a long frame the arrival begins at its start, not somewhere inside it
+          const since = clock - f.start - SWAP * f.ms;
+          if (since < 0 || since > FULL) { f.start += since; f.drift -= since; }
+          if (!f.stayed) Object.assign(s, flightThere(SWAP - 1e-6, f.a, f.end(), f.toward, f.ms)); // onHouse() sees the camera at the end of the leave
           f.shown = true; s.lift = 1; f.onHouse(f.to);
         }
+        // until then the camera goes no further than the end of the leave
+        const k = Math.min(clamp((clock - f.start) / f.ms), f.shown ? 1 : SWAP - 1e-6);
         const b = f.end();
-        Object.assign(s, f.same ? flightHere(k, f.a, b) : flightThere(k, f.a, b, f.toward));
+        Object.assign(s, f.same ? flightHere(k, f.a, b, f.ms) : flightThere(k, f.a, b, f.toward, f.ms, f.shown ? undefined : Math.min(1, f.close)));
         if (k < SWAP && !f.same) goOn(s, f, b, f.drift + clock - f.start, SWAP * f.ms);
         fresh = true;
         if (k === 1) endFlight(true);

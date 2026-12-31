@@ -401,7 +401,7 @@ for (const night of [false, true]) {
     for (const s of waiting) assert.deepEqual([s.id, s.shares.kreuzberg], ["kreuzberg", 1], "the old house stays, " + s.t + " ms");
     assert.ok(landed[1] - built <= 2200, "and then it goes on at once: landed " + Math.round(landed[1] - built) + " ms after it stood");
     for (let ms = 0; ms + 250 < stood.t; ms += 100) {
-      const span = between(waiting, ms, ms + 250);
+      const span = between(seen, ms, ms + 250); // also while the haze closes, after the house stands
       assert.ok(span.some((s) => apart(s.eye, span[0].eye) > 0.02), "a frozen picture from " + ms + " ms");
     }
     const speed = (a, b) => { const span = between(waiting, a, b); return apart(span[0].eye, span.at(-1).eye) / (span.at(-1).t - span[0].t); };
@@ -452,9 +452,9 @@ for (const ready of [400, 800, 1200]) test(`a house that stands after ${ready} m
 });
 
 // BH-097
-test("a house that was waited for: the camera goes no further out, and the arrival starts as soon as it stands", () => {
+test("a house that was waited for: the camera goes no further out, and the arrival starts as soon as the haze has closed", () => {
   const ready = 3000, { dists, swapped } = alone(ready);
-  assert.ok(swapped.t >= ready && swapped.t <= ready + 2 * FRAME, "the arrival starts at " + swapped.t + " ms");
+  assert.ok(swapped.t >= ready + 350 && swapped.t <= ready + 550, "the haze closes first (D-120), then the arrival starts at " + swapped.t + " ms");
   const held = Math.max(...dists.filter(([t]) => t < swapped.t).map(([, d]) => d));
   assert.ok(held < 400, "it was held short of the far point: " + held.toFixed(0) + " m away");
   const after = dists.filter(([t]) => t >= swapped.t).map(([, d]) => d);
