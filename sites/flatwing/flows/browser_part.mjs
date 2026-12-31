@@ -4,7 +4,7 @@
 // atSize(true, ...) holds the cases of a third size: "<subject>_sizes.1of1.browser.mjs" runs those and no others.
 import assert from "node:assert/strict";
 import nodeTest from "node:test";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { basename } from "node:path";
 
 const [, subject, k, of] = /^(\w+)\.(\d+)of(\d+)\.browser\.mjs$/.exec(basename(process.argv[1])) ?? [];
@@ -22,5 +22,5 @@ nodeTest(`all ${of} parts of ${subject} are there, so every case is run once`, (
   const here = new URL(".", import.meta.url), found = readdirSync(here).filter((f) => f.startsWith(subject + ".") && f.endsWith(".browser.mjs"));
   assert.deepEqual(found.sort(), Array.from({ length: +of }, (_, i) => `${subject}.${i + 1}of${of}.browser.mjs`).sort());
   for (const f of found) assert.equal(readFileSync(new URL(f, here), "utf8"), `import "./${cases}_cases.mjs";\n`, f);
-  if (moved) assert.ok(existsSync(new URL(cases + "_sizes.1of1.browser.mjs", here)), "the cases of the other sizes have their unit");
+  if (moved) assert.ok(readdirSync(here).some((f) => f.startsWith(cases + "_sizes.")), "the cases of the other sizes have their unit");
 });

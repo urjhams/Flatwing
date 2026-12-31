@@ -1,5 +1,5 @@
 // Quân's order of 28 December 2026, part A: two bugs seen when the picture goes between the flat and its building.
-// The fake stage (stage.mjs). The same promises with pictures of the real page: ../../../flows/scene_bugs.browser.mjs.
+// The fake stage (stage.mjs). The same promises with pictures of the real page: ../../../flows/scene_bugs_cases.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { T, createCity, createRooms, houseIn, openWorld, partsIn } from "./stage.mjs";
