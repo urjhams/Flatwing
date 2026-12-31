@@ -10,6 +10,7 @@ import { read_reply } from "../reply.js";
 import { answerHeard, askReader, hear } from "./heard.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { directory } from "../directory.js";
+import { readLink } from "../read_input.js";
 import { noteSpent, spentDay } from "../keep.js";
 import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
@@ -33,7 +34,7 @@ import { bring, fadeEdges } from "./fade_row.js";
 import { questionOf } from "./views/questions.js";
 import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
-import { fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, stepRow, stopRow } from "./rows.js";
+import { addSamples, askOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, stepRow, stopRow } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -1806,6 +1807,8 @@ async function submitted(event) {
   if (event.target?.id === "add-bar") return addFromForm("street");
   if (event.target?.id === "add-more") return addFromForm("text");
   const box = $("q");
+  // A typed link to an owner with an agent is a row too, not "I can't open this site" (BH-268).
+  if (state.at === null && OWNER_LINK.test(box.value) && readLink(box.value.trim(), await directory.list())?.kind === "owner") return searchRows();
   // Rows in the box: Search opens them. A question typed beside them still goes to the assistant.
   if (state.at === null && state.rows?.length && (!box.value.trim() || routeOf(state, typedOrPasted(box.value), streetList()) === "look")) return searchRows();
   if (box.value.trim()) {
@@ -1855,25 +1858,43 @@ async function searchRows() {
     box.value = "";
   }
   const [row, more] = state.rows;
-  if (!more && row.text !== undefined) { // a file's row always goes through search()
+  if (!more && row.text !== undefined && !row.owner) { // a file's row always goes through search()
     if (!row.opens) return box.focus(); // its line says what to do
     update(removeRow(state, row.id));
     fill(box, row.text);
     return add(row.text);
   }
-  const next = await search(state, { streets: streetList() });
+  const owned = state.rows.find((r) => r.owner);
+  if (owned) return update(askOwner(state, owned.owner.domain)); // the card comes before anything is sent (BH-014)
+  return fly();
+}
+/** "Send it" or "Do not send" on a row's card. */
+async function answerRow(id, yes) {
+  const row = state.rows?.find((r) => r.id === id);
+  if (!row?.ask || sending) return;
+  if (!yes) return fly();
+  const { reply, said } = await reach(row.owner.name, () => partners.ask({ domain: row.owner.domain, refs: row.ask }));
+  return fly(() => ({ units: reply, said }));
+}
+async function fly(checkUnit) {
+  const next = await search(state, { streets: streetList(), checkUnit });
   if (!next.flying) return update(next); // the row's line says what to do
   // A bare address opens when the register has answered; a listing opens now. "See this flat" comes with F1 (BH-280).
   awaited = next.waiting;
   update(next.waiting ? next : open(next, next.flying));
   if (!next.waiting) showHeadline();
 }
+// An owner's link is known only with the checked list, which is read when a link with a flat number asks for it.
+const OWNER_LINK = /[?&]flat=/;
+const toBox = (words) => (OWNER_LINK.test(words)
+  ? directory.list().then((lines) => update(putInBox(state, words, { directory: lines })))
+  : update(putInBox(state, words)));
 // A pasted listing or link on the start page becomes a row; a short line, a question or a card's code stays in the box.
 document.addEventListener("paste", (event) => {
   if (event.target.id !== "q" || event.target.value) return;
   event.preventDefault();
   const text = event.clipboardData.getData("text"), words = text.trim();
-  if (state.at === null && (words.includes("\n") || LINK.test(words)) && !typedCode(state, words) && routeOf(state, words, streetList()) === "look") return update(putInBox(state, words));
+  if (state.at === null && (words.includes("\n") || LINK.test(words)) && !typedCode(state, words) && routeOf(state, words, streetList()) === "look") return toBox(words);
   fill(event.target, text);
 });
 document.addEventListener("input", (event) => {
@@ -2004,7 +2025,8 @@ function clicked(event) {
     stopReading(id);
     update(stopRow(state, id));
   } else if (action === "plan-pick") update(pickPlan(state, id, button.dataset.n === undefined ? null : Number(button.dataset.n)));
-  else if (action === "samples") update(open(state, "kreuzberg")); // slice 3 puts three rows in the box (BH-272)
+  else if (action === "samples") update(addSamples(state));
+  else if (action === "row-send" || action === "row-decline") answerRow(id, action === "row-send");
   else if (action === "list") {
     update(open(state, "list"));
     // The button beside the box says "What matters to you": the wishes are what it shows. The tab "All" begins at the top.

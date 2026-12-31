@@ -4,6 +4,7 @@
 //
 // The document, the clipboard and the city's server below are stand-ins: no browser and no network.
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { seeing } from "./see_flat.mjs";
 import { test as waiting } from "../../../scripts/waiting.mjs";
@@ -213,6 +214,20 @@ waiting("a link to a portal is never opened, and its row says what to do (BH-269
     assert.ok(page.shown().includes(says), `${host}: ${page.shown()}`);
     assert.equal(page.asked.length, 0, "nothing is fetched");
   }
+});
+
+test("an owner's link is asked about on a card first, and Do not send sends nothing", async (t) => {
+  const { directory } = await import("../js/directory.js");
+  directory.lines = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
+  t.after(() => (directory.lines = null));
+  const page = await visit(t);
+  await page.add("https://lindenhof-2zx.pages.dev/?flat=WS-101");
+  assert.match(page.shown(), /Ask Lindenhof Homes\?/);
+  await page.press(/data-action="row-decline"/);
+  assert.match(page.shown(), /Nothing was sent\./);
+  assert.doesNotMatch(page.shown(), /Ask Lindenhof Homes\?/);
+  assert.equal(page.pages.innerHTML, "", "no flat is open");
+  assert.ok(!page.asked.some((url) => String(url).includes("lindenhof")), "the link is not fetched");
 });
 
 test("a listing pasted into the box keeps its lines, so the address is found", async (t) => {
