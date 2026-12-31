@@ -1057,7 +1057,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: three pasted links: one whose host is the `domain` or the host of the `page` of the landlord's line in `data/directory.json` (Lindenhof Homes, with `?flat=WS-101`), one to a portal, one to another site that also carries `?flat=WS-101`
 - When: each link is read
 - Then: the first is read as a link to an owner with an agent, with the directory's line and the flat reference WS-101: `{ kind: "owner", line, ref }`. The portal is read as a portal (`{ kind: "portal" }`) and the other site as before (`{ kind: "other" }`); no site is fetched to find this out. An owner is a line of the directory with `kind: "landlord"`: a link to another line (the guide, the desk, the answer cards) is not an owner's
-- Observable: the result of `readLink(text, directory)` in `js/read_input.js` with the directory's lines given to it, for both forms of Lindenhof's link, and a stand-in for fetch that is never called. A link to another line of the directory is not looked at by this test
+- Observable: the result of `readLink(text, directory)` in `js/read_input.js` with the directory's lines given to it, for both forms of Lindenhof's link, and a stand-in for fetch that is never called. The link of the guide's line (`kind: "guide"`) with `?flat=WS-101` is not read as `kind: "owner"`. Which kind it gets, and the links of the desk and of the answer cards, are not looked at by this test
 - Hero: no
 - Status: waiting
 - Source: Quân's order of 31 December 2026, item 4: "match the link against data/directory.json too. No other site is fetched"; answer 5 (D-072)
@@ -1114,10 +1114,10 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 ## BH-185 F1: what an owner asks for is held against the stage table
 
-- Given: three claims of the kind "asks for": a copy of the ID, the name with one contact, and a thing the table does not cover. A claim has only its six fields, so the thing that F4 recognised in each is handed in beside the claims, as `data.things` (the claim's quote, then the thing), and the stage table of lane tasks as `data.mayAsk`
+- Given: three claims of the kind "asks for": a copy of the ID, a contact, and a thing the table does not cover. A claim has only its six fields, so the thing that F4 recognised in each is handed in beside the claims, as `data.things` (the claim's quote, then the thing), and the stage table of lane tasks as `data.mayAsk`
 - When: the claims are checked
 - Then: the first has "too early", the second "fits", the third "ask"; each result is the table's answer for the stage "viewing". The source of the first two holds the file's name and the page of their row
-- Observable: the result of `checkClaims` with a stand-in for the table (invented rows and thing names); lane check decides none of the three by itself. On the page the integration lane hands in `mayAsk` of lane tasks and the things of F4, with the names of `THINGS` (BH-220)
+- Observable: the result of `checkClaims` with a stand-in for the table: invented rows under the names "id copy" and "contact" of `THINGS`, and a third name that the table lacks; lane check decides none of the three by itself. On the page the integration lane hands in `mayAsk` of lane tasks and the things of F4, with the names of `THINGS` (BH-220)
 - Hero: no
 - Status: waiting
 - Source: Quân's answers of 31 December 2026, answer 1, F1 and F4 (D-068); contract "What an owner may ask for, by stage"
@@ -1147,7 +1147,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: the listing's claim "Etage: 5. OG", the owner's statement that the flat is on the 2nd floor, and a register with 3 floors
 - When: both statements are checked by the same code
 - Then: the answer is "the owner". The four possible answers are "the listing", "the owner", "neither" and "not known", and no model gives it
-- Observable: the result of `whichFits(listingClaim, ownerAnswer, data)` in `sites/flatwing/js/listing/check/which_fits.js`: "the owner"; a second case with no figure in the data gives "not known". "The listing" and "neither" are not looked at by this test
+- Observable: the result of `whichFits(listingClaim, ownerAnswer, data)` in `sites/flatwing/js/listing/check/which_fits.js`: "the owner"; a second case with no figure in the data gives "not known". With the same register, the claim "Etage: 2. OG" and an owner who says the 5th floor give "the listing", and the claim "Etage: 5. OG" and an owner who says the 4th floor give "neither"
 - Hero: no
 - Status: waiting
 - Source: Quân's answers of 31 December 2026, answer 1, F3: "code says which one the data fits" (D-068)
@@ -1427,7 +1427,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: the same flat and the same two marks, twice
 - When: F6 runs
 - Then: the result says where the bar stands against each mark (`position`): "above" for a rent over both ranges, "below" for one under both. Both runs say the same. Code works it out: no model is called and no words of a model are in the result
-- Observable: the result of `rentMarks`, called twice; the function takes the rent check and the asking rents, and no model. The words for a bar inside a range are not looked at by this test
+- Observable: the result of `rentMarks`, called twice; the function takes the rent check and the asking rents, and no model. A rent of 800 euros gives "inside" for both marks
 - Hero: no
 - Status: waiting
 - Source: Quân's answers of 31 December 2026, answer 1, F6: "Code decides, no model verdict" (D-068)
@@ -1457,7 +1457,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: a PDF with text, a PDF whose floor plan stands on a page with text, a PDF page without text, a picture and a photo; and a PDF with a password, and one that breaks the reader
 - When: the page's one function is given each file
 - Then: it gives back the facts of this one flat, the suggested streets, the floor plan picture if there is one, and the reason when something was not read. It never throws: a file that cannot be read gives its reason and no fact. A PDF with text goes through readPdf and `listing_pdf.js`. The floor plan picture of a PDF is the picture that readPdf gives for a page that holds a drawing, with text on that page or without (BH-300); it needs no OCR. The printed words of a page without text, of a picture or of a photo are read by readSheet. When an address is certain: from a PDF with text, when `listing_pdf.js` suggests exactly one street with its house number, that one is the fact `address` and no street is suggested; when it suggests two or more, there is no address and all of them are suggested streets, for the row to ask (BH-267). From a page without text, an address that the sheet reader does not mark as sure is a suggested street, never a fact. A fact that two labels name is no fact: its values stand under `unsure` (BH-254). The result also holds the words of the PDF's pages as one text (`text`, the pages joined by an empty line): this is the listing text that lane read gets (BH-171). It is held only while the page is open (BH-255)
-- Observable: the result of `readFlatFile(file, readers)` in `sites/flatwing/js/ui/read_file.js` with stand-ins for the readers, `{ facts, unsure, streets, plan, why }`, and which stand-in was called for which file: readPdf and `listing_pdf.js` for a PDF with text, also when a page with text holds the plan; readSheet with the page's picture for a page without text; a decoder and readSheet for a picture and for a photo. A PDF with a password gives a `why` that names the password. Not looked at by this test: `text`; an address that the sheet reader marks as sure; which picture is the plan when several pages give one; what the plan picture of a picture file is
+- Observable: the result of `readFlatFile(file, readers)` in `sites/flatwing/js/ui/read_file.js` with stand-ins for the readers, `{ facts, unsure, streets, plan, why, text }`, and which stand-in was called for which file: readPdf and `listing_pdf.js` for a PDF with text, also when a page with text holds the plan; readSheet with the page's picture for a page without text; a decoder and readSheet for a picture and for a photo. A PDF with a password gives a `why` that names the password. `text` is "Invented listing" for the PDF with one page of text, and for the PDF with two such pages the words of both, joined by an empty line. Not looked at by this test: an address that the sheet reader marks as sure; which picture is the plan when several pages give one; what the plan picture of a picture file is
 - Hero: no
 - Status: waiting
 - Source: Quân's order of 31 December 2026, item 3; the floor plan of a PDF: D-077
@@ -1577,7 +1577,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: a browser that still holds three flats of the visitor, one that holds one, and one that holds none
 - When: the start page is shown
 - Then: with three flats there is one row "Continue with your 3 flats", and with one flat the row has the real number 1: "Continue with your 1 flat". With none there is no such row; the sample flats do not count
-- Observable: the HTML of `startView` for the three states. The test lets "1 flat" and "1 flats" pass
+- Observable: the HTML of `startView` for the three states. With one flat there is one row that starts with "Continue", and its text is exactly "Continue with your 1 flat": "1 flats" does not pass
 - Hero: no
 - Status: waiting
 - Source: Quân's order of 31 December 2026, item 4: "Only when this browser still holds flats"
@@ -1807,7 +1807,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: a flat whose listing asks for a copy of the ID and asks whether the visitor smokes
 - When: the flat is shown
 - Then: "Too early to ask" appears with one line per thing: its exact words, "Not yet" with the stage or "not covered", the file and the page, and one sentence that this is guidance by the data protection authorities, not legal advice. The flat is never praised: no headline, no line of the assistant and no "Go and see it" calls it good
-- Observable: the HTML of `flatView` for a flat that holds the result of `tooEarly` (`flat.early`, BH-221 to BH-226): two lines with these parts, the sentence, and never the words "not allowed" for smoking. The flat's headline holds no "good", "great" or "go and see", and All flats, which shows "Go and see it" for this flat without F4, does not show it. What the assistant says about the flat is not looked at by this test
+- Observable: the HTML of `flatView` for a flat that holds the result of `tooEarly` (`flat.early`, BH-221 to BH-226): two lines with these parts, the sentence, and never the words "not allowed" for smoking. The flat's headline holds no "good", "great" or "go and see", and All flats, which shows "Go and see it" for this flat without F4, does not show it. What the assistant is told with every question, `pageData(state)` in `agents/site-actions.js`, holds the words "do not praise" when this flat is open and in All flats, and does not hold them for the same flat without F4. The assistant's own answer is not looked at by this test
 - Hero: no
 - Status: waiting
 - Source: Quân's answers of 31 December 2026, answer 1, F4, and answer 2 (D-068, D-069)
@@ -1817,7 +1817,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: a flat of an owner with an agent; Ankommen answers, and Ankommen does not answer
 - When: "Can I register here?" is asked
 - Then: the page shows the owner's part, then Ankommen's papers with their sources; each site is asked only after the visitor's yes, as today (BH-021, BH-014). If Ankommen does not answer, the page says so and shows the owner's part alone
-- Observable: the HTML of `registerView({ owner, guide, said? })` in `js/ui/views/register_here.js` for both results of `canRegister` (BH-227, BH-228): the owner's rule, name and day first, then the papers and their source; or the owner's part with "Ankommen did not answer" and no paper. The visitor's yes is not looked at by this test
+- Observable: the HTML of `registerView({ owner, guide, said? })` in `js/ui/views/register_here.js` for both results of `canRegister` (BH-227, BH-228): the owner's rule, name and day first, then the papers and their source; or the owner's part with "Ankommen did not answer" and no paper. A second test holds the yes: `askRegister(flat, { group, activity, consent }, { askOwner, askGuide })` in `js/ui/ask_register.js` with stand-ins for both sites. With `consent: false` neither is called, and the result holds a `sentence`. With `consent: true` the owner's site is asked with the flat reference WS-101, then Ankommen: one yes for both sites
 - Hero: no
 - Status: waiting
 - Source: Quân's answers of 31 December 2026, answer 1, F5 (D-068)
