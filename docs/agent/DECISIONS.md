@@ -484,7 +484,7 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's rulings of 31 December 2026 on pull request 84, the 23 choices, 4 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
 - Affected lanes: plan-reader,integration
 - Commit: b6881498
-- Status: active
+- Status: superseded by D-111
 
 ## D-090 · 2026-12-31 · A tap on the flight to the building makes it faster, and a tap between claims stops the camera (BH-193). The flight itself and its length are decided in D-078 and change in the flight's own pull request, so BH-002 keeps its words here.
 - Why: Quân's rulings of 31 December 2026 on pull request 84, the 23 choices, 17 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
@@ -502,7 +502,7 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's rulings of 31 December 2026 on pull request 84, the 23 choices, 22 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
 - Affected lanes: read
 - Commit: b6881498
-- Status: active
+- Status: superseded by D-110
 
 ## D-093 · 2026-12-31 · The other choices of the contract pull request stand as they were read: 1, 2, 5, 8, 9, 11 to 16, 19, 20, 21 and 23 (section 9 of contract-summary.md). For choice 9 the rule is now written: when a listing gives more than three questions, the ones from claims that differ come first, then the ones from claims to ask (BH-233).
 - Why: Quân's rulings of 31 December 2026 on pull request 84, the 23 choices: "Yes to all, except" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
@@ -563,5 +563,55 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, part H, "Streets and trees" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
 - Supersedes: D-076
 - Affected lanes: world,plan-reader
+- Commit: 4a256db4
+- Status: active
+
+## D-110 · 2026-12-31 · The time limit for a model that does not answer is 6 seconds (BH-178, MODEL_WAIT_MS 6000). It rests on the measurement of 31 December 2026: ten calls to the free model with the three sample texts gave the first complete claim after 0.77 seconds in the middle; nine of ten came within 1.5 seconds; one of ten took 36.6 seconds, so no limit up to 10 seconds would have saved it (.claude/worktrees/_preview-keep/phase/measure-22.md). The mark LIMIT FROM MEASUREMENT goes from the documents.
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md): "6 seconds stays."
+- Supersedes: D-092
+- Affected lanes: read
+- Commit: 4a256db4
+- Status: active
+
+## D-111 · 2026-12-31 · A PDF is searched for its floor plan through 16 pictures at most, one at a time, and the search stops at the first picture in which the walls check finds walls: that picture is the plan. So "more than one fits" cannot happen any more; when none fits, the row shows the pictures and asks. The row says "floor plan found" only after walls were found, as before. readPdf hands each picture on when it is made (onPicture) and keeps none of them; without onPicture it gives three pictures at most, as before. The walls check is the one of the measurement: a copy of the picture with a long side of 1100 pixels, toFlat(image, 60) and isPlan. The time limits are 60 seconds for the whole file and 5 seconds for one picture; at a limit the row shows the pictures and asks (.claude/worktrees/_preview-keep/phase/measure-4.md; BH-250, BH-256, BH-267, BH-300). The mark NUMBER FROM MEASUREMENT goes from the documents.
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md): "16 pictures, one at a time, and it stops at the plan it finds."
+- Supersedes: D-089
+- Affected lanes: plan-reader,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-112 · 2026-12-31 · A size claim is compared only when the plan's scale comes from printed dimensions or a scale bar, not when the plan is scaled from the listing's own size. Then up to 5 percent apart fits, more than 10 percent differs, between them ask; the difference is counted against the listing's figure, and the plan's area is the sum of its rooms. On the three samples the claim says ask. Lane check makes its plan itself (planForCheck): the number of rooms in the German sense, the unclear rooms, whether all rooms were read, the area, and where the scale comes from (BH-332, BH-335).
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md), "THE OPEN CELLS", point 1.
+- Affected lanes: check,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-113 · 2026-12-31 · The rooms of a listing are counted as German listings count Zimmer: every room of the plan except kitchen, bath, WC, hall, storage and balcony. A room gets its kind from its name, by a closed word list. A half room (the listing's number is not whole), an unclear room (no name, or a word of the list inside a longer word) and a plan not read whole say ask. On the samples the plans have 3, 3 and 4 such rooms: fits, with the source "the sample's plan" (BH-333, BH-335; BH-182 keeps its words).
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md), "THE OPEN CELLS", point 2.
+- Affected lanes: check
+- Commit: 4a256db4
+- Status: active
+
+## D-114 · 2026-12-31 · A kind of heating is held against the city's figure for the block, which is not about the house. The kind that the listing names at 95 percent or more fits. At 0 percent with the whole block known it differs; the whole block is known when the four shares add up to 99 percent or more. Everything between says ask. WS-102 and WS-103 fit (100 percent), and WS-101 says ask (76 percent gas). A heating claim to ask is always one of the offered questions, as the fixed question "Does the heating work?"; on WS-101 its tap asks Lindenhof, which asks Spree Heat onward (BH-334, BH-345; BH-233 names the exception; BH-212, BH-283 and BH-317 keep their words).
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md), "THE OPEN CELLS", point 3.
+- Affected lanes: check,tasks,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-115 · 2026-12-31 · The city's register was read once for the two other sample houses on 31 December 2026: WS-101 has 5 floors above ground and WS-103 has 20; WS-102 has 3, read on 22 December 2026. The samples hold each figure with the day it was read. The floor claims follow the real figure by BH-181: "Etage: 2. OG" against 5 floors and "Etage: 12. OG" against 20 floors fit. The point of WS-101 lies 0.2 m outside the wall of its house, so the page's own look-up at that point would find no house; the figure stands in the sample as data (.claude/worktrees/_preview-keep/phase/floors.md).
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md), "THE OPEN CELLS", point 6.
+- Affected lanes: check,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-116 · 2026-12-31 · The invented pasted reply on WS-103 is "Haustiere sind kein Problem. Bitte senden Sie mir vorab eine Ausweiskopie." Its first sentence answers the question "Pets allowed?", which then shows its answer with "from the owner's reply" and the day and leaves "Check at the viewing" (BH-320). Its second sentence gives the line of F4 for a copy of the ID (BH-235). The expected table holds both.
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md), "THE OPEN CELLS", point 7.
+- Affected lanes: tasks,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-117 · 2026-12-31 · The expected table is confirmed and has no open cell: 43 lines, 28 computed and 15 expected. Confirmed choices: "Erbaut: 1925" stays on WS-101; the rent claim of WS-102 is "fits" and its F6 position is "inside"; the source of the year claim is the city's count of the block; the dog answer takes the fixture's house rule; both differences of the stage table to his reading stand as the files say. The rule for a rent with no rent limit has a behaviour of its own (BH-336). The contract names the keys of data.city that lane check reads: house, ages, range and heat. The table holds the page's words for a rent as keys that begin with page_, and the lines of F5 follow his rulings on step 1 and on the smaller step 2 (the behaviours BH-208 and BH-238 to BH-241 are the other drafter's of this round).
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md): "The table is good. All filled cells are right, also your choices".
+- Affected lanes: read,check,owner,tasks,integration
 - Commit: 4a256db4
 - Status: active
