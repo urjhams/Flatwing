@@ -13,7 +13,7 @@ Under 2 minutes, on the real site, no slides, in Quân's own voice.
 | DS-01 | Open the address, press "Try three samples", then "Search", then "See this flat" | Three rows in the box. One flight from the night city to the house by day, with what the listing says shown on the building. Then the grid of facts | "This is the house. The real one, with its real street." |
 | DS-02 | Night, then listen to both sides | Bars on the street wall, loud, then almost quiet | "Same house, same night. The noise map knows both walls. It doesn't know where my bed is." |
 | DS-03 | Go to Marzahn, add its floor plan | The walls stand up from the drawing, bedroom and living room take their side | "So I give it the floor plan. No AI needed for this part, it reads the walls." |
-| DS-04 | Karlshorst, "Really on offer?" | A red floor floats above the house. "5th floor. The city counts 3." "A deposit before the viewing." "Don't pay and don't send your ID" | "A great price. For a floor the city has never seen, and they want money first." |
+| DS-04 | Karlshorst, "Really on offer?" | A red floor floats above the house. "5th floor. The city counts 3." "A deposit before the viewing." "Don't pay and don't send your ID". Under the signs, the listing's line about a copy of the ID with the question "Does this line ask for a copy of your ID before you have seen the flat?". Once F4 is built, the flat also shows "Too early to ask" with "Not allowed at a viewing. The guidance names no later stage for it." | "A great price. For a floor the city has never seen, and they want money first." |
 | DS-05 | All flats, the arrow on "Can I bring my cat?", Ask all three | Three birds leave. Kreuzberg: one cat is fine. Karlshorst: "Not ours", last place. Marzahn: the question stands under "Check at the viewing" | "One question, three doors. The company confirms it: not theirs." |
 | DS-06 | On a second phone, Ms Weber makes an answer card and writes the code in the chat. In a fresh browser, type that code for her listing | "Her answer card, by message, not checked." The answers are there | "Ms Weber has no website. Her card answers for her." |
 | DS-07 | Type a real Berlin address | A fourth flat with its street enters the ranking | "Any address in Berlin." |
@@ -23,6 +23,7 @@ Changed steps:
 
 - DS-01. Changed: 31 December 2026, was: "Open the address, tap Kreuzberg", and the screen showed "One flight from the night city to the house by day, then the grid of facts". The three sample tiles go; the samples are rows in the box now.
 - DS-05. Changed: 31 December 2026, was: "Marzahn: a message is ready". The prepared message goes; an open question stands under "Check at the viewing".
+- DS-04. Changed: 31 December 2026, was: the screen showed the three sentences only. The sample WS-102 now also asks "Bitte schicken Sie vorab eine Kopie Ihres Personalausweises." (invented, Quân's ruling A on pull request 84), so that F4 shows on a sample. The spoken line is unchanged.
 - DS-01 now has three presses where it had one. Time the whole demo again once the new page is built.
 
 ## Seeded data
