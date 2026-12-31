@@ -32,7 +32,7 @@ const STATES = [
 ];
 
 /** Puts the tour's address with its recorded figures and a listing into the page. Its id. */
-const ADD = (listing, plan) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), import("/js/ui/plan.js"), import("/js/world/sample_flat.js"), fetch("/data/baked/tour.json").then((r) => r.json())]).then(([{ page }, store, plans, sample, record]) => {
+const ADD = (listing, plan) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), import("/js/ui/plan.js"), import("/js/world/sample_flat.js"), fetch("/recorded_address.json").then((r) => r.json())]).then(([{ page }, store, plans, sample, record]) => {
   let state = store.addText(page.get(), record.address.label.split(",")[0]);
   const id = state.waiting;
   state = store.learned(store.found(state, id, [record.address]), id, record.facts, false, new Date().toISOString().slice(0, 10));

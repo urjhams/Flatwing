@@ -51,7 +51,7 @@ const EYE = async () => {
 
 /** The address of the tour with its recorded house, as a flat of the visitor's own with the plan of the Marzahn sample. */
 const ADD = async () => {
-  const [{ page }, store, record, { MARZAHN_FLAT }] = await Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), fetch("/data/baked/tour.json").then((r) => r.json()), import("/js/marzahn_flat.js")]);
+  const [{ page }, store, record, { MARZAHN_FLAT }] = await Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), fetch("/recorded_address.json").then((r) => r.json()), import("/js/marzahn_flat.js")]);
   let state = store.addText(page.get(), record.address.label.split(",")[0]);
   const id = state.waiting;
   state = store.learned(store.found(state, id, [record.address]), id, record.facts, false, new Date().toISOString().slice(0, 10));

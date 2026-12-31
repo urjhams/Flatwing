@@ -10,7 +10,6 @@ import { directory } from "../js/directory.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { partners } from "../js/ui/partners.js";
 import { addText, checkFlat, createState, openAsk, openFit, siteSaid } from "../js/ui/store.js";
-import { createTour } from "../js/ui/tour.js";
 import { answerTo } from "../js/ui/views/answers.js";
 import { cityPanel } from "../js/ui/views/city.js";
 import { fitView } from "../js/ui/views/fit.js";
@@ -21,7 +20,6 @@ import { T, createCity, createLayers, houseIn, mountWorld, openPage, openWorld }
 
 const LIMIT = { timeout: 20_000 };
 const CSS = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8"), INDEX = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const RECORD = JSON.parse(readFileSync(new URL("../data/baked/tour.json", import.meta.url), "utf8"));
 const real = { setTimeout, clearTimeout, performance: Object.getOwnPropertyDescriptor(globalThis, "performance") };
 /** What the stage put in place of the browser goes again. */
 const unstage = () => { Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout }); Object.defineProperty(globalThis, "performance", real.performance); };
@@ -307,17 +305,3 @@ test("the houses of the flat map fade out before its four edges, and its own hou
   // The open house reaches at most 1 / 1.8 of the way from the middle to the edge (mapOf), which is 22 % from it.
   for (const [from, to] of fades) assert.ok(from === to && from >= 5 && from <= 20, String([from, to]));
 });
-
-// ---- the tour, loaded slowly ----
-/** The player on a page of plain functions, whose recorded answers come when free() is called. */
-function slowTour() {
-  let state = { ...createState(), at: null }, free;
-  const swapped = [], said = [], real = async () => "real", outside = { ask: real }, held = new Promise((done) => { free = () => done([structuredClone(RECORD), []]); });
-  const element = () => ({ style: { setProperty() {} }, setAttribute() {}, addEventListener() {}, append() {}, focus() {}, contains: () => false });
-  const doc = { body: { prepend() {} }, activeElement: null, createElement: element, addEventListener() {}, querySelector: () => null };
-  const tour = createTour({
-    doc, get: () => state, outside: { partners: outside }, busy: () => false, arriving: () => false, say: (text) => said.push(text), reveal() {}, box: element, tap() {}, type() {}, load: () => held,
-    swap: (next) => { swapped.push(next); const was = { state }; state = next.state; return was; },
-  });
-  return { tour, free, swapped, said, asks: () => outside.ask === real, get: () => state, open: (id) => { state = { ...state, at: id }; } };
-}
