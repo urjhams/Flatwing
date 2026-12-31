@@ -323,3 +323,9 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Supersedes: the movement of D-058 (its other rules stay) and, for these two flights, the 0.8 s limit of D-040
 - Affected lanes: world,integration
 - Status: active
+
+## D-120 · 2026-12-31 · Two changes to the flight of D-078, after the builder tried it on his phone. The first flight from the start page takes about 3 s, not 4, and a flat whose house is not in the picture yet (a typed address, an added listing) gets it too: it shows on the city map while its house is found and built, then the camera flies down in about 3 s (it was at most 0.8 s). Between two buildings the change of house is a fade through haze: the old city fades into the haze and the new one comes out of it, and the picture is empty for 0.2 s at most; the still that dissolved is not used for this flight any more. Everything else of D-078 stays: the path (250 m out, 310 m in, at least 430 m, pitch 0.42), 2.2 s with 1.8 and 2.6 in the address, the sheet at once, the last tap wins, night stays night, reduced motion at once, a slow device cross-fades, a building that is not ready is waited for without haze and without a frozen picture. The numbers D-079 to D-119 belong to the contract pull request 84.
+- Why: Quân, 31 December 2026, about 17:50, while trying the preview on his phone: "should apply to both, reduce to 3 seconds, and have fading transition when switch between flats". Asked which fade, he chose "Fade through haze: the old city fades into the haze and the new one comes out of it, as on main, but short (empty for 0.2 s at most)". (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-4.md)
+- Supersedes: in D-078 the length of the first flight and the change of house by a still
+- Affected lanes: world,integration
+- Status: active
