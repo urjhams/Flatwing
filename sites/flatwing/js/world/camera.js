@@ -37,6 +37,7 @@ export const DAWN = { after: 0.44, takes: 0.5 };
 export const RUSH = 3.2;
 /** At this share of a flight between two houses the next house takes the place, and the old picture dissolves for as long again. */
 export const SWAP = 0.42;
+const HOLD = 0.65; // share of the leave a flight goes while the next house is not ready
 const DRIFT = 0.028; // share of its distance the camera covers in a second while the next house is being built
 export const GROWN = 900;
 const HELD = 5000; // ms: see fly()
@@ -411,9 +412,10 @@ export function createCamera({ calm = false, state = {} } = {}) {
         const stands = clock - (flight.stood ??= clock);
         if (stands >= flight.wait && (stands >= HELD || !flight.held())) flight.start = clock;
       }
-      // Waiting for the next house: the end of the leave slows down and is never reached, so the picture does not stop dead.
+      // Waiting for the next house: the leave slows down and is held at HOLD of its way, where the old neighbourhood still
+      // fills the picture (further out the built city ends), and it never stops dead.
       if (flight && !flight.shown && flight.start !== Infinity && !flight.ready()) {
-        const slowing = SWAP * flight.ms / 3, left = flight.start + SWAP * flight.ms - (clock - step) - 0.001;
+        const slowing = HOLD * SWAP * flight.ms / 3, left = flight.start + HOLD * SWAP * flight.ms - (clock - step);
         const late = step - clamp(left * Math.min(1, step / slowing), 0, step);
         flight.start += late; flight.drift += late;
       }
