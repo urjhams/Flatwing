@@ -419,7 +419,7 @@ export function createCamera({ calm = false, state = {} } = {}) {
         const slowing = HOLD * SWAP * flight.ms / 3, left = flight.start + HOLD * SWAP * flight.ms - (clock - step);
         const late = step - clamp(left * Math.min(1, step / slowing), 0, step);
         flight.start += late; flight.drift += late;
-        flight.stayed ||= left < slowing;
+        flight.stayed ||= left < 1; // really held: within 1 ms of the flight of HOLD. Slowing down alone is not.
       }
       // A house that was waited for: further out the old city ends, and it may be dark there. The old picture dissolves
       // from where the camera was held, and the new house arrives at once.

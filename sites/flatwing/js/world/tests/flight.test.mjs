@@ -8,7 +8,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { T, openPage, openWorld } from "./stage.mjs";
-import { SWAP, eyeOf, screenOf, shot, towards } from "../camera.js";
+import { SWAP, createCamera, eyeOf, screenOf, shot, towards } from "../camera.js";
 import { HOMES, houseFrom } from "../houses.js";
 import { skyCss } from "../sky.js";
 
@@ -251,7 +251,7 @@ for (const [from, to] of PAIRS) {
 }
 
 // BH-094, BH-096
-for (const [step, after] of [["leave", 300], ["change", 920], ["land", 1650]]) for (const last of ["karlshorst", "kreuzberg", "added"]) {
+for (const [step, after] of [["leave", 300], ["change", 1150], ["land", 1650]]) for (const last of ["karlshorst", "kreuzberg", "added"]) {
   test(`a second tap by night, during step "${step}" on ${last}: not one frame of daylight`, async (t) => {
     const stage = await at(t, "kreuzberg"), night = skyCss(0);
     stage.world.setNight(true); stage.world.showLayer("night");
@@ -275,12 +275,14 @@ test("as today, by day the sky stays day on the way to another building", async 
 /* ---------- the last tap wins ---------- */
 
 // BH-096
-for (const [step, after] of [["leave", 300], ["change", 920], ["land", 1650]]) for (const last of ["karlshorst", "kreuzberg", "added"]) {
+for (const [step, after] of [["leave", 300], ["change", 1150], ["land", 1650]]) for (const last of ["karlshorst", "kreuzberg", "added"]) {
   test(`a tap during step "${step}" on ${last} starts from what is on the screen, and only that flight runs`, async (t) => {
     const stage = await at(t, "kreuzberg");
     let first = null;
     stage.world.flyTo("marzahn").then((yes) => { first = yes; });
-    const before = await watch(stage, after), { seen, landed } = await fly(stage, last);
+    const before = await watch(stage, after);
+    if (step === "change") assert.ok(before.at(-1).stills.length > 0, "premise: the old picture still dissolves at the tap");
+    const { seen, landed } = await fly(stage, last);
     noJump([...before.slice(-2), ...seen], step);
     const then = before.at(-1), now = seen[1];
     if (now.id === then.id) assert.ok(apart(now.eye, then.eye) <= 2 * apart(then.eye, before.at(-2).eye) + 15, `the camera jumps ${apart(now.eye, then.eye).toFixed(0)} m at the tap`);
@@ -362,6 +364,37 @@ test("a tap while a building is waited for: the last tap wins, from what is on t
   noJump(seen, "tap while waiting");
 });
 
+/* ---------- held only when it has to be ---------- */
+
+/** The camera alone, from Kreuzberg to Marzahn, the next house standing `ready` ms after the tap. */
+function alone(ready) {
+  const view = (id) => shot("house", HOUSE[id], screenOf({ width: 390, height: 844 })), camera = createCamera({ state: view("kreuzberg") });
+  const s = camera.state, start = { ...s }, got = { dists: [], swapped: null };
+  let t = 0;
+  camera.fly({ from: HOUSE.kreuzberg, to: HOUSE.marzahn, target: () => view("marzahn"), ms: FLIGHT, ready: () => t >= ready,
+    // called with the camera at the end of the leave, unless it was held
+    onHouse: () => { got.swapped = { t, out: Math.hypot(s.lx - start.lx, s.lz - start.lz), dist: s.dist }; } });
+  for (; t <= ready + 3000; t += FRAME) { camera.tick(t); got.dists.push([t, s.dist]); }
+  return got;
+}
+
+// BH-094, BH-097
+for (const ready of [400, 800, 1200]) test(`a house that stands after ${ready} ms, before the camera was held: the whole path, 250 m out and 430 m away`, () => {
+  const { swapped } = alone(ready);
+  assert.ok(Math.abs(swapped.out - 250) <= 1, "out " + swapped.out.toFixed(0) + " m");
+  assert.ok(swapped.dist >= 430 - 1, "away " + swapped.dist.toFixed(0) + " m");
+});
+
+// BH-097
+test("a house that was waited for: the camera goes no further out, and the arrival starts as soon as it stands", () => {
+  const ready = 3000, { dists, swapped } = alone(ready);
+  assert.ok(swapped.t >= ready && swapped.t <= ready + 2 * FRAME, "the arrival starts at " + swapped.t + " ms");
+  const held = Math.max(...dists.filter(([t]) => t < swapped.t).map(([, d]) => d));
+  assert.ok(held < 400, "it was held short of the far point: " + held.toFixed(0) + " m away");
+  const after = dists.filter(([t]) => t >= swapped.t).map(([, d]) => d);
+  assert.ok(after.every((d, i) => !i || d <= after[i - 1] + 0.5), "and from then on it only comes down");
+});
+
 /* ---------- a slow device: the cross-fade ---------- */
 
 const SLOW = 150; // ms a frame: what the give-up list calls slow is more than 100, for 10 frames
@@ -404,6 +437,17 @@ for (const ms of [120, 150, 200]) test(`slow only while the flight is drawn (${m
   crossFaded((await fly(stage, "karlshorst")).seen, "marzahn", "karlshorst", "after a slow flight");
   await stage.page.play(3000);
   flew((await fly(stage, "kreuzberg")).seen, "kreuzberg", "after the cross-fade");
+});
+
+// BH-002, BH-098
+test("on a slow device the first flight from the start page cross-fades too", async (t) => {
+  const stage = await mount(t);
+  for (let i = 0; i < 20; i++) await stage.page.frame(SLOW);
+  await stage.page.play(3000);
+  const { seen, landed } = await fly(stage, "marzahn");
+  assert.equal(landed[0], true);
+  assert.ok(seen.filter((s) => s.id === "marzahn").every((s) => apart(s.eye, endOf("marzahn")) < 0.1), "the camera of the new picture stands at its end");
+  assert.ok(seen.some((s) => s.stills.length), "behind a still of the start page's picture, which fades");
 });
 
 /* ---------- what stays as it is ---------- */
