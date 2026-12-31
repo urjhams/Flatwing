@@ -4,8 +4,8 @@ export const house = (floors) => ({ value: { floors }, source: REGISTER, date: "
 
 // A stand-in for the table of lane tasks: invented rows, only what the three cases need.
 const ROWS = {
-  "a copy of the ID": { answer: "not yet", from: "chosen", file: "invented_table.pdf", page: 12 },
-  "name and one contact": { answer: "allowed", from: "viewing", file: "invented_table.pdf", page: 7 },
+  "id copy": { answer: "not yet", from: "chosen", file: "invented_table.pdf", page: 12 },
+  "contact": { answer: "allowed", from: "viewing", file: "invented_table.pdf", page: 7 },
 };
 export const mayAsk = (stage, thing) => (stage === "viewing" && ROWS[thing]) || { answer: "not covered", from: "not covered" };
 

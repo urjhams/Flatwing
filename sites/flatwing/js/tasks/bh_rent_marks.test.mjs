@@ -32,7 +32,7 @@ test("BH-230 the flat's bar stands between two marks, each with its source and d
 test("BH-231 code says where the bar stands against each mark, the same on every run", async () => {
   const { rentMarks } = await import("./rent_marks.js");
   const rents = await near();
-  for (const [rent, position] of [[5000, "above"], [100, "below"]]) {
+  for (const [rent, position] of [[5000, "above"], [100, "below"], [800, "inside"]]) {
     const first = rentMarks(check(rent), rents);
     assert.deepEqual(first.marks.map((mark) => mark.position), [position, position]);
     assert.deepEqual(rentMarks(check(rent), rents), first);

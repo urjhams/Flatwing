@@ -48,12 +48,14 @@ test("BH-250 one function takes a file and gives the facts, the streets, the flo
   assert.ok(text.got.readPdf instanceof Uint8Array);
   assert.equal(new TextDecoder().decode(text.got.readPdf), "invented bytes of listing.pdf");
   assert.deepEqual([first.facts, first.streets, first.plan, first.why], [{ rent: 700, size: 60, address: "Karl-Marx-Allee 90, 10243 Berlin" }, [], null, null]);
+  assert.equal(first.text, "Invented listing");
 
   const drawn = picture(3), two = ["Karl-Marx-Allee 90", "Karl-Marx-Allee 92"];
   const mixed = standIns({ pdf: { no: null, pages: [textPage(), textPage(drawn)] }, listed: listing({ streets: two }) });
   const second = await readWith(file("with-plan.pdf", "application/pdf"), mixed);
   assert.deepEqual(mixed.calls, ["readPdf", "readListing"], "a plan on a page with text needs no OCR");
   assert.deepEqual([second.plan, second.streets, second.facts.address], [drawn, two, undefined]);
+  assert.equal(second.text, "Invented listing\n\nInvented listing", "the pages' words, joined by an empty line");
 
   const scanned = picture(5);
   const scan = standIns({ pdf: { no: null, pages: [scanPage(scanned)] }, read: sheet({ size: fact(64.5, true), address: fact("Papierweg 8, 10999 Berlin", false) }) });

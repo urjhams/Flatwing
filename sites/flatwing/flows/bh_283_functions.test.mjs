@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "../../../scripts/waiting.mjs";
 import { createState, open } from "../js/ui/store.js";
+import { pageData } from "../agents/site-actions.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { day } from "../js/ui/views/html.js";
@@ -121,6 +122,10 @@ test("BH-286 too early to ask shows each thing with its stage, file and page, an
   assert.ok(words(html).includes(note));
   assert.doesNotMatch(words(html.match(/<h2>[\s\S]*?<\/h2>/)?.[0] ?? ""), /\bgood\b|\bgreat\b|go and see/i);
   assert.doesNotMatch(words(listView({ ...state, at: "list" })), /Go and see it/);
+  // What goes to the assistant with every question.
+  assert.doesNotMatch(pageData(flatOf(only, "kreuzberg", {})), /do not praise/i, "premise: nothing forbids it without F4");
+  assert.match(pageData(state), /do not praise/i, "open flat");
+  assert.match(pageData({ ...state, at: "list" }), /do not praise/i, "All flats");
 });
 
 test("BH-287 can I register here shows the owner's part, then Ankommen's papers or that it did not answer", async () => {
@@ -136,6 +141,22 @@ test("BH-287 can I register here shows the owner's part, then Ankommen's papers 
   assert.ok(alone.includes(owner.rule));
   assert.match(alone, /Ankommen did not answer/);
   assert.doesNotMatch(alone, /Passport/);
+});
+
+test("BH-287 no site is asked before the visitor's yes", async () => {
+  const { askRegister } = await import("../js/ui/ask_register.js");
+  const flat = createState().flats.find((f) => f.id === "kreuzberg");
+  const asked = [];
+  const sites = {
+    askOwner: async ({ ref }) => (asked.push(`owner ${ref}`), { answer: "yes", rule: "We sign the Wohnungsgeberbestätigung.", by: "Lindenhof Homes", as_of: DAY }),
+    askGuide: async () => (asked.push("guide"), { documents: [], sources: [] }),
+  };
+  const choice = { group: "non_eu", activity: "employee" };
+  const card = await askRegister(flat, { ...choice, consent: false }, sites);
+  assert.deepEqual(asked, [], "nothing is sent before the yes");
+  assert.ok(card.sentence, "the card says what will be asked");
+  await askRegister(flat, { ...choice, consent: true }, sites);
+  assert.deepEqual(asked, ["owner WS-101", "guide"]);
 });
 
 test("BH-288 the rent bar stands between two marks with source and date, and a missing mark is not known", async () => {

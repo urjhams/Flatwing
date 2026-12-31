@@ -20,6 +20,9 @@ test("BH-188 code says which statement the data fits, or not known", async () =>
   const { whichFits } = await import("./which_fits.js");
   assert.equal(whichFits(floor, owner, register), "the owner");
   assert.equal(whichFits(floor, owner, data()), "not known");
+  const says = (nth) => ({ ...owner, statement: `The flat is on the ${nth} floor.` });
+  assert.equal(whichFits(claim("Etage: 2. OG", "floor"), says("5th"), register), "the listing");
+  assert.equal(whichFits(floor, says("4th"), register), "neither");
 });
 
 test("BH-189 an owner who does not know the flat makes no contradiction", async () => {

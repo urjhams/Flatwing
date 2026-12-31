@@ -11,7 +11,7 @@ const full = () => data({
   city: { house: house(5), noise: { value: null, source: "Berlin noise map 2022", reason: "This street is not calculated." } },
   plan: { rooms: 2, all_rooms_read: true },
   wishes: { rent_limit: 900 },
-  things: { "Bitte bringen Sie eine Kopie Ihres Ausweises zur Besichtigung mit.": "a copy of the ID" },
+  things: { "Bitte bringen Sie eine Kopie Ihres Ausweises zur Besichtigung mit.": "id copy" },
 });
 
 test("BH-180 every claim gets one of four results, the same each time", async () => {
@@ -64,7 +64,7 @@ test("BH-184 with nothing to hold against it a claim says ask", async () => {
 
 test("BH-185 what an owner asks for gets the stage table's answer for a viewing", async () => {
   const checkClaims = await load();
-  const asked = ["a copy of the ID", "name and one contact", "a thing the table lacks"];
+  const asked = ["id copy", "contact", "a thing the table lacks"];
   const claims = asked.map((thing) => claim(`Bitte schicken Sie: ${thing}`, "asks for", "about you"));
   const got = checkClaims(claims, data({ things: Object.fromEntries(claims.map((c, i) => [c.quote, asked[i]])) }));
   assert.deepEqual(got.map((c) => c.result), ["too early", "fits", "ask"]);

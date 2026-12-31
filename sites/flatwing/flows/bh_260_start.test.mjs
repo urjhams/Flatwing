@@ -59,8 +59,7 @@ test("BH-262 a file dropped on the page outside the box becomes a row", async (t
 test("BH-263 a browser that holds flats gets one row Continue with your flats, the samples do not count", () => {
   const row = (state) => action(startView(state), "list").filter((b) => b.text.startsWith("Continue"));
   assert.deepEqual(row(own(3)).map((b) => b.text), ["Continue with your 3 flats"]);
-  assert.equal(row(own(1)).length, 1);
-  assert.match(row(own(1))[0].text, /^Continue with your 1 flats?$/);
+  assert.deepEqual(row(own(1)).map((b) => b.text), ["Continue with your 1 flat"]);
   assert.doesNotMatch(words(startView(createState())), /Continue with/);
 });
 
