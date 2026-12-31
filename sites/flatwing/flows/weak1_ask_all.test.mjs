@@ -3,13 +3,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { write_message } from "../js/message.js";
 import { directory } from "../js/directory.js";
 import { partners } from "../js/ui/partners.js";
 import { allView } from "../js/ui/views/all.js";
 import { listView } from "../js/ui/views/list.js";
 import * as store from "../js/ui/store.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing, noMessage } from "./viewing.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -103,7 +104,7 @@ async function visit(t, { ask = () => UNITS, owners = OWNERS } = {}) {
 }
 
 // BH-026, BH-029, BH-003, BH-025, BH-021
-test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, Go and see it, the registration step, an address", async (t) => {
+waiting("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, Go and see it, the registration step, an address (BH-026)", async (t) => {
   let release;
   const reply = new Promise((done) => (release = done));
   const page = await visit(t, { ask: () => reply });
@@ -115,7 +116,7 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, Go a
   assert.ok(!/>Send it</.test(page.html()), "no button for one company");
   assert.ok(buttons(page.html()).some((b) => b.text === "Do not send"), "a company can still be left out");
   const button = page.html().indexOf('data-action="all-send"');
-  for (const said of ["Flats WS-101, WS-102: Are pets allowed?", "If you agree, 2 flats are asked at Lindenhof Homes. 1 flat gets a message to copy."]) {
+  for (const said of ["Flats WS-101, WS-102: Are pets allowed?", "If you agree, 2 flats are asked at Lindenhof Homes."]) {
     const at = page.html().replace(/<span class="ref">([^<]*)<\/span>/g, "$1").indexOf(said);
     assert.ok(at >= 0 && at < button, `what is sent is above the button: ${said}`);
   }
@@ -132,15 +133,14 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, Go a
     assert.equal(rows[id].classes.includes("lands"), id === "marzahn", "no answer yet, only the message bird returns");
   }
   assert.equal(new Set([rows.karlshorst, rows.kreuzberg].map((r) => ms(r, "out"))).size, 2, "one after another");
-  assert.match(rows.marzahn.text, /By message/);
+  const before = rows.marzahn.text; // the checks of "no message" stand at the end: a failure in the middle leaves the flight's timers running
 
   release(UNITS);
   await soon();
   rows = lanes(page.html());
   assert.match(rows.kreuzberg.text, /Kreuzberg: Pets: yes Another site: from the company's own site, Lindenhof Homes \(demo company\)/);
   assert.match(rows.karlshorst.text, /Not ours\. Lindenhof Homes does not know this flat\. Last place\./);
-  assert.match(rows.marzahn.text, /A message to copy is ready below\./);
-  assert.ok(page.shown().includes(write_message({ ref: "WS-103" }, "pets").german), "the message is there");
+  const answered = rows.marzahn.text, listed = page.html();
   for (const id of ["kreuzberg", "karlshorst"]) {
     assert.ok(rows[id].classes.includes("lands"), `the bird brings the answer to ${id}`);
     assert.match(rows[id].inside, /class="said"/, "the answer appears as the bird arrives");
@@ -153,6 +153,7 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, Go a
 
   // DS-06
   await page.click({ action: "open", id: "marzahn" });
+  const marzahn = page.html();
   await page.click({ action: "ask", id: "side" });
   page.get("code").value = "FW-7K2M";
   await page.press("Open the card");
@@ -185,6 +186,10 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, Go a
   assert.equal(page.order().length, 1, page.shown());
   assert.match(page.shown(), /Turmstraße 21 is your first flat\./);
   assert.match(page.shown(), /The three samples left your list when you added a flat of your own\. Show the samples/);
+  assert.doesNotMatch(before, /By message|message to copy/i);
+  assert.doesNotMatch(answered, /message to copy/i);
+  noMessage(listed);
+  atViewing(marzahn, /pets|cat|dog/i);
 });
 
 // BH-026, BH-014

@@ -283,8 +283,12 @@ export function collect(address, { fetch, near, limit = 60_000 }) {
     }
     out.notices = out.notices.filter(Boolean);
     out.facts = await actions.get("address_facts").execute({ address: out.address });
-    const { german, meaning } = await actions.get("write_message").execute({ flat: id, question: "night" });
-    out.message = { german, meaning };
+    // The message goes (BH-274): while the tool is there, what it writes is checked.
+    const writer = actions.get("write_message");
+    if (writer) {
+      const { german, meaning } = await writer.execute({ flat: id, question: "night" });
+      out.message = { german, meaning };
+    }
     // The flat's own floor, last: it changes the sun and nothing else.
     await sunPanel();
     if (/data-action="floor" data-id="0"/.test(html())) { await press("floor", "0"); out.ground = { ...(await sunPanel()), agent: (await (await wish(() => true), actions.get("get_comparison").execute({}))).ranking.find((r) => r.id === id).figures.sun ?? null }; }
@@ -329,7 +333,7 @@ export function broken(seen) {
     ...Object.entries(lists).flatMap(([wishes, l]) => [["row, " + wishes, l.row], ["note, " + wishes, l.note],
       ...["quietest", "first", "sleep"].flatMap((q) => about(l[q], name).map((text) => ["answer " + q + ", " + wishes, text])), ...leaves({ ...l.agent, id: "" }).map((text) => ["get_comparison, " + wishes, text])]),
     ...seen.notices.map((text) => ["notice", text]), ...leaves(seen.facts.noise).map((text) => ["address_facts", text]),
-    ["message", seen.message.german], ["message, meaning", seen.message.meaning],
+    ...(seen.message ? [["message", seen.message.german], ["message, meaning", seen.message.meaning]] : []),
   ].map(([where, text]) => [where, plain(text)]);
   const sunTexts = [["sun tile", flat.sunTile], ["sun panel", seen.sun.panel], ["get_comparison, sun", seen.agentSun ?? ""], ["sun panel, ground floor", seen.ground?.panel ?? ""], ["get_comparison, sun, ground floor", seen.ground?.agent ?? ""]];
 

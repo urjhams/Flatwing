@@ -78,7 +78,6 @@ test("where the page says the samples are invented, it says so of their rooms to
   const state = createState();
   assert.match(flatView(open(state, "kreuzberg")), note);
   assert.match(listView(open(state, "list")), note);
-  assert.match(startView(state), note); // at the "Sample" labels of the start screen
 });
 
 // The running page.

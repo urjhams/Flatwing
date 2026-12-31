@@ -10,7 +10,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PATIENCE, createBridge } from "../js/ui/world_bridge.js";
-import { addText, createState, found, learned, open, openFit, openPanel } from "../js/ui/store.js";
+import { createState, found, learned, open, openFit, openPanel } from "../js/ui/store.js";
+import { addText } from "./see_flat.mjs";
 import { buildingsAt } from "../js/world/near.js";
 import { ANSWERS, registerOf, within } from "../js/world/tests/answers.mjs";
 import { mountWorld, openPage } from "../js/world/tests/stage.mjs";

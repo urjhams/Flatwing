@@ -12,13 +12,16 @@ import { directory } from "../js/directory.js";
 import { LABELS } from "../js/ladder.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { partners } from "../js/ui/partners.js";
-import { cardSaid, createState, deskOffers, ranking, replied, undo } from "../js/ui/store.js";
+import { answer, cardSaid, createState, deskOffers, open, openAsk, ranking, replied, undo } from "../js/ui/store.js";
 import { GUIDE_SAYS, guideChoice, registerPanel } from "../js/ui/views/after.js";
 import { DESK_SAYS, deskAnswer, deskLine, fitView, NOT_PUBLIC } from "../js/ui/views/fit.js";
 import { startView, trialForm } from "../js/ui/views/start.js";
 import { playCase, unfitKit } from "../tests/conversations/harness.mjs";
 import { DIRECTORY } from "./peer_stand_in.mjs";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { seeing } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { ladderView } from "../js/ui/views/ladder.js";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -157,8 +160,7 @@ async function visit(t, { hash = "", list = OPEN, replies = {}, blocked = false 
     order: () => ranking(running.get()).map((r) => r.id),
     async type(text) {
       get("q").value = text;
-      await listeners.submit({ preventDefault() {} });
-      await soon();
+      await seeing(async () => { await listeners.submit({ preventDefault() {} }); await soon(); });
     },
     /** The kit's way with an irreversible action, up to its dialog. yes: "Send it" is pressed. */
     async act(name, args, yes) {
@@ -178,17 +180,17 @@ async function visit(t, { hash = "", list = OPEN, replies = {}, blocked = false 
 }
 
 // ---- 1. the trial way ----
-test("the start screen offers the trial under the samples, in plain words, and opening the page asks nobody", LIMIT, async (t) => {
+waiting("the start page offers no trial and asks nobody, and Answer as the owner yourself stands next to an owner's answer (BH-273)", LIMIT, async (t) => {
   const page = await visit(t);
-  const said = words(page.start());
-  assert.match(said, /Or visit one of ours.*Try it as the owner Answer for a sample flat as its owner would, then ask Flatwing and see your answer arrive\. One minute\./);
+  assert.doesNotMatch(words(page.start()), /Or visit one of ours|Try it as the owner/);
   assert.ok(!said.includes(EM_DASH));
   assert.equal(directory.lines, null, "the directory is read at the press");
   assert.deepEqual([page.seen.fetched, page.seen.went], [[], []]);
-  assert.match(startView(createState()), /<button class="trial" data-action="trial">/);
+  const flat = answer(open(createState(), "kreuzberg"), "kreuzberg", { pets: "yes" }, "Lindenhof Homes");
+  assert.match(words(ladderView(openAsk(flat, { fact: "pets" }), flat.flats[0])), /Answer as the owner yourself/, "next to an owner's answer");
 });
 
-test("the press leads to the trial form of the answers site: in this tab, or in a new one once there is a flat of his own", LIMIT, async (t) => {
+waiting("Answer as the owner yourself leads to the trial form of the answers site: in this tab, or in a new one once there is a flat of his own (BH-273)", LIMIT, async (t) => {
   const page = await visit(t);
   assert.equal(trialForm(), null, "no address before the directory is read");
   await page.press("trial");
@@ -196,16 +198,21 @@ test("the press leads to the trial form of the answers site: in this tab, or in 
   assert.equal(trialForm(), FORM);
   await page.type("2 Zimmer\nOranienstraße 25, 10999 Berlin\nKaltmiete 900 €\nWohnfläche 60 m²");
   assert.equal(running.get().flats.length, 4);
-  await page.press("home");
+  running.update(answer(running.get(), "added-1", { pets: "yes" }, "Lindenhof Homes"));
+  await page.press("ask", "pets");
+  assert.match(page.shown(), /Answer as the owner yourself/);
   await page.press("trial");
   assert.deepEqual([page.seen.went, page.seen.tabs], [[FORM], [FORM]], "this tab holds his flat and stays");
   stand(t, { location: { hostname: "localhost" } });
   assert.equal(trialForm(), "http://localhost:8791/#trial=WS-103");
 });
 
-test("a blocked tab or a directory without the answers site is said, and nobody leaves the page", LIMIT, async (t) => {
+waiting("a blocked tab or a directory without the answers site is said, and nobody leaves the page (BH-273)", LIMIT, async (t) => {
   const page = await visit(t, { blocked: true });
   await page.type("2 Zimmer\nOranienstraße 25, 10999 Berlin\nKaltmiete 900 €\nWohnfläche 60 m²");
+  running.update(answer(running.get(), "added-1", { pets: "yes" }, "Lindenhof Homes"));
+  await page.press("ask", "pets");
+  assert.match(page.shown(), /Answer as the owner yourself/);
   await page.press("trial");
   assert.equal(page.pill(), "The browser blocked the new tab. Allow it and press again.");
   const other = await visit(t, { list: OPEN.filter((line) => line.kind !== "answers") });

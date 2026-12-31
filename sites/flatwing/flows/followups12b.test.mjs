@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createState, open } from "../js/ui/store.js";
 import { tabs } from "../js/ui/views/flat.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const css = read("styles/page.css").replace(/\/\*[^]*?\*\//g, "");
@@ -67,13 +68,14 @@ test("the notice above the bottom box has a top edge, and what scrolls under it 
 });
 
 // BH-022
-test("leaving the start screen: it keeps its question box while it fades, and the ids go to the box at the bottom", LIMIT, async (t) => {
+waiting("leaving the start screen: it keeps its question box while it fades, and the ids go to the box at the bottom (BH-261)", LIMIT, async (t) => {
   const page = await visit(t);
   assert.match(page.byId("land").innerHTML, /id="q"/, "premise: the box of the start screen");
   await page.press("open", "marzahn");
   assert.equal(page.body.className, "work");
   const land = page.byId("land").innerHTML;
-  assert.match(land, /<label class="ask">Berlin street and house number<\/label><div inert class="bar glass"[^>]*><textarea [^>]*placeholder="e\.g\. Karl-Marx-Allee 90"[^>]*><\/textarea><button class="go">Paste<\/button><\/div>/);
+  assert.match(land, /Drop PDFs here, or paste a link, the text or an address/);
+  assert.match(land, /placeholder="One or several"/);
   // A second #q would take what is typed: the first of a name in the page is the one that is found.
   assert.doesNotMatch(land, / id="(q|go|ask-bar|free-ask|free-words)"/);
   assert.match(page.byId("dock").innerHTML, /id="q"/);

@@ -22,6 +22,7 @@ import assert from "node:assert/strict";
 import { createState, addText, found, choose, setWeight, removeFlat, answer, undo, startOver, ranking } from "../js/ui/store.js";
 import { rank } from "../js/decide.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -124,7 +125,7 @@ test("a map link adds the place its own text names, without opening it", (t) => 
   assert.equal(fetched.mock.callCount(), 0);
 });
 
-test("a link to a portal or any other site is never opened", (t) => {
+waiting("a link to a portal or any other site is never opened, and a portal link says to add the page as a PDF (BH-269)", (t) => {
   const fetched = t.mock.method(globalThis, "fetch", async () => { throw new Error("the store must not fetch"); });
   const links = [
     "https://www.immobilienscout24.de/expose/123456789",
@@ -133,7 +134,7 @@ test("a link to a portal or any other site is never opened", (t) => {
   ];
   for (const link of links) {
     const state = addText(createState(), link);
-    assert.equal(state.notice, link.includes("example.com") ? CANNOT_OPEN : "I can't open this link. Type the address, or paste the listing text.", link);
+    assert.equal(state.notice, link.includes("example.com") ? CANNOT_OPEN : "It does not let me in. Print that page as a PDF and add it here.", link);
     assert.deepEqual(ids(state), SAMPLES, link);
   }
   assert.equal(fetched.mock.callCount(), 0);

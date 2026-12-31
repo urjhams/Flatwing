@@ -5,6 +5,7 @@ import { elsewhere } from "../js/berlin.js";
 import * as kept from "../js/world/kept.js";
 import { buildingsAt, ringOf } from "../js/world/near.js";
 import { addText, cardSaid, createState, siteSaid } from "../js/ui/store.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const LIMIT = { timeout: 5000 };
 const HOUSE = { geometry: { type: "Point", coordinates: [393000, 5819000] }, properties: { adressid: "k90", str_name: "Karl-Marx-Allee", hnr: 90, plz: "10243", ort_name: "Friedrichshain", plr_nr: "02100101" } };
@@ -37,6 +38,10 @@ async function visit(t, register = { up: true }, more = {}) {
     async add(text) {
       elements.q.value = text;
       await listeners.submit({ preventDefault() {} });
+      await settle();
+    },
+    async allFlats() {
+      listeners.click({ target: { closest: () => ({ dataset: { action: "list" } }) } });
       await settle();
     },
     async press(match) {
@@ -155,14 +160,14 @@ test("a look-up still under way when the houses are forgotten writes nothing bac
 });
 
 // No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
-test("after a reload the start offers Start over while the browser holds looked-up houses, and it forgets them", LIMIT, async (t) => {
+waiting("Start over, at the end of All flats, still forgets the houses the browser holds after a reload (BH-276)", LIMIT, async (t) => {
   const store = storage();
   await kept.write("near", "1-2", { centre: AT, date: "2026-12-24", rows: [] }, { store });
   const page = await visit(t, { up: true }, { caches: store });
-  assert.match(page.shown(), /Start over forgets the houses looked up in this browser;/);
+  assert.doesNotMatch(page.shown(), /Start over/, "nothing of it on the start page");
+  await page.allFlats();
   await page.press(/data-action="restart".*Start over/);
   assert.equal(store.entries.size, 0);
-  assert.doesNotMatch(page.shown(), /Start over/);
 });
 
 // No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.

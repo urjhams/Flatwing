@@ -26,7 +26,7 @@ import { blockAges } from "../js/rent_sources.js";
 import { read_reply } from "../js/reply.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { nearCard, rentDetails } from "../js/ui/rent_desk.js";
-import { addText, cardSaid, checkFlat, createState, found, learned, onRents, open, openPanel, routeOf, siteSaid, undo } from "../js/ui/store.js";
+import { cardSaid, checkFlat, createState, found, learned, onRents, open, openPanel, routeOf, siteSaid, undo } from "../js/ui/store.js";
 import { USED_UP } from "../js/ui/views/answers.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
@@ -34,6 +34,9 @@ import { rentBack, rentCard, rentNews, rentPanel, rentTile } from "../js/ui/view
 import { withServer } from "../scripts/measure_calls.mjs";
 import { loadKit, playCase, unfitKit } from "../tests/conversations/harness.mjs";
 import { CATALOG, DIRECTORY, MANIFEST } from "./peer_stand_in.mjs";
+import { addText, seeing } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing } from "./viewing.mjs";
 
 const LIMIT = { timeout: 8000 };
 const needsKit = { skip: unfitKit() ?? false, timeout: 25_000 };
@@ -176,15 +179,6 @@ test("a reply is read as the year, as yes or no, or as one of the named exceptio
   assert.deepEqual(["1", "nein", "keine Ausnahme", "2", "3", "4", "5", "höhere Vormiete"].map((text) => read("exception", text)), ["none", "none", "none", "first_use", "full_modernisation", "previous_rent", "modernised", "previous_rent"]);
   assert.equal(read("exception", "vielleicht"), undefined);
   assert.equal(rentReply("baujahr 1955", "built"), 1955);
-});
-
-test("the message asks for one of a fixed set of answers and holds no address", LIMIT, () => {
-  for (const fact of Object.keys(RENT_ASK)) {
-    const { german, meaning } = write_message({ ref: "WS-103" }, fact);
-    assert.match(german, /^Guten Tag, ich habe eine Frage zur Wohnung WS-103: .+\? Bitte antworten Sie so: .+\. Viele Grüße$/);
-    assert.doesNotMatch(german + meaning, /https?:|www\./);
-  }
-  assert.match(write_message({}, "exception").german, /1 = nein, 2 = erste Nutzung nach dem 1\. Oktober 2014, 3 = .+, 4 = höhere Vormiete, 5 = /);
 });
 
 // BH-009
@@ -380,7 +374,7 @@ async function visit(t, { near, unit = { built: 1895 }, status = 0 } = {}) {
     async submit(text, form = "ask-bar") {
       get({ "ask-bar": "q", "add-more": "add-text" }[form]).value = text;
       if (form === "ask-bar") await fire("input", get("q"));
-      await fire("submit", get(form));
+      await seeing(() => fire("submit", get(form)));
     },
     press: (action, id) => fire("click", { closest: () => Object.assign(new El(), { dataset: { action, id } }) }),
     async add(text = listing()) {
@@ -418,15 +412,13 @@ test("the whole loop: a missing year, the button, the consent card, the company'
 });
 
 // BH-011, BH-018
-test("the same loop through the German message and a pasted reply, on an added address", LIMIT, async (t) => {
+waiting("the same loop through a pasted reply, starting from the question to check at the viewing, on an added address (BH-010)", LIMIT, async (t) => {
   const page = await visit(t);
   await page.add();
   assert.match(page.said(), /up to 302 € a month above its top/);
   assert.ok(page.fetched.some((u) => u.includes("wohnlagenadr2026")) && page.fetched.some((u) => u.includes("ua_gebaeudealter")));
   await page.press("ask", "built");
-  assert.match(page.said(), /In welchem Jahr wurde das Haus gebaut\? Bitte antworten Sie so: nur die Jahreszahl/);
-  await page.press("copy");
-  assert.match(page.copied[0], /nur die Jahreszahl/);
+  atViewing(page.html(), /built|year/i);
   page.get("reply").value = "Baujahr 1955";
   await page.press("read");
   await page.press("heard", "yes");

@@ -36,7 +36,6 @@ const COPY = "This page: no question was sent to an owner, a company or another 
 for (const [name, act] of [
   ["ask_owner without a card", () => run("ask_owner", { flat: "kreuzberg", fact: "pets" })],
   ["ask_all without a card", () => run("ask_all", { fact: "pets" })],
-  ["write_message", () => run("write_message", { flat: "kreuzberg", question: "pets" })],
 ]) {
   test(`with only a message to copy (${name}), the claim gives way to the line that nothing was sent`, LIMIT, async () => {
     wentOut.length = 0;

@@ -110,12 +110,3 @@ test("houses older than 30 days are deleted when the cache is read or asked whet
   }
   assert.equal(await kept.holds({ store: storage() }), false);
 });
-
-// No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
-test("how long looked-up houses are kept is said at Start over, not under the address box", LIMIT, () => {
-  const html = startView({ ...createState(), kept: true });
-  const said = /deleted on your first visit after 30 days\./;
-  assert.match(html.replace(/<[^>]*>/g, " "), said);
-  assert.doesNotMatch(startView(createState()), /30 days|Start over/, "a fresh start has no such button, so no sentence names it");
-  assert.ok(html.indexOf('id="key-line"') < html.search(said));
-});

@@ -98,31 +98,6 @@ test("the page says itself that part of an answer is left out, so nobody reads i
   assert.ok(!deskAnswer(desk).lines.join(" ").includes("too long"));
 });
 
-// ---- forgetting, and what the design branch added to the page ----
-// BH-064
-test("Forget everything in another tab, while the tour plays here: the flats the tour put aside are gone, and no answer stays", LIMIT, async (t) => {
-  Object.assign(El.prototype, { prepend(...nodes) { this.children.unshift(...nodes); }, contains(node) { return node === this; } }); // the tour's bar uses them
-  const page = await visit(t);
-  await page.add(KARL);
-  await page.press("keep-yes");
-  const { answers } = AssistantMount, one = answers.begin("A question");
-  answers.finish(one);
-  one.his = true; // the visitor scrolled in it
-  await page.press("home");
-  await page.press("tour");
-  const bar = () => globalThis.document.body.children.find((node) => node.id === "tour");
-  await until(() => bar() && !bar().hidden, "the tour");
-  page.on.device.clear(); // the other tab took the entry away first (js/keep.js forgetAll)
-  for (const listener of page.heard.storage) listener({ key: FORGET, newValue: "1" });
-  await soon();
-  assert.equal(bar()?.hidden ?? true, true, "the tour has stopped");
-  assert.deepEqual([page.own(), page.state().notice, page.state().at], [[], GONE, null]);
-  assert.deepEqual([answers.asked, answers.running], [[], null]);
-  await page.press("list");
-  assert.ok(!page.shown().includes(KARL), page.shown());
-  assert.equal(page.kept(), "");
-});
-
 // BH-062
 test("every answer says after a reload who gave it, word for word as before", LIMIT, (t) => {
   directory.lines = DIRECTORY;

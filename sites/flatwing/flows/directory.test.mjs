@@ -12,7 +12,6 @@ import { fileURLToPath } from "node:url";
 import { page as running } from "../agents/page_link.js";
 import { addressOf, directory, faultOf, isDate, lineOf, readDirectory } from "../js/directory.js";
 import { climb, NOT_LISTED } from "../js/ladder.js";
-import { write_message } from "../js/message.js";
 import { askPeer, clean } from "../js/peer.js";
 import { settle } from "../js/settle.js";
 import { AssistantMount } from "../js/ui/assistant.js";
@@ -22,6 +21,9 @@ import { aboutSite } from "../js/ui/views/ladder.js";
 import { built, differences, LINE_LIMIT } from "../scripts/build_directory.mjs";
 import { CATALOG, DIRECTORY, MANIFEST } from "./peer_stand_in.mjs";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { seeing } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing } from "./viewing.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -366,8 +368,7 @@ async function visit(t, more) {
     },
     async type(text) {
       get("q").value = text;
-      await listeners.submit({ preventDefault() {} });
-      await soon();
+      await seeing(async () => { await listeners.submit({ preventDefault() {} }); await soon(); });
     },
     async reply(text) {
       get("reply").value = text;
@@ -428,25 +429,25 @@ test("a card without a line of the directory says nothing about it", () => {
 });
 
 // BH-013, BH-010
-test("a site that does not share the read: the page says that nothing was sent, and the message is offered", LIMIT, async (t) => {
+waiting("a site that does not share the read: the page says that nothing was sent, and the question stands to check at the viewing (BH-013)", LIMIT, async (t) => {
   const page = await visit(t, { catalog: [] });
   await page.ladder("kreuzberg", "side");
   await page.press("send");
   assert.ok(page.shown().includes("Lindenhof Homes does not share this read. Nothing about your flat was sent."), page.shown());
-  assert.ok(page.shown().includes(write_message({ ref: "WS-101" }, "side").german));
+  atViewing(page.html(), /bedroom|side/i);
   assert.deepEqual(executed(page.seen), []);
 });
 
 const listing = (company, ref, more = "") => `Anbieter: ${company}, Wohnung ${ref}\nKarl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 700 €\n60 m²\n${more}`;
 
 // BH-010, BH-038
-test("a company that is not in the directory is not asked: the page says so and offers the German message", LIMIT, async (t) => {
+waiting("a company that is not in the directory is not asked: the page says so, and the question stands to check at the viewing (BH-010)", LIMIT, async (t) => {
   const page = await visit(t);
   await page.type(listing("Ahornhof Immobilien GmbH", "AH-301"));
   await page.ladder("added-1", "genuine");
   assert.ok(page.shown().includes(NOT_LISTED), page.shown());
   assert.equal(NOT_LISTED, "This company is not on our checked list, so Flatwing does not ask it.");
-  assert.ok(page.shown().includes(write_message({ ref: "AH-301" }, "genuine").german), page.shown());
+  atViewing(page.html(), /offer|free/i);
   assert.ok(!page.html().includes('data-action="send"'));
   assert.deepEqual(page.seen.fetched, []);
 });

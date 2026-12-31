@@ -12,6 +12,8 @@ import { createState, addText, found, setWeight, ranking } from "../js/ui/store.
 import { startView } from "../js/ui/views/start.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { tileWords } from "../js/ui/views/city.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { listView } from "../js/ui/views/list.js";
 
 const SITE = new URL("../", import.meta.url);
 const EM_DASH = String.fromCharCode(8212);
@@ -33,34 +35,28 @@ const page = () => {
 };
 
 // BH-001
-test("the start screen has the box and the three samples at once, before any city data", (t) => {
+waiting("the start screen has the headline, the drop area and Search at once, before any city data (BH-001)", (t) => {
   const fetched = t.mock.method(globalThis, "fetch", async () => { throw new Error("the start screen needs no data"); });
   assert.equal(createState().at, null, "no flat is open at the start");
   const html = startView(createState());
   assert.equal(typeof html, "string", "at once, not a promise");
-  assert.match(words(html), /One of these windows is yours\./);
+  assert.match(words(html), /Drop in the flats you saved\./);
 
   const [form] = html.match(/<form\b[\s\S]*?<\/form>/) || [""];
   const [input] = form.match(/<textarea\b[^>]*>/) || [""];
-  assert.match(input, /placeholder="e\.g\. Karl-Marx-Allee 90"/);
+  assert.match(input, /placeholder="One or several"/);
   const id = input.match(/\bid="([^"]+)"/)?.[1];
   assert.ok(/aria-label="[^"]+"/.test(input) || (id && html.includes(`for="${id}"`)), "the box has a name");
-  assert.ok(buttons(form).length >= 1, "the box has a button");
+  assert.ok(buttons(form).some((b) => /Search/.test(b.text)), "the box has Search");
+  assert.match(html, /Drop PDFs here, or paste a link, the text or an address/, "the drop area");
 
-  for (const [flat, [name, rent]] of Object.entries(RENTS)) {
-    const sample = buttons(html).find((b) => names(b.attrs, flat));
-    assert.ok(sample, `a button for ${name}`);
-    assert.match(sample.attrs, /\bdata-action="[^"]+"/);
-    assert.ok(sample.text.includes(name) && sample.text.includes(rent), `"${sample.text}" says ${name} and ${rent}`);
-    assert.doesNotMatch(sample.attrs, /\bdisabled\b/);
-  }
   assert.ok(!html.includes(EM_DASH), "no em dash");
   assert.equal(fetched.mock.callCount(), 0);
 });
 
-test("the start screen says why a link gave no flat", () => {
-  const html = startView(addText(createState(), "https://example.com/flat/7"));
-  assert.ok(words(html).includes("I can't open this site. Copy the page and paste it here."));
+waiting("the start screen says why a portal link gave no flat (BH-269)", () => {
+  const html = startView(addText(createState(), "https://www.immobilienscout24.de/expose/1"));
+  assert.ok(words(html).includes("It does not let me in. Print that page as a PDF and add it here."));
 });
 
 // BH-001
@@ -85,7 +81,7 @@ test("index.html is the prototype's skeleton and takes nothing from another host
 // The builder, 27 December: no pill over the page. The start screen says it at its "Sample" labels, a flat at its end.
 test("the note that the samples are invented can be reached from every screen", () => {
   const state = createState();
-  for (const html of [startView(state), flatView({ ...state, at: "marzahn" })]) {
+  for (const html of [flatView({ ...state, at: "marzahn" }), listView({ ...state, at: "list" })]) {
     assert.match(words(html), /(sample|listing)[^.]*\binvented\b/i);
     assert.match(words(html), /\breal\b/i, "and says what is real");
   }

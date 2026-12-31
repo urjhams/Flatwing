@@ -3,9 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { addText, correct, createState, found, open, openFit } from "../js/ui/store.js";
+import { correct, createState, found, open, openFit } from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { addText, seeing } from "./see_flat.mjs";
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/\s+/g, " ").trim();
 const soon = () => new Promise((done) => setImmediate(done));
@@ -58,9 +59,7 @@ async function visit(t) {
     async add(text) {
       // Pasted, so that the lines stay lines.
       byId("q").value = "";
-      listeners.paste({ preventDefault() {}, target: Object.assign(byId("q"), { id: "q" }), clipboardData: { getData: () => text } });
-      await listeners.submit({ preventDefault() {} });
-      await settle();
+      await seeing(async () => { listeners.paste({ preventDefault() {}, target: Object.assign(byId("q"), { id: "q" }), clipboardData: { getData: () => text } }); await listeners.submit({ preventDefault() {} }); await settle(); });
     },
     async offer() {
       listeners.click({ target: { closest: () => ({ dataset: { action: "offer" } }) } });

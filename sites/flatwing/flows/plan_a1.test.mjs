@@ -219,7 +219,6 @@ test("no agent result holds an internal name", LIMIT, async (t) => {
     ["set_demand", { demand: "quiet", weight: 1 }], ["set_demand", { demand: "nothing", weight: 1 }],
     ["add_listing", { text: "Schöne Wohnung. Kaltmiete 900 €, 2 Zimmer." }], ["add_listing", { text: "" }],
     ...["genuine", "side", "pets", "heating", "floor", "viewings", "nothing"].flatMap((fact) => [["ask_owner", { flat: "marzahn", fact }], ["ask_all", { fact }]]),
-    ["write_message", { flat: "marzahn", question: "genuine" }],
     ["note_reply", { flat: "marzahn", fact: "genuine", reply: "Ja, die Wohnung ist frei." }],
     ["note_reply", { flat: "marzahn", fact: "side", reply: PAY }],
     ["note_reply", { flat: "marzahn", fact: "side", reply: "Hof" }],

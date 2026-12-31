@@ -7,9 +7,12 @@ import { bedroomSide, readInput, sentencesOf } from "../js/read_input.js";
 import { registerActions } from "../agents/site-actions.js";
 import { approve, connect } from "../agents/page_link.js";
 import { LABELS } from "../js/ladder.js";
-import { addText, createState, found, learned, openQuestions, setWall, siteSaid } from "../js/ui/store.js";
+import { addText, createState, found, learned, open, openAsk, openQuestions, setWall, siteSaid } from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
 import { LIMIT } from "./remembered_page.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing, noMessage } from "./viewing.mjs";
+import { flatView } from "../js/ui/views/flat.js";
 
 const OWNERS = [{ name: "Lindenhof Homes", domain: "lindenhof.example", agent: true }];
 const HOUSE = { id: "k90", label: "Karl-Marx-Allee 90, 10243 Friedrichshain", district: "Friedrichshain", at: [393000, 5820000], lonLat: [13.44, 52.517] };
@@ -53,7 +56,7 @@ test("the listing's figure does not stay where the partner names a wall without 
 });
 
 // BH-026
-test("ask all counts a flat with the listing's side as not yet answered", LIMIT, async () => {
+waiting("ask all counts a flat with the listing's side as not yet answered (BH-026)", LIMIT, async () => {
   const flat = own(partnerFlat("Schlafzimmer zum Hof"));
   const before = await askAll([flat], "side", context(flat));
   assert.deepEqual(before.answers, []);
@@ -63,7 +66,9 @@ test("ask all counts a flat with the listing's side as not yet answered", LIMIT,
   // A flat that no site can be asked about gets the message: the listing's word is no answer on its row.
   const state = partnerFlat("Schlafzimmer zum Hof");
   const shown = allView({ ...state, all: { id: 1, fact: "side", fixed: true, cards: [], notes: [], sending: [] } });
-  assert.match(shown, /Message for Karl-Marx-Allee 90/);
+  noMessage(shown);
+  const open_ = openAsk(open(state, "added-1"), { fact: "side" });
+  atViewing(flatView(open_), /bedroom|side/i);
   assert.doesNotMatch(shown, /the listing says/i);
 });
 

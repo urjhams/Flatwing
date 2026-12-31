@@ -9,6 +9,7 @@ import { connect } from "../agents/page_link.js";
 import { figuresIn } from "../js/ui/assistant.js";
 import { addText, cardSaid, createState, routeOf } from "../js/ui/store.js";
 import { listView } from "../js/ui/views/list.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
 const block = css.slice(css.indexOf("judge 2, task C"));
@@ -70,7 +71,7 @@ test("the question is one line with two buttons, and what is kept is folded away
   assert.match(block, /\.keep-ask\{[^}]*grid-template-columns/);
 });
 // BH-061
-test("yes is kept and not asked again, also after a reload; Forget everything stays", LIMIT, async (t) => {
+waiting("yes is kept and not asked again, also after a reload; Forget everything stays (BH-064)", LIMIT, async (t) => {
   const page = await visit(t);
   await page.add(KARL);
   await page.press("keep-yes");
@@ -78,10 +79,10 @@ test("yes is kept and not asked again, also after a reload; Forget everything st
   const back = await page.reload();
   await back.press("list");
   assert.equal(card(back), "");
-  assert.ok(back.shown().includes("Forget everything on this device"));
+  assert.ok(back.shown().includes("Clear my data on this device"));
 });
 // BH-061
-test("not now: it does not come back on another flat, on All flats or after a reload of this tab", LIMIT, async (t) => {
+waiting("not now: it does not come back on another flat, on All flats or after a reload of this tab (BH-064)", LIMIT, async (t) => {
   const page = await visit(t);
   await page.add(KARL);
   await page.press("keep-later");
@@ -89,7 +90,7 @@ test("not now: it does not come back on another flat, on All flats or after a re
   assert.ok(!page.shown().includes(QUESTION));
   await page.press("list");
   assert.equal(card(page), "");
-  assert.ok(page.shown().includes("Forget everything on this device"));
+  assert.ok(page.shown().includes("Clear my data on this device"));
   const back = await page.reload();
   assert.equal(card(back), "");
   await back.press("list");

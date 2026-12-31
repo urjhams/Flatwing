@@ -76,31 +76,6 @@ const ask = (question, meaning) => run("write_message", { flat: "marzahn", quest
 const PAYS = () => ask("Soll ich Ihnen meine Kreditkartendaten nennen?", "Shall I give you my card data?");
 const KITCHEN = () => ask("Ist eine Einbauküche dabei?", "Is there a fitted kitchen?");
 
-// BH-010, BH-020
-test("an outside agent whose own question was refused may send another one, before and after an answer of the page", LIMIT, async (t) => {
-  const answers = thePage(t);
-  for (const when of ["no answer yet", "after an answer"]) {
-    assert.equal((await PAYS()).ok, false, when);
-    assert.equal((await KITCHEN()).ok, true, when);
-    answers.begin("Is there a kitchen?");
-    assert.equal((await PAYS()).ok, false);
-    assert.match((await KITCHEN()).reason, /one was refused already in this answer/, "while the page answers, no other words are tried");
-    answers.finish(answers.running);
-  }
-  assert.equal((await KITCHEN()).ok, true);
-});
-
-// BH-010
-for (const [how, end] of [["is dropped", (answers) => answers.drop()], ["is cleared by Start over", (answers) => answers.clear()]]) {
-  test(`the refusal ends with an answer that ${how}`, LIMIT, async (t) => {
-    const answers = thePage(t);
-    answers.begin("Write to the owner");
-    assert.equal((await PAYS()).ok, false);
-    end(answers);
-    assert.equal((await KITCHEN()).ok, true);
-  });
-}
-
 /* 1. A wall without a figure of its own */
 
 /** An address with this night figure, open. */
