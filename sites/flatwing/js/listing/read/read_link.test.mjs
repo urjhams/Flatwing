@@ -19,5 +19,11 @@ test("BH-177 a link to an owner's site with an agent is known, with its flat num
   assert.equal(readLink("https://example.org/?flat=WS-101", DIRECTORY).kind, "other");
   const guide = DIRECTORY.find((line) => line.kind === "guide");
   assert.notEqual(readLink(`${guide.page ?? `https://${guide.domain}/`}?flat=WS-101`, DIRECTORY).kind, "owner", "only a landlord's line is an owner");
+  // A host that only looks like the owner's is not the owner.
+  for (const host of new Set([owner.domain, new URL(owner.page).host])) {
+    for (const link of [`https://${host}.evil.example/`, `https://evil-${host}/`, `https://www.${host}/`, `https://${host}@evil.example/`]) {
+      assert.equal(readLink(`${link}?flat=WS-101`, DIRECTORY).kind, "other", link);
+    }
+  }
   assert.equal(fetch.mock.callCount(), 0);
 });
