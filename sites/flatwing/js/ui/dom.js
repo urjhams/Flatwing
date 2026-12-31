@@ -11,6 +11,7 @@ import { answerHeard, askReader, hear } from "./heard.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { directory } from "../directory.js";
 import { readLink } from "../read_input.js";
+import { aboutSite } from "./views/ladder.js";
 import { noteSpent, spentDay } from "../keep.js";
 import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
@@ -1865,7 +1866,7 @@ async function searchRows() {
     return add(row.text);
   }
   const owned = state.rows.find((r) => r.owner);
-  if (owned) return update(askOwner(state, owned.owner.domain)); // the card comes before anything is sent (BH-014)
+  if (owned) return update(askOwner(state, owned.owner.domain, aboutSite(owned.owner))); // the card comes before anything is sent (BH-014)
   return fly();
 }
 /** "Send it" or "Do not send" on a row's card. */

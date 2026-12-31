@@ -95,9 +95,9 @@ export const addSamples = (state) => state.flats.filter((f) => f.sample && !stat
   .reduce((next, f) => push(next, { sample: f.id, label: f.name, line: "Invented sample listing.", opens: true }), state);
 
 /** BH-014: the consent card for the owner's site stands on its first row, with every flat number that would be sent. */
-export function askOwner(state, domain) {
+export function askOwner(state, domain, about) { // about: whose site it is (views/ladder.js), from dom.js
   const rows = state.rows.filter((r) => r.owner?.domain === domain);
-  return change(state, rows[0].id, (row) => ({ ...row, ask: [...new Set(rows.map((r) => r.ref))] }));
+  return change(state, rows[0].id, (row) => ({ ...row, about, ask: [...new Set(rows.map((r) => r.ref))] }));
 }
 
 // What a link to an owner's flat opens: the sample with that number, once the owner confirmed it (BH-268).
@@ -121,7 +121,7 @@ export const removeRow = (state, rowId) => ({ ...state, rows: state.rows.filter(
 export async function search(state, { streets, checkUnit } = {}) {
   let next = state, flying = null, sample = false;
   const kept = [];
-  for (const { ask, ...row } of state.rows ?? []) {
+  for (const { ask, about, ...row } of state.rows ?? []) {
     if (row.sample || row.owner) { // an existing sample flat: no new flat
       const { id = row.sample, line } = row.owner ? await confirmed(state, row, checkUnit) : {};
       if (!id) {
