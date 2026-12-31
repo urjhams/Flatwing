@@ -10,7 +10,7 @@ import { addText, seeing } from "./see_flat.mjs";
 import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const LIMIT = { timeout: 5000 };
-const PORTAL = "I can't open this link. Type the address, or paste the listing text.";
+const PORTAL = "It does not let me in. Print that page as a PDF and add it here.";
 const HOUSE = { geometry: { type: "Point", coordinates: [393000, 5819000] }, properties: { adressid: "k90", str_name: "Karl-Marx-Allee", hnr: 90, plz: "10243", ort_name: "Friedrichshain", plr_nr: "02100101" } };
 const MATCH = { id: "k90", label: "Karl-Marx-Allee 90, 10243 Friedrichshain", at: [393000, 5819000], lonLat: [13.44, 52.51] };
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();

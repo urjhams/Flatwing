@@ -250,7 +250,7 @@ test("as today: a text the page does not take is refused and changes nothing", P
   const { flats, history } = p.state();
   const out = await run("add_listing", { text: "https://www.immobilienscout24.de/expose/1" });
   assert.equal(out.ok, false);
-  assert.match(out.reason, /I can't open this link/);
+  assert.match(out.reason, /It does not let me in/);
   assert.equal(p.state().flats, flats);
   assert.equal(p.state().history, history);
 });

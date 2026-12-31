@@ -57,7 +57,7 @@ const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(
 
 // No behavior in BEHAVIORS.md fits: what the notice says about the relay has to be true.
 test("both notices say that the relay also counts per caller, under a salted hash of the address, for one day", () => {
-  const own = /<details id="key-line">([^]*?)<[/]details>/.exec(startView(createState()))[1];
+  const own = /<details id="more">([^]*?)<[/]details>/.exec(startView(createState()))[1];
   for (const said of [words(FREE_OFFER), words(own)])
     assert.match(said, /count per day, in total and for each caller under a salted hash of their internet address, kept for one day\./);
 });
