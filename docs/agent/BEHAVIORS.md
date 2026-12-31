@@ -22,8 +22,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the start page
 - When: a sample or an address is chosen
-- Then: one movement to the house of about 3 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its row of questions on Cost. A tap makes it faster. With reduced motion the picture changes at once, and a slow device cross-fades (BH-098). The address parameter of BH-095 does not change this flight (D-078, D-120). A flat whose house is not in the picture yet (a typed address, a listing that was added) shows on the city map while its house is found and built; then the camera flies down to the house in about 3 s too.
-- Observable: one movement to the house of about 3 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its row of questions on Cost. A tap makes it faster. With reduced motion the picture changes at once, and a slow device cross-fades (BH-098). The address parameter of BH-095 does not change this flight (D-078, D-120). A flat whose house is not in the picture yet (a typed address, a listing that was added) shows on the city map while its house is found and built; then the camera flies down to the house in about 3 s too.
+- Then: one movement to the house of about 3 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its row of questions on Cost. A tap makes it faster. With reduced motion the picture changes at once, and a slow device fades out and in (BH-098). The address parameter of BH-095 does not change this flight (D-078, D-120). A flat whose house is not in the picture yet (a typed address, a listing that was added) shows on the city map while its house is found and built; then the camera flies down to the house in about 3 s too.
+- Observable: one movement to the house of about 3 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its row of questions on Cost. A tap makes it faster. With reduced motion the picture changes at once, and a slow device fades out and in (BH-098). The address parameter of BH-095 does not change this flight (D-078, D-120). A flat whose house is not in the picture yet (a typed address, a listing that was added) shows on the city map while its house is found and built; then the camera flies down to the house in about 3 s too.
 - Hero: yes
 - Status: planned
 - Source: completion bar; orders of 31 December 2026 on the flight (D-078, D-120)
@@ -872,8 +872,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a flat is open and another building is chosen, without reduced motion
 - When: the picture goes there
-- Then: one movement of about 2.2 s on the path of the old flight, so that the city passes below: the camera leaves 250 m towards the new building and rises to a camera distance of at least 430 m at a pitch of 0.42, then it arrives from 310 m away and comes down; it lands softly and the name appears at the end. At the change of building the old city fades into the haze and the new one comes out of it; the picture is empty for 0.2 s at most (D-120). With "Night noise" open it is a flight at night without a flash of daylight. The sheet shows the new flat at once. Two flats in one building and the flight down from the city map stay as they were; the first flight from the start page is BH-002 (D-078, D-120)
-- Observable: in pictures every 0.1 s, by day and night, on a phone and a laptop, at most two in a row are empty, and at its highest point the camera is at least 430 m away
+- Then: one movement of about 2.2 s on the path of the old flight, so that the city passes below: the camera leaves 250 m towards the new building and rises to a camera distance of at least 430 m at a pitch of 0.42, then it arrives from 310 m away and comes down; it lands softly and the name appears at the end. At the change of building the old house goes fully into the haze, the camera changes place inside the haze, and the new house comes out of it: the haze closes in about 0.45 s and opens in about 0.45 s, with soft ends, and the camera keeps moving the whole time. Two houses are never seen at the same time, and no still picture is used. The houses are hidden for 0.4 s at most. The haze has the colour of the sky of that moment (D-120). With "Night noise" open it is a flight at night without a flash of light. The sheet shows the new flat at once. Two flats in one building and the flight down from the city map stay as they were; the first flight from the start page is BH-002 (D-078, D-120)
+- Observable: in pictures every 0.1 s, by day and night, on a phone and a laptop: at most four in a row show no house, no picture shows two houses, and at its highest point the camera is at least 430 m away
 - Hero: no
 - Status: planned
 - Source: order of 31 December 2026 on the flight (D-078)
@@ -902,21 +902,21 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the new building is still being built
 - When: it is chosen
-- Then: the camera leaves as in BH-094, the old picture stays and moves on very slowly, and the flight goes on when the building stands: no haze while it waits, never an empty picture and never a picture without movement; after the patience time the flat map takes over. When the building stands, a camera that was held does not go further out: the old city fades into the haze from where the camera was held, and the arrival starts at once.
-- Observable: consecutive pictures differ while the building is waited for, and none is empty
+- Then: the camera leaves as in BH-094, the old house stays visible and keeps moving slowly, and the flight goes on when the building stands: the haze closes only then, and never a picture stands without movement; after the patience time the flat map takes over. When the building stands, a camera that was held does not go further out: the haze closes from where the camera was held, and the arrival follows. The flight's clock comes back to full speed over about 0.2 s, without a jerk (D-120).
+- Observable: consecutive pictures differ while the building is waited for, and the old house is seen in each of them
 - Hero: no
 - Status: planned
 - Source: order of 31 December 2026 on the flight (D-078)
 
-## BH-098 A slow device cross-fades
+## BH-098 A slow device fades out and in
 
 - Given: frames have been slow, by the measure of BH-093
 - When: another building is chosen
-- Then: the cross-fade is used instead of the flight, and stays the choice until the next flat; one stall does not count. A flight whose mean frame was too slow makes the next switch to another building a cross-fade, and the one after flies again
-- Observable: the new camera stands at its end from its first picture while the old one fades
+- Then: the flight is not used: the old picture fades out to the colour of the haze, then the new one fades in, with the camera already at its end. Two houses are never seen at the same time. This stays the choice until the next flat; one stall does not count. A flight whose mean frame was too slow makes the next switch to another building such a fade, and the one after flies again
+- Observable: the old picture is gone before the new one shows, and the new camera stands at its end from its first picture
 - Hero: no
 - Status: planned
-- Source: order of 28 December 2026 on the flight (D-058)
+- Source: order of 28 December 2026 on the flight (D-058); order of 31 December 2026 (D-120)
 
 ## BH-099 The sheet does not wait for the flight
 
