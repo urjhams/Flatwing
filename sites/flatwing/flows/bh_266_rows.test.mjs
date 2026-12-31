@@ -50,14 +50,13 @@ test("BH-266 a row shows a file's name, a link and a street as text, never as ma
 });
 
 test("BH-267 a PDF row says what was found, what is missing, or asks which street, and never guesses it", async () => {
-  const { fileRow, pickStreet } = await rows();
+  const { fileRow, pickStreet, pickPlan } = await rows();
   const rowView = await rowHtml();
   const add = (result) => fileRow(createState(), "expose.pdf", { facts: {}, unsure: {}, streets: [], plan: null, why: null, ...result }).rows[0];
   const full = rowView(add({ facts: { address: "Karl-Marx-Allee 90, 10243 Berlin" }, plan: { width: 2, height: 2 } }));
   assert.ok(words(full).includes("Address and floor plan found"));
-  const bare = words(rowView(add({ facts: { address: "Karl-Marx-Allee 90, 10243 Berlin" } })));
-  assert.ok(!bare.includes("Address and floor plan found"));
-  assert.match(bare, /\bno floor plan\b|floor plan[^.]*(missing|not found)/i);
+  const NO_PICTURE = "Address found. No floor plan picture found. A plan drawn as lines cannot be read: add a screenshot of the plan.";
+  assert.ok(words(rowView(add({ facts: { address: "Karl-Marx-Allee 90, 10243 Berlin" } }))).includes(NO_PICTURE));
   const streets = ["Karl-Marx-Allee 90", "Karl-Marx-Straße 90", "Karl-Marx-Platz 9"];
   const state = fileRow(createState(), "expose.pdf", { facts: {}, streets, plan: { width: 2, height: 2 }, why: null });
   const [row] = state.rows;
@@ -66,6 +65,20 @@ test("BH-267 a PDF row says what was found, what is missing, or asks which stree
   assert.deepEqual(asked.map((b) => b.text), streets);
   assert.match(words(rowView(row)), /which (address|street)/i);
   assert.equal(pickStreet(state, row.id, streets[1]).rows[0].address, streets[1]);
+
+  const pictures = [{ width: 2, height: 1 }, { width: 3, height: 1 }, { width: 4, height: 1 }];
+  const choose = fileRow(createState(), "expose.pdf", { facts: { address: "Karl-Marx-Allee 90, 10243 Berlin" }, unsure: {}, streets: [], plan: null, pictures, why: null });
+  const [asks] = choose.rows;
+  const before = rowView(asks);
+  assert.ok(words(before).includes("Which picture is the floor plan?"));
+  const offered = buttons(before).filter((b) => !/data-action="remove-row"/.test(b.attrs));
+  assert.equal(offered.length, pictures.length + 1, "one button for each picture and one more");
+  assert.equal(offered.filter((b) => b.text === "None of these").length, 1);
+  assert.doesNotMatch(words(before), /floor plan found/i);
+  const picked = pickPlan(choose, asks.id, 1).rows[0];
+  assert.ok(words(rowView(picked)).includes("Address and floor plan found"));
+  assert.deepEqual(picked.plan, pictures[1], "that picture is the flat's plan");
+  assert.ok(words(rowView(pickPlan(choose, asks.id, null).rows[0])).includes(NO_PICTURE));
 });
 
 test("BH-268 a link to an owner with an agent is a row, Search confirms it, and the link is never fetched", async (t) => {

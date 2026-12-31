@@ -24,7 +24,7 @@ const fact = (value, sure) => ({ value, reading: sure ? "sure" : "read", join: "
 const sheet = (facts = {}, no = null) => ({ no, flat: null, frames: {}, rooms: [], roomsComplete: false, facts, map: null, north: null });
 
 /** Stand-ins for the readers, and the names of those that were called. */
-function standIns({ pdf = { no: null, pages: [textPage()] }, listed = listing(), read: onSheet = sheet(), pictures = true } = {}) {
+function standIns({ pdf = { no: null, pages: [textPage()] }, listed = listing(), read: onSheet = sheet(), pictures = true, walls = () => true } = {}) {
   const calls = [], got = {};
   const note = (name, value, given) => async (first) => {
     calls.push(name);
@@ -33,7 +33,15 @@ function standIns({ pdf = { no: null, pages: [textPage()] }, listed = listing(),
   };
   return {
     calls, got, pictures,
-    readPdf: note("readPdf", pdf),
+    findWalls: async (image) => walls(image),
+    // As BH-300: each picture is handed on before the next one is made, and `true` stops the search.
+    readPdf: async (bytes, options = {}) => {
+      calls.push("readPdf");
+      got.readPdf = bytes;
+      got.pdfOptions = options;
+      for (const page of pdf.pages) if (page.image && (await options.onPicture?.(page.image)) === true) break;
+      return pdf;
+    },
     readListing: (pages) => (calls.push("readListing"), listed),
     readSheet: note("readSheet", onSheet),
     decode: note("decode", picture(7)),
@@ -77,6 +85,54 @@ test("BH-250 one function takes a file and gives the facts, the streets, the flo
   const broken = await readWith(file("broken.pdf", "application/pdf"), { ...standIns(), readPdf: async () => { throw new Error("broken"); } });
   assert.ok(broken.why, "it never throws: it gives the reason");
   assert.deepEqual([broken.facts, broken.plan], [{}, null]);
+
+  const { PICTURE_MS, FILE_MS, readFlatFile } = await readers();
+  assert.deepEqual([PICTURE_MS, FILE_MS], [5000, 60000]);
+  const pdfOf = (pictures, findWalls) => {
+    const seen = { walls: [], answers: [], options: null, busy: 0, most: 0 };
+    return {
+      seen,
+      readers: {
+        ...standIns(),
+        findWalls: async (image) => {
+          seen.walls.push(image.width);
+          seen.most = Math.max(seen.most, ++seen.busy);
+          try { return await findWalls(image); } finally { seen.busy--; }
+        },
+        readPdf: async (bytes, options) => {
+          seen.options = options;
+          const pages = [];
+          for (const image of pictures) {
+            pages.push(textPage(image));
+            const stop = await options.onPicture(image);
+            seen.answers.push(stop);
+            if (stop === true) break;
+          }
+          return { no: null, pages };
+        },
+      },
+    };
+  };
+  const [photo1, photo2, drawing, more] = [picture(11), picture(12), picture(13), picture(14)];
+  const planned = pdfOf([photo1, photo2, drawing, more], async (image) => image.width >= 13);
+  const withPlan = await readFlatFile(file("photos-then-plan.pdf", "application/pdf"), planned.readers);
+  assert.deepEqual(withPlan.plan, drawing);
+  assert.equal(withPlan.pictures, undefined);
+  assert.deepEqual(planned.seen.walls, [11, 12, 13], "each once, never the fourth");
+  assert.equal(planned.seen.most, 1, "never two at a time");
+  assert.equal(planned.seen.answers.at(-1), true);
+  assert.equal(planned.seen.answers.length, 3);
+  assert.equal(planned.seen.options.deadline, FILE_MS);
+
+  const none = pdfOf([photo1, photo2, more], async () => false);
+  const without = await readFlatFile(file("photos.pdf", "application/pdf"), none.readers);
+  assert.equal(without.plan, null);
+  assert.equal(without.pictures?.length, 3);
+
+  const stuck = pdfOf([photo1, drawing], async (image) => (image.width === 11 ? new Promise(() => {}) : true));
+  const late = await readFlatFile(file("stuck.pdf", "application/pdf"), stuck.readers, { pictureMs: 20, fileMs: 1234 });
+  assert.deepEqual(late.plan, drawing);
+  assert.equal(stuck.seen.options.deadline, 1234);
 });
 
 /** What the module at a site path loads at once: its static imports, and theirs. */

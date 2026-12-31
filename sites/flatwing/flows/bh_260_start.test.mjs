@@ -70,9 +70,10 @@ test("BH-263 a browser that holds flats gets one row Continue with your flats, t
 test("BH-264 the line about the AI model says what is really sent", async () => {
   const off = words(startView(createState(), { modelReads: false }));
   const on = words(startView(createState(), { modelReads: true }));
-  const sent = "An AI model reads the text of the listing. Names, emails and phone numbers are taken out first.";
+  const sent = "An AI model reads the text of the listing. Contact details are taken out first.";
   assert.ok(off.includes("The listing is read in your browser.") && !off.includes("An AI model reads"));
   assert.ok(on.includes(sent) && !on.includes("The listing is read in your browser."));
+  assert.ok(!on.includes("Names, emails and phone numbers"));
   const { MODEL_READS } = await import("../js/listing/read/read_listing.js");
   assert.equal(words(startView(createState())), MODEL_READS ? on : off, "the default is the one switch");
   for (const file of pageFiles("js/ui", "agents")) assert.doesNotMatch(readFileSync(new URL(file, SITE), "utf8"), /modelReads\s*:/, `${file} sets no value by hand`);
