@@ -46,8 +46,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the city data takes 5 seconds
 - When: an address or a listing is added
-- Then: a pasted listing opens no flat by itself: it waits for the visitor's press, which is Search on the start page (BH-271) and "See this flat" after its listing was read (BH-280). In an open flat, open buttons say "looking it up", and the rest stays usable; a bare address or a map pin stays on the start with "Looking it up" until the city's register has answered, and its flat opens only when there is one (D-012)
-- Observable: a pasted listing opens no flat by itself: it waits for the visitor's press, which is Search on the start page (BH-271) and "See this flat" after its listing was read (BH-280). In an open flat, open buttons say "looking it up", and the rest stays usable; a bare address or a map pin stays on the start with "Looking it up" until the city's register has answered, and its flat opens only when there is one (D-012)
+- Then: a pasted listing opens no flat by itself: it waits for the visitor's press, which is Search on the start page (BH-271) and "See this flat" after its listing was read (BH-280). For every way a listing comes in (the box on the start page, "+ Add", and the assistant's `add_listing`), the page waits for "See this flat" after the listing has been read and never jumps to the flat by itself. In an open flat, open buttons say "looking it up", and the rest stays usable; a bare address or a map pin stays on the start with "Looking it up" until the city's register has answered, and its flat opens only when there is one (D-012)
+- Observable: a pasted listing opens no flat by itself: it waits for the visitor's press, which is Search on the start page (BH-271) and "See this flat" after its listing was read (BH-280). For every way a listing comes in (the box on the start page, "+ Add", and the assistant's `add_listing`), the page waits for "See this flat" after the listing has been read and never jumps to the flat by itself. In an open flat, open buttons say "looking it up", and the rest stays usable; a bare address or a map pin stays on the start with "Looking it up" until the city's register has answered, and its flat opens only when there is one (D-012)
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -107,12 +107,12 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the owner has no agent or no answer
 - When: a dashed button is pressed
-- Then: no German message and no copy button. The question goes to the short list "Check at the viewing" on that flat, with no text to send (BH-275), and a place for the reply stays
-- Observable: no German message and no copy button. The question goes to the short list "Check at the viewing" on that flat, with no text to send (BH-275), and a place for the reply stays
+- Then: no German message and no copy button. A question is open from the moment the flat shows it and no source has answered it: the listing, the city data, the owner's agent, a pasted reply. It stands in the short list "Check at the viewing" on that flat, with no text to send (BH-275), until an answer comes, and nothing has to be pressed for that: the press marks nothing. A place for the reply stays
+- Observable: no German message and no copy button. A question is open from the moment the flat shows it and no source has answered it: the listing, the city data, the owner's agent, a pasted reply. It stands in the short list "Check at the viewing" on that flat, with no text to send (BH-275), until an answer comes, and nothing has to be pressed for that: the press marks nothing. A place for the reply stays
 - Hero: yes
 - Status: planned
 - Source: completion bar
-- Changed: 31 December 2026, was: "the German message with its meaning, a copy button, a place for the reply" (D-075)
+- Changed: 31 December 2026, was: "the German message with its meaning, a copy button, a place for the reply" (D-075). Until then the press on "Copy" marked a question as open; the lead's ruling of the same day: a question is open without a press
 
 ## BH-011 Reply, clear
 
@@ -1451,13 +1451,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 ## BH-250 One function reads a file for the page
 
-- Given: a PDF with text, a PDF page without text, a picture and a photo
+- Given: a PDF with text, a PDF whose floor plan stands on a page with text, a PDF page without text, a picture and a photo
 - When: the page's one function is given each file
-- Then: it gives back the facts of this one flat, the suggested streets, the floor plan picture if there is one, and the reason when something was not read. A PDF with text goes through readPdf and `listing_pdf.js`; a page without text, a picture or a photo goes through readSheet
+- Then: it gives back the facts of this one flat, the suggested streets, the floor plan picture if there is one, and the reason when something was not read. A PDF with text goes through readPdf and `listing_pdf.js`. The floor plan picture of a PDF is the picture that readPdf gives for a page that holds a drawing, with text on that page or without (BH-300); it needs no OCR. The printed words of a page without text, of a picture or of a photo are read by readSheet
 - Observable: the result of the function with stand-ins for the readers, and which stand-in was called for which file; it never throws
 - Hero: no
 - Status: waiting
-- Source: Quân's order of 31 December 2026, item 3
+- Source: Quân's order of 31 December 2026, item 3; the floor plan of a PDF: D-077
 
 ## BH-251 The readers load only after a file was chosen
 
@@ -1511,23 +1511,23 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 ## BH-256 The floor plan picture stands in the Rooms step
 
-- Given: a file whose reading gave a floor plan picture
+- Given: a file whose reading gave a floor plan picture: also a normal listing PDF, whose floor plan page has text or has none (BH-300)
 - When: the Rooms step of that flat is opened
-- Then: today's step already holds that picture, and the visitor does not choose it again. "Found your flat", the four corners and the frame drawn by hand are not part of this (D-051)
+- Then: today's step already holds that picture, and the visitor does not choose it again. The step reads walls and needs no OCR, so it does not wait for libtiff's licence file; only reading printed words from a picture waits (BH-257). "Found your flat", the four corners and the frame drawn by hand are not part of this (D-051)
 - Observable: the picture that a stand-in for the plan step is loaded with when the step opens
 - Hero: no
 - Status: waiting
-- Source: Quân's order of 31 December 2026, item 3
+- Source: Quân's order of 31 December 2026, item 3 (D-077)
 
 ## BH-257 Pictures are not offered until libtiff's licence is there
 
 - Given: the repository without `licences/readers/libtiff.txt`
 - When: the start page is shown and a picture is dropped
-- Then: the page does not offer the picture path: the file field takes PDF only, no label names a photo or a picture, and no OCR file is published. The dropped picture gets a row that says that pictures cannot be read yet; a PDF with text is read all the same
+- Then: the page does not offer the picture path: the file field takes PDF only, no label names a photo or a picture, and no OCR file is published. The dropped picture gets a row that says that pictures cannot be read yet; a PDF with text is read all the same. The floor plan picture of a PDF goes to the Rooms step all the same, from a page with text or without (BH-300, BH-256): only reading printed words from a picture waits
 - Observable: the HTML of the start view (the phone button reads "PDF", not "PDF or photo"), the line of the row, and the list of published reader files. The test looks whether the licence file is there: with it, pictures are offered and the labels are those of BH-261
 - Hero: no
 - Status: waiting
-- Source: Quân's answers of 31 December 2026, answer 4 (D-071)
+- Source: Quân's answers of 31 December 2026, answer 4 (D-071, D-077)
 
 ## BH-258 The readers in real Chrome
 
@@ -1543,8 +1543,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the start page, with no flat kept in this browser
 - When: it is shown
-- Then: top to bottom, over today's night view of the city: Flatwing and its mark; the headline "Drop in the flats you saved."; the line "I fly to each building, check what the listing says, and ask what only the owner knows."; one box; the line about reading (BH-264); "No listing at hand? Try three samples" (phone: "Try three samples"); "More". Gone are "One of these windows is yours.", "Show me in 30 seconds" with `tour.js` and `tour.json`, the three sample tiles, "Try it as the owner", "Start over" and its two paragraphs
-- Observable: the HTML of the start view function: these texts in this order, and none of the texts that are gone; no module of the page loads `tour.js` or `tour.json`
+- Then: top to bottom, over today's night view of the city: Flatwing and its mark; the headline "Drop in the flats you saved."; the line "I fly to each building, check what the listing says, and ask what only the owner knows."; one box; the line about reading (BH-264); "No listing at hand? Try three samples" (phone: "Try three samples"); "More". Gone are "One of these windows is yours.", "Show me in 30 seconds" with the tour itself (`js/ui/tour.js`, `js/ui/views/tour.js` and `flows/tour.test.mjs`), the three sample tiles, "Try it as the owner", "Start over" and its two paragraphs. The file `data/baked/tour.json` stays: many browser tests use it as the recorded address (`sites/flatwing/scripts/check_view.mjs` and the capsule, flight, parts, scene_bugs and scene_smooth cases)
+- Observable: the HTML of the start view function: these texts in this order, and none of the texts that are gone; no module of the page loads `js/ui/tour.js` or `js/ui/views/tour.js`; the file `data/baked/tour.json` is still in the repository
 - Hero: no
 - Status: waiting
 - Source: Quân's order of 31 December 2026, item 4 (D-062)
@@ -1613,11 +1613,11 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: three results of BH-250: address and floor plan found; no floor plan; an address that is not certain, with three suggested streets
 - When: the row of each is shown
-- Then: the first says "Address and floor plan found", and the second says what is missing. The third asks which address it is, with the suggested streets as buttons: the address is never guessed silently, and the row has none until a button is pressed
+- Then: the first says "Address and floor plan found", and the second says what is missing. The first is the row of a normal listing PDF too: its floor plan page may have text or none (BH-300), and this does not wait for libtiff's licence file. The third asks which address it is, with the suggested streets as buttons: the address is never guessed silently, and the row has none until a button is pressed
 - Observable: the HTML of the row's view function for the three results, and the state before and after a press on a street
 - Hero: no
 - Status: waiting
-- Source: Quân's order of 31 December 2026, item 4
+- Source: Quân's order of 31 December 2026, item 4 (D-077)
 
 ## BH-268 A row for a link to an owner with an agent
 
@@ -1691,13 +1691,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 ## BH-275 "Check at the viewing"
 
-- Given: a question that stays open on a flat: its owner has no agent, did not answer, or the visitor said no
-- When: the flat is shown
-- Then: the question stands in a short list "Check at the viewing" on that flat. The list holds no text to send
-- Observable: the HTML of the flat's view function: the list under that title holds the question, and no German text, no copy button and no link
+- Given: a flat that shows a question which no source has answered: the listing, the city data, the owner's agent, a pasted reply. For example its owner has no agent, did not answer, or the visitor said no. Nothing was pressed
+- When: the flat is shown, and then an answer comes from one of these sources
+- Then: the question is open from the moment the flat shows it, and nothing has to be pressed for that. It stands in a short list "Check at the viewing" on that flat until an answer comes; then it leaves the list. The list holds no text to send
+- Observable: the HTML of the flat's view function for a flat on which nothing was pressed: the list under that title holds the question, and no German text, no copy button and no link; after the answer the list does not hold the question
 - Hero: no
 - Status: waiting
-- Source: Quân's order of 31 December 2026, item 4, "Also goes" (D-075)
+- Source: Quân's order of 31 December 2026, item 4, "Also goes" (D-075); open without a press: ruling of the lead of 31 December 2026
 
 ## BH-276 Start over
 
@@ -1741,13 +1741,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 ## BH-280 "See this flat"
 
-- Given: Search was pressed, the camera has flown to the building, and the flat's listing has been read
+- Given: a flat's listing has been read, in three cases: after Search on the start page, when the camera has flown to the building; after "+ Add"; after the assistant's `add_listing`
 - When: the visitor presses nothing, and then presses "See this flat"
-- Then: the page stays where it is and offers "See this flat"; it never jumps to the flat by itself, whatever time passes. The flat's page opens only on that press
-- Observable: the page's state after the reading is done and the test's clock has run on: no flat page is open and the view holds the button; after the action the flat page is open
+- Then: the page stays where it is and offers "See this flat"; it never jumps to the flat by itself, whatever time passes. The flat's page opens only on that press. This holds for every way a listing comes in: the box on the start page, "+ Add", and the assistant's `add_listing`
+- Observable: for each of the three cases, the page's state after the reading is done and the test's clock has run on: the page shows what it showed before (after "+ Add" and `add_listing` this can be another flat's page), the new flat's page is not open, and the view holds the button; after the action the new flat's page is open
 - Hero: no
 - Status: waiting
-- Source: Quân's order of 31 December 2026, "DECIDED BY ME TODAY", point 3 (D-063)
+- Source: Quân's order of 31 December 2026, "DECIDED BY ME TODAY", point 3 (D-063); every way a listing comes in: ruling of the lead of 31 December 2026
 
 ## BH-281 F1 on the page
 
@@ -1878,3 +1878,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: waiting
 - Source: Quân's answers of 31 December 2026, answer 1, F1: "Goal: first claim within 2 seconds, every quote verbatim" (D-068)
+
+## BH-300 A PDF gives its floor plan picture, with text on the page or without
+
+- Given: a made PDF with three pages: one that holds text and a drawing of a flat, one that holds a drawing and no text, and one that holds text only
+- When: readPdf reads it
+- Then: readPdf gives the picture of every page that holds a drawing (a floor plan), whether the page also has text or not. A page with text only gives no picture. The words of each page are read as before, and the limits readPdf has today stay: the number of pictures in one file, the sizes and the time
+- Observable: the result of readPdf for the made PDF (made with `tests/sheets/pdf.mjs`): the page with text and a drawing has an image and its words, the page with only a drawing has an image, and the text-only page has none. The test is `packages/plan-reader/tests/bh_300_*.test.mjs`
+- Hero: no
+- Status: waiting
+- Source: Quân, 31 December 2026: "we should cover this case, the plan can have or have no text." (D-077)

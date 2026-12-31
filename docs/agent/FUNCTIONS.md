@@ -54,7 +54,7 @@ The official range that is already there plus GUTHMANN's asking rents: the flat'
 
 - Shapes: `docs/agent/CONTRACTS.md`, "Claim from a listing", "What an owner may ask for, by stage" (with INV-001) and "Owner agent's answer".
 - Behaviours: `docs/agent/BEHAVIORS.md`, the ids below. A behaviour that is not built stands in `docs/agent/waiting-tests.txt`.
-- Decisions of 31 December 2026: D-061 to D-076 in `docs/agent/DECISIONS.md`.
+- Decisions of 31 December 2026: D-061 to D-077 in `docs/agent/DECISIONS.md`.
 
 ## BH ids of each lane
 
@@ -69,5 +69,6 @@ A lane takes only its own ids off the waiting list. It changes no behaviour text
 | tasks | BH-220 to BH-249 | F4, F5, F6, and the questions offered on a flat |
 | integration | BH-250 to BH-289 | item 3 of the order from BH-250 (the readers on the page); item 4 from BH-260 (the start page) and the six functions on the page |
 | measure | BH-290 to BH-299 | the 100 listings and questions |
+| plan-reader | BH-300 to BH-309 | item 3 of the order: readPdf gives the floor plan picture of a PDF, with text on the page or without (D-077). Tests in `packages/plan-reader/tests/bh_*.test.mjs` |
 
 A behaviour that only real Chrome can show has the status "browser". Its test is a browser test, and it never stands on the waiting list.

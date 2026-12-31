@@ -413,3 +413,9 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Affected lanes: world,plan-reader
 - Commit: c75ab654
 - Status: active
+
+## D-077 · 2026-12-31 · A floor plan in a PDF is covered whether its page has text or not. Quân: "we should cover this case, the plan can have or have no text." readPdf gives the picture of every page of a PDF that holds a drawing (a floor plan), with text on that page or without; a page with text only gives no picture (BH-300; lane plan-reader has BH-300 to BH-309). The row of a normal listing PDF can say "Address and floor plan found". The picture goes to today's step in Rooms, already filled in. That step reads walls and needs no OCR, so it does not wait for libtiff's licence file (D-071): only reading printed words from a picture waits.
+- Why: Quân's word of 31 December 2026, about 03:20 Berlin, after a side agent's note that readPdf gives a floor plan picture only for pages without text (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-2.md).
+- Affected lanes: plan-reader,integration
+- Commit: fa4bb15e
+- Status: active
