@@ -93,8 +93,19 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
       await page.submit();
     },
     async paste(text) {
+      await seeing(() => page.pasteOnly(text));
+    },
+    async pasteOnly(text) {
       get("q").value = "";
-      await seeing(async () => { listeners.paste({ preventDefault() {}, target: Object.assign(get("q"), { id: "q" }), clipboardData: { getData: () => text } }); await page.submit(); });
+      listeners.paste({ preventDefault() {}, target: Object.assign(get("q"), { id: "q" }), clipboardData: { getData: () => text } });
+      await listeners.submit({ preventDefault() {} });
+      await soon();
+    },
+    /** A pasted listing, then "See this flat" (BH-280) where the flat did not open by itself: the card is asked for there. */
+    async pasteAndSee(text) {
+      await page.pasteOnly(text);
+      const state = running.get(), flat = state.flats.filter((f) => f.text).at(-1);
+      if (state.at !== flat.id) await page.click("see-flat", flat.id);
     },
   };
   return page;
@@ -107,6 +118,7 @@ import { seeing } from "./see_flat.mjs";
 import { test as waiting } from "../../../scripts/waiting.mjs";
 import { atViewing } from "./viewing.mjs";
 import { listView } from "../js/ui/views/list.js";
+import { page as running } from "../agents/page_link.js";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -169,7 +181,7 @@ test("with no flat left, a question says that a flat is needed first", async (t)
 // BH-032
 test("a pasted listing with a card code shows the card's consent, and the code leaves only after Send it", async (t) => {
   const page = await visit(t, { card: () => ({ ref: "12345678", other_listing: true }) });
-  await page.paste(`${LISTING}\nCode: FW-7K2M`);
+  await page.pasteAndSee(`${LISTING}\nCode: FW-7K2M`);
   assert.match(page.shown(), /Open the answer card\? FW-7K2M, listing 12345678/);
   assert.equal(page.sent.length, 0);
   await page.click("card-send");
@@ -221,7 +233,7 @@ test("offline: asking all flats says that it needs a connection, before and afte
 // BH-016
 test("offline: the answer card says the same and nothing is tried", async (t) => {
   const page = await visit(t, { onLine: false });
-  await page.paste(`${LISTING}\nCode: FW-7K2M`);
+  await page.pasteAndSee(`${LISTING}\nCode: FW-7K2M`);
   await page.click("card-send");
   assert.ok(page.shown().includes(NEEDS), page.shown());
   assert.equal(page.sent.length, 0);

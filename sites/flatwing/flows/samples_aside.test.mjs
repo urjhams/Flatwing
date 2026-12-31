@@ -12,6 +12,9 @@ import { createBridge } from "../js/ui/world_bridge.js";
 import { test as waiting } from "../../../scripts/waiting.mjs";
 import { atViewing, noMessage } from "./viewing.mjs";
 
+/** The prepared message and its tool go (BH-274): what is asked of a message holds only while there is one. */
+const MESSAGES = (() => { const names = new Set(); registerActions({ register: (a) => names.add(a.name) }); return names.has("write_message"); })();
+
 const SAMPLES = ["kreuzberg", "karlshorst", "marzahn"];
 const NAMES = /Kreuzberg|Karlshorst|Marzahn|WS-10\d/;
 const HOUSE = { id: "h1", label: "Oranienstraße 25, 10999 Berlin", district: "Kreuzberg", at: [1, 1], lonLat: [13.4, 52.5], area: "01" };
@@ -175,15 +178,18 @@ test("an agent reads and asks all of the listed flats only", async (t) => {
   assert.deepEqual(read.ranking.map((r) => r.id), ["added-1"]);
   assert.ok(read.questions.every((q) => q.flat === "added-1"));
   const bare = await run("ask_all", { fact: "pets" });
-  assert.deepEqual(bare.messages, [], "D-015: only an address, so no message");
+  assert.deepEqual(bare.messages ?? [], [], "D-015: only an address, so no message");
   assert.match(bare.sent, /^Nothing was sent\. Oranienstraße 25 has only an address/);
-  assert.deepEqual((await actions(addText(createState(), LISTING))("ask_all", { fact: "pets" })).messages.map((m) => m.flat), ["added-1"]);
+  const listed = await actions(addText(createState(), LISTING))("ask_all", { fact: "pets" });
+  if (MESSAGES) assert.deepEqual(listed.messages.map((m) => m.flat), ["added-1"]);
 });
 
 test("an agent that names a sample reaches it with its number, and showing it brings the samples back", async (t) => {
   t.after(() => connect(null));
   const run = actions(address());
-  assert.match(JSON.stringify(await run("ask_owner", { flat: "kreuzberg", fact: "pets" })), /WS-101/);
+  const reached = await run("ask_owner", { flat: "kreuzberg", fact: "pets" });
+  assert.equal(reached.ok, true);
+  if (MESSAGES) assert.match(JSON.stringify(reached), /WS-101/); // its number stands in the message
   assert.equal((await run("show_on_map", { flat: "kreuzberg", property: "night" })).ok, true);
   assert.equal((await run("get_comparison")).ranking.length, 4);
 });
