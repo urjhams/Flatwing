@@ -10,7 +10,7 @@ function walls() {
   return px;
 }
 
-/** pages: { drawing?: true, lines?: string[] } (plain ASCII lines, no brackets). */
+/** pages: { drawing?: true, x?: number, lines?: string[] } (plain ASCII lines, no brackets; x: where the drawing starts). */
 export function drawingPdf(pages) {
   const stream = (body, more = "") => `<< /Length ${body.length}${more} >>\nstream\n${body}\nendstream`;
   const objects = [
@@ -18,11 +18,11 @@ export function drawingPdf(pages) {
     `<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     stream(walls().toString("latin1"), ` /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceGray /BitsPerComponent 8`),
-    ...pages.flatMap(({ drawing, lines = [] }, i) => [
+    ...pages.flatMap(({ drawing, x = 60, lines = [] }, i) => [
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> ${drawing ? "/XObject << /Plan 4 0 R >>" : ""} >> /Contents ${6 + i * 2} 0 R >>`,
       stream([
         ...lines.map((text, k) => `BT /F1 11 Tf 1 0 0 1 60 ${780 - k * 20} Tm (${text}) Tj ET`),
-        ...(drawing ? ["q 475 0 0 356 60 150 cm /Plan Do Q"] : []),
+        ...(drawing ? [`q 475 0 0 356 ${x} 150 cm /Plan Do Q`] : []),
       ].join("\n")),
     ]),
   ];
