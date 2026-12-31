@@ -273,3 +273,78 @@ Between `sites/answers` and the Flatwing page: "Try it as the owner", and a page
 - Invariants: a trial is made only for the three sample numbers, ends 24 hours after it was made, and is marked by its consent version (`trial-` in front). A change never extends it and never turns it into a real card. Real cards keep consent, 30 days, the delete key and the label "by message, not checked". The page shows nothing about a card without the right number, and a wrong code, a wrong number, an old card and a deleted card give the same answer. The number on the page stands after # and in the body of a request, never in an address that a server logs. Flatwing sends no link to an owner
 - Fixture or mock: `sites/answers/tests/trial_card.test.mjs` and `sites/answers/tests/card_page.test.mjs`
 - Change log: 2026-12-25, trial cards, `trial: true` and the card pages added. 2026-12-25, the rent answers `built`, `furnished` and `exception`; an empty or malformed number typed on the card page is asked for again. 2026-12-25, the rent block is closed by default, and both consent texts were completed, with new versions. 2026-12-25, the consent at the switch is two short lines per language and the full sentences, unchanged, stand behind "What is stored"; the line under the rent heading is gone. 2026-12-25, both consent versions are new again (`2026-12-25-2`, `trial-2026-12-25-3`), because the words a person sees at the switch changed. 2026-12-25, expired cards are deleted on every counted call, and trial cards have their own daily limit. 2026-12-25, the switch says again what is stored and that the name and the address are not, so both consent versions are new (`2026-12-25-3`, `trial-2026-12-25-4`)
+
+## Claim from a listing
+
+One thing a listing says about its flat, or asks of the visitor. F1 reads the claims; F3 and F4 start from them (`docs/agent/FUNCTIONS.md`).
+
+- Owner lane: read
+- Consumers: check, world, integration, measure
+- Shape: one claim is `{ quote, kind, place, result?, source?, date? }`. These six fields and no other. Two claims with the same `quote` and `kind` are one claim. The reader's whole answer is `{ claims: [claim], by: "model" | "page", why? }`: `by` says who read the listing, and `why` is one plain sentence when the page's own reader did the work
+- `quote`: the exact words from the listing. Set by the listing reader (the model, or the page's own reader). Code in lane read keeps a claim only when its quote stands in the listing's text letter for letter; a run of spaces and line breaks counts as one space
+- `kind`: one word of the closed list below. Set by the listing reader. Code in lane read drops a claim of any other kind
+- `place`: a place on the building from the closed list below, or `"about you"`. Set by the listing reader. Code in lane read keeps it only when the table allows it for this kind, and else sets the first place of that kind
+- `result`: `"fits"`, `"differs"`, `"ask"` or `"too early"`. Set by code in lane check, never by the model. A claim that is not checked yet has no `result`. A result that a model gives is thrown away
+- `source` and `date`: the source and the date of what the claim was held against. Set by code in lane check, together with `result`. The source is named in the words the page already uses for that figure; the plan is `"your floor plan"`, a wish is `"your wish"`, the stage table is the file and page of its row. An unknown date is `date: null`, as in "City figure". A claim with `"ask"` that was held against nothing has neither
+- What the four results say. `"fits"`: what the claim was held against agrees with it. `"differs"`: it clearly says something else. `"ask"`: the page holds nothing to hold against it, or what it holds cannot decide; it is a thing to ask the owner. `"too early"`: the listing asks for a thing that the stage table does not allow at the stage `"viewing"`
+- Code reads the figure from the quote (72 from "Wohnfläche: 72 m²"). The model gives no figure
+- "Not known" is valid: the reader may give no claim for a kind, and lane check may give `"ask"`. Nobody fills a gap with a guess
+- Places on the building: `"flat"` (the flat's own storey), `"street side"`, `"yard side"`, `"roof"`, `"ground floor"`, `"building"` (the building as a whole). Not on the building: `"about you"`
+
+| `kind` | What the listing says | `place`, the first is the default | Held against |
+|---|---|---|---|
+| `size` | the living area | `flat` | the plan |
+| `rooms` | the number of rooms | `flat` | the plan |
+| `floor` | the storey | `flat` | the city data (the floors of the building), the plan |
+| `rent` | the cold rent, the warm rent or a monthly cost | `flat` | the visitor's wishes (a rent limit), the city data (the official range) |
+| `heating` | the kind of heating | `building` | the city data |
+| `year built` | the year the building was built | `building` | the city data |
+| `balcony` | a balcony, a terrace or a garden | `flat`, `street side`, `yard side`, `roof`, `ground floor` | the plan |
+| `quiet` | that it is quiet | `flat`, `street side`, `yard side` | the city data (the night noise) |
+| `sun` | that it is bright or sunny | `flat`, `street side`, `yard side`, `roof` | the city data (the sun hours) |
+| `way` | how near a stop, a train or the centre is | `building` | the city data (the stops and the trip) |
+| `nearby` | shops, Kitas, a school or a park nearby | `building` | the city data |
+| `pets` | whether pets are allowed | `about you` | nothing the page holds: always `"ask"` |
+| `asks for` | a paper or personal data that the owner asks for | `about you` | the stage table ("What an owner may ask for, by stage") |
+
+- How lane check decides: for `asks for`, the stage table alone: `"too early"` when its answer at the stage `"viewing"` is "not yet" or "never", `"fits"` when it is "allowed", `"ask"` when it is "not covered". For every other kind: `"ask"` when the page holds no figure of the named sources for this flat; `"differs"` only in a clear case; `"ask"` again when the figure cannot decide; else `"fits"`. Where a kind names two sources, the first that holds a figure for this flat decides. For the rent without a rent limit: `"differs"` when the asked rent is above the official range in every case, `"ask"` when that depends on something that is not known, else `"fits"`
+- Evidence for F3, from lane check: `{ quote, kind, data, source, date }`. `data` is one plain sentence of the page that says what the claim was held against ("The city's register has 3 floors for this building."). It exists only for a claim with `"differs"`
+- Which statement the data fits (F3), from lane check: the listing's claim and the owner's statement about it are checked by the same code. The answer is `"the listing"`, `"the owner"`, `"neither"` or `"not known"`. An owner's answer with `known: false` is no statement: nothing is compared
+- Invariants: none
+- Fixture or mock: `sites/flatwing/js/listing/read/fixtures/claims.json`, written with the BH tests of this contract and used by every lane that reads a claim
+- Change log: 2026-12-31, new (D-061, D-068)
+
+## What an owner may ask for, by stage
+
+The three-stage table of F4. Its rows come only from the two files of January 2026 that D-069 names: `OH_Einholung_von_Selbstauskuenften_Mietinteressenten_V2.pdf` (Version 2.0) and `OH_Einholung_von_Selbstauskuenften_Mietinteressenten_V2_Anhang.pdf` (its annex). It is guidance by the data protection authorities, not legal advice, and the page says so.
+
+- Owner lane: tasks
+- Consumers: check (the result `"too early"`), owner (the viewing window), integration, measure
+- Shape: three stages in this order, exported as `STAGES`: `"viewing"`, `"wants the flat"` (the applicant says he wants the flat), `"chosen"` (the owner has chosen him). A closed list of things an owner can ask for, exported as `THINGS`. One row per thing: `{ thing, from, file, page }`. `from` is the first stage at which the thing is allowed, or `"never"`, or `"not covered"`. `file` and `page` say where the row stands in the two files. `mayAsk(stage, thing)` answers `{ answer: "allowed" | "not yet" | "never" | "not covered", from, file, page }`
+- How code decides: `"allowed"` when `from` is a stage and `stage` is that stage or a later one. `"not yet"` when `from` is a later stage; the answer names that stage. `"never"`: allowed at no stage. `"not covered"`: the two files do not speak of it, and a thing that is not in the list is "not covered" too. The page then says "not covered", never "not allowed"
+- Code decides, never the model. A model only recognises which thing of the list a text asks for
+- The stage of a listing or of a pasted reply is `"viewing"`: nobody told Flatwing that a later stage was reached
+- The rows: **TABLE TO FILL IN.** The next step of the contract pull request writes one row per thing here, each with its first stage, file and page, from `.claude/worktrees/_preview-keep/phase/dsk-table.md`. Until then this list is empty. Smoking is a row with `"not covered"`. An ID copy is not allowed at `"viewing"`, and its row names a stage only if the PDF names one
+- Invariants:
+  - INV-001: Nothing an owner asks for is allowed before its stage, at every stage and for every thing. Test: `INV-001 walks the whole table of what an owner may ask for`
+- Fixture or mock: none. The test reads `STAGES` and `THINGS` from the module in `sites/flatwing/js/tasks/`, so a new row is walked on the day it is added
+- Change log: 2026-12-31, new (D-069)
+
+## Owner agent's answer
+
+What the agent of an owner's site gives back when Flatwing asks it for the visitor: F2, F3 and the owner's part of F5. The sample owner is Lindenhof Homes.
+
+- Owner lane: owner
+- Consumers: check, tasks, integration, measure
+- Shape: for a flat the owner does not know, `{ ref, known: false }` and nothing else. For a flat it knows, an answer to a question (F2, F5): `{ ref, known: true, answer, condition?, rule, question?, by, as_of }`. Or a statement about a claim (F3): `{ ref, known: true, statement, kind, onward?, by, as_of }`
+- `answer`: `"yes"`, `"yes if"`, `"no"` or `"a person must answer"`. Each house rule of the owner holds its own answer. The model reads the question and picks the rule; code of the owner's site takes the answer from that rule. The model does not set it
+- `condition`: with `"yes if"` always, with the other three never. It is the condition in the rule's own words
+- `rule`: the house rule the answer rests on, quoted word for word from the owner's house rules. Always there with an `answer`. A question that no other rule covers gets `"a person must answer"`, with the rule that says who answers then
+- `question`: at most one question back to the visitor, one sentence, never a list. The answer to the visitor's reply carries no `question`
+- `statement`: what the owner says about a claim that was sent with its evidence, in one sentence. `kind` is the claim's kind. `onward` is `{ by, as_of }` when the owner asked another company for it: for heating Lindenhof asks Spree Heat (`building_status`), and `onward.by` is `"Spree Heat"`
+- `by` is the owner's name, `as_of` the day of the answer. Every answer keeps both
+- "Does not know this flat" is a true answer of its own: `{ ref, known: false }`, as for WS-102. It carries no answer, no rule and no statement, also when evidence was sent. The page shows "Lindenhof does not know this flat" as the result, and no contradiction is made from it
+- What crosses to the owner: the flat's reference, the visitor's question in his own words, for F3 the claim's quote with its evidence, and the visitor's reply to a question back. Never a name, an email address or a phone number. BH-031 holds as it is
+- Invariants: none
+- Fixture or mock: `sites/lindenhof/tests/fixtures/owner_answer.json`, written with the BH tests of this contract and used by both sides
+- Change log: 2026-12-31, new (D-068)
