@@ -11,7 +11,7 @@
 //             width, height: the page as it is shown, in PDF points. Boxes are in the same unit, top left origin.
 //             text: whether the page has a text layer. words: [{ text, box: [x0, y0, x1, y1], confidence }].
 //             image: for a page without text, { data, width, height } (RGBA) of the drawn page; else null or absent.
-import test from "node:test";
+import nodeTest from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -21,7 +21,14 @@ import { Readable } from "node:stream";
 import { PDFS, SHEETS } from "./sheets/list.mjs";
 import { makePdf } from "./sheets/pdf.mjs";
 import { draw } from "./sheets/draw.mjs";
+// only for its check at load: without its sibling file a half of these cases would not run and nothing would fail
+import "./part.mjs";
 
+// Two files side by side: pdf_read.1of2 what a PDF gives, pdf_read.2of2 what a hostile one may take. In two blocks, not every
+// other case: the memory cases measure the growth after the cases before them.
+const mine = process.argv[1].endsWith(".1of2.test.mjs") ? 1 : 2;
+let part = 1;
+const test = (name, fn) => { if (part === mine) nodeTest(name, fn); };
 const MODULE = new URL("../pdf/read_pdf.js", import.meta.url);
 const LEGACY = new URL("../node_modules/pdfjs-dist/legacy/build/", import.meta.url);
 const [listing, others, scan] = ["listing", "others", "scan"].map((kind) => PDFS.find((p) => p.kind === kind));
@@ -408,6 +415,7 @@ test("the module reaches no network, no store and no model, and loads the librar
 
 // ---------------------------------------------------------------- the file is untrusted: nothing runs unbounded
 
+part = 2; // from here on: what a hostile file may take
 const DEADLINE = 8000, MOST_GROWTH = 1.5e9;
 // for a case about a cap: on a loaded machine the 8 s of the default came before the cap ("took too long")
 const FAR = 120000;

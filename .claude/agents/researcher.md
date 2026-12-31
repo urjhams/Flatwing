@@ -2,7 +2,7 @@
 name: researcher
 description: Answers one question per brief with sourced claims. Never edits the repository.
 tools: Read, Grep, Glob, WebSearch, WebFetch
-model: sonnet
+model: haiku
 effort: low
 ---
 

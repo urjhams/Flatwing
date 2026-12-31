@@ -24,10 +24,34 @@ jobs:
       - name: sites/flatwing
         working-directory: sites/flatwing
         run: npm test && npm test
-  # The floor plan reader's tests are the long ones. They run only when packages/plan-reader or this file
-  # differs from the base, once (their pictures come from a fixed series), and a pass is remembered by content.
-  # Two machines, each with half of the test files (node's own --test-shard): all cases together take about
-  # 46 minutes of one core here, a machine has four, and the goal is under 8 minutes. No case is left out.
+      - name: three.js for the world tests
+        run: npm ci --prefix sites/flatwing --no-audit --no-fund --ignore-scripts
+      # Once each, no Chrome and no kit needed. sites/flatwing/flows is not here yet: another slice first takes the Chrome files out of its glob.
+      - name: sites/flatwing world and data
+        run: node --test "sites/flatwing/js/world/tests/*.test.mjs" "sites/flatwing/data/tests/*.test.mjs"
+  # The quick set of the floor plan reader's tests, on every push: every behaviour with one or two sheets.
+  # Two machines, each with half of the test files (node's own --test-shard), hold it under 8 minutes.
+  plan-reader-quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: packages/plan-reader, quick
+        working-directory: packages/plan-reader
+        run: npm ci --ignore-scripts && node --test --test-concurrency=4 --test-shard=${{ matrix.half }}/2 tests/*.test.mjs
+  # The full set (tests/full/: the grids of sizes, noise, blur, JPEG and wall widths, the hard finds, the todos) runs
+  # only when packages/plan-reader or this file differs from the base, once (the pictures come from a fixed series),
+  # and a pass is remembered by content. Two machines, each with half of the test files (node's own --test-shard);
+  # the goal is under 8 minutes.
   plan-reader:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -81,10 +105,10 @@ jobs:
         env:
           KEY: ${{ steps.key.outputs.key }}
         run: echo "plan reader tests skipped, these files passed before, key $KEY" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: packages/plan-reader
+      - name: packages/plan-reader, full
         if: steps.changed.outputs.run == 'yes' && steps.pass.outputs.cache-hit != 'true'
         working-directory: packages/plan-reader
-        run: npm ci && node --test --test-concurrency=4 --test-shard=${{ matrix.half }}/2 tests/*.test.mjs
+        run: npm ci && node --test --test-concurrency=4 --test-shard=${{ matrix.half }}/2 tests/full/*.test.mjs
       - name: Note the pass
         if: steps.changed.outputs.run == 'yes' && steps.pass.outputs.cache-hit != 'true'
         env:

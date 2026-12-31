@@ -3,7 +3,7 @@
   "project": {
     "name": "Flatwing",
     "created_at": "2026-12-23T13:00:13+00:00",
-    "updated_at": "2026-12-31T00:23:00+00:00"
+    "updated_at": "2026-12-31T00:36:11+00:00"
   },
   "state": "event",
   "audit": {
@@ -13,7 +13,7 @@
   "overrides": {
     "profile": {
       "gates": {
-        "test_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
+        "test_cmd": "node --test \"sites/**/*.test.mjs\" \"eval/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
         "smoke_cmd": "node --test \"sites/**/*.test.mjs\"",
         "setup_cmd": "npm ci --prefix packages/plan-reader --no-audit --no-fund && { [ ! -f sites/flatwing/package-lock.json ] || npm ci --prefix sites/flatwing --no-audit --no-fund; }"
       },
@@ -29,7 +29,7 @@
         "fixer_rounds": 1
       },
       "merge": {
-        "max_diff_lines": 800
+        "max_diff_lines": 600
       },
       "delegate": {
         "until": "2026-12-26T18:00:00+01:00",
@@ -71,7 +71,7 @@
         ]
       },
       "testing": {
-        "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\"",
+        "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"eval/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\" \"packages/plan-reader/tests/bh_*.test.mjs\"",
         "areas": [
           {
             "name": "page",
@@ -172,6 +172,13 @@
             "cmd": "node --test \"sites/lindenhof/tests/*.test.mjs\" \"sites/spree-heat/tests/*.test.mjs\" \"sites/landlords-desk/tests/*.test.mjs\" \"sites/relay/tests/*.test.mjs\""
           },
           {
+            "name": "measure",
+            "paths": [
+              "eval/**"
+            ],
+            "cmd": "node --test \"eval/**/*.test.mjs\""
+          },
+          {
             "name": "all-sizes",
             "paths": [
               "sites/flatwing/flows/parts_sizes.1of1.browser.mjs",
@@ -188,6 +195,9 @@
           }
         ]
       }
+    },
+    "budget": {
+      "concurrency": 6
     }
   },
   "profile": {
@@ -218,7 +228,7 @@
       "ui_proof": "off"
     },
     "testing": {
-      "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\"",
+      "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"eval/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\" \"packages/plan-reader/tests/bh_*.test.mjs\"",
       "e2e_trigger": [],
       "areas": [
         {
@@ -320,6 +330,13 @@
           "cmd": "node --test \"sites/lindenhof/tests/*.test.mjs\" \"sites/spree-heat/tests/*.test.mjs\" \"sites/landlords-desk/tests/*.test.mjs\" \"sites/relay/tests/*.test.mjs\""
         },
         {
+          "name": "measure",
+          "paths": [
+            "eval/**"
+          ],
+          "cmd": "node --test \"eval/**/*.test.mjs\""
+        },
+        {
           "name": "all-sizes",
           "paths": [
             "sites/flatwing/flows/parts_sizes.1of1.browser.mjs",
@@ -352,7 +369,7 @@
       "friction_log": true,
       "ci_required": false,
       "build_cmd": "",
-      "test_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
+      "test_cmd": "node --test \"sites/**/*.test.mjs\" \"eval/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
       "format_cmd": "",
       "smoke_cmd": "node --test \"sites/**/*.test.mjs\"",
       "live_cmd": "",
@@ -360,7 +377,7 @@
       "citations": "off"
     },
     "merge": {
-      "max_diff_lines": 800,
+      "max_diff_lines": 600,
       "min_high_confidence": 2,
       "method": "merge",
       "integration_branch": "dev",
@@ -564,7 +581,7 @@
     "budget": {
       "plan": "max",
       "workflows": "allowed",
-      "concurrency": 4,
+      "concurrency": 6,
       "divergers": 4,
       "diverger_run": "parallel",
       "lens_groups": [
