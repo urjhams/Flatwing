@@ -96,14 +96,15 @@ async function visit(t, { width = 390, height = 844, at = "kreuzberg", less = tr
   const touches = width < 1100;
   page.resize = async (width, height) => {
     await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: touches });
-    await sleep(700);
+    await page.still(700);
   };
   await page.send("Emulation.setTouchEmulationEnabled", { enabled: touches });
   if (flat2d) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: "const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest); };" });
   await page.resize(width, height);
   await page.load();
   await page.run(TOOLS);
-  page.open = async (at, panel = null) => { await page.run(SHOW, at, panel); await sleep(800); };
+  // All flats keeps its fixed time: its row of questions is free to press later than the page stands still.
+  page.open = async (at, panel = null) => { await page.run(SHOW, at, panel); await (at === "list" ? sleep(800) : page.still(800)); };
   page.sheet = () => page.run(() => window.s.sheet());
   page.handle = () => page.run(() => window.s.handle());
   if (at) await page.open(at);
@@ -112,7 +113,7 @@ async function visit(t, { width = 390, height = 844, at = "kreuzberg", less = tr
 
 /* ---- the gestures ---- */
 
-const settle = () => sleep(800);
+const settle = (page) => page.still(800);
 async function touch(page, type, x, y, timestamp) {
   await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }], ...(timestamp && { timestamp }) });
 }
@@ -124,7 +125,7 @@ async function flick(page, dy, { gap = 24, rest = 10 } = {}) {
   await touch(page, "touchStart", h.x, h.y, at);
   for (const part of [0.5, 1]) await touch(page, "touchMove", h.x, h.y + dy * part, (at += gap / 1000));
   await touch(page, "touchEnd", h.x, h.y + dy, at + rest / 1000);
-  await settle();
+  await settle(page);
 }
 async function mouse(page, type, x, y, buttons = 1) {
   await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
@@ -148,7 +149,7 @@ async function drag(page, dy, { fast = false, by = "touch", during } = {}) {
   }
   await during?.();
   await send("up", to(h.y + dy));
-  await settle();
+  await settle(page);
 }
 async function tap(page, by = "touch") {
   const h = await page.handle();
@@ -161,15 +162,15 @@ async function tap(page, by = "touch") {
     await mouse(page, "mousePressed", h.x, h.y);
     await mouse(page, "mouseReleased", h.x, h.y, 0);
   }
-  await settle();
+  await settle(page);
 }
 const KEYS = { Enter: [13, "\r"], " ": [32, " "], ArrowUp: [38], ArrowDown: [40], Escape: [27], Tab: [9] };
-async function key(page, name, wait = 800) {
+async function key(page, name, wait = 800) { // wait: at most
   const [code, text] = KEYS[name];
   const more = { key: name, code: name === " " ? "Space" : name, windowsVirtualKeyCode: code };
   await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...more, ...(text && { text }) });
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...more });
-  await sleep(wait);
+  await page.still(wait);
 }
 
 const isFull = (s, said) => assert.ok(s.height >= s.H * 0.85 && s.top >= 0 && s.bottom >= s.H - 2, said + ": the full stop, the sheet starts at " + Math.round(s.top) + " of " + s.H);
@@ -338,7 +339,7 @@ test("at full the whole flat page is read to its end, and a redraw of the page l
     await tap(page);
     isFull(await page.sheet(), size([width, height]));
     await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
-    await sleep(600);
+    await page.still(600);
     isFull(await page.sheet(), size([width, height]) + ", after a redraw");
     assert.deepEqual(await page.run(LAST), [], size([width, height]));
   }
@@ -356,7 +357,7 @@ test("as today: the middle works on its own, a swipe on the content scrolls it t
     await touch(page, "touchEnd", x, from - 240);
     await sleep(350);
   }
-  await settle();
+  await settle(page);
   const end = await page.run(() => { const p = window.s.page(); return { top: p.scrollTop, left: p.scrollHeight - p.clientHeight - p.scrollTop }; });
   assert.ok(end.top > 100 && end.left <= 2, "the content is scrolled to its end, " + JSON.stringify(end));
   isAt(await page.sheet(), middle, "after the swipes");
@@ -371,7 +372,7 @@ test("as today: a consent card for all flats and a field that is typed in have t
   await page.open("list");
   await page.press('[data-action="add-flat"]', { wait: 900 });
   await page.run(() => window.view.find("#add-text").focus());
-  await settle();
+  await settle(page);
   isFull(await page.sheet(), "the field of a new flat");
 });
 
@@ -421,7 +422,7 @@ test("the round button opens the question box, ready to type, by a press and by 
       if (by === "press") {
         await mouse(page, "mousePressed", x, y);
         await mouse(page, "mouseReleased", x, y, 0);
-        await settle();
+        await settle(page);
       } else {
         await page.run((x, y) => document.elementFromPoint(x, y).closest("button, [role=button]").focus(), x, y);
         await key(page, "Enter");
@@ -633,7 +634,7 @@ test("the handle's aria-expanded says where the sheet stands, also when somethin
   await agrees("the card declined");
   await page.press('[data-action="add-flat"]', { wait: 900 });
   await page.run(() => window.view.find("#add-text").focus());
-  await settle();
+  await settle(page);
   await agrees("a field is typed in");
 });
 
@@ -691,7 +692,7 @@ test("at the tour's last step the bar stays low and its words keep their width, 
     if (!page) return;
     await page.press('#land [data-action="tour"]', { wait: 500 });
     await page.until(() => window.s.shown(document.querySelector("#tour-start")), 90_000);
-    await sleep(800);
+    await sleep(800); // the tour comes late: its camera and its timers
     const found = await page.run(() => {
       const box = (id) => window.s.box(document.querySelector(id)), says = box("#tour-says"), start = box("#tour-start"), words = document.querySelector("#tour-says");
       return {
@@ -742,7 +743,7 @@ test("after the tour is closed, the page's foot is what it was before the tour",
       await mouse(page, "mousePressed", width - 5, height / 2);
       await mouse(page, "mouseReleased", width - 5, height / 2, 0);
     }
-    await settle();
+    await settle(page);
     assert.ok(await page.run(() => document.querySelector("#tour").hidden), size([width, height]) + ": " + by + " closes the tour");
     await page.open("kreuzberg");
     assert.equal(await page.run(foot), before, size([width, height]) + ", closed by " + by);
@@ -774,7 +775,7 @@ async function press_(page, selector) {
   const at = await page.run((selector) => window.s.box(document.querySelector(selector)), selector);
   await mouse(page, "mousePressed", at.left + at.width / 2, at.top + at.height / 2);
   await mouse(page, "mouseReleased", at.left + at.width / 2, at.top + at.height / 2, 0);
-  await sleep(600);
+  await page.still(600);
 }
 const BOX = () => { const q = document.querySelector("#q"); return window.s.shown(q) && window.s.hit(q); };
 /** As Safari and iOS leave it: the field has lost the focus, and no pressed button gets it. */
@@ -821,7 +822,7 @@ test("a press in the question box draws no loading ring and does not grow the do
     await press_(page, "#q");
     assert.deepEqual(await dock(), { ring: "none", height: 72 }, size([width, height]) + ": after a press in the box");
     await press_(page, "#go");
-    await sleep(800);
+    await sleep(800); // the answer to a send comes late
     assert.ok(!(await page.run(() => document.querySelector("#dock").matches(".asking"))), size([width, height]) + ": after a send the dock itself does not wait");
   }
 });
@@ -853,7 +854,7 @@ test("at the tour's last step nothing of the page shows between the bar and the 
     if (!page) return;
     await page.press('#land [data-action="tour"]', { wait: 500 });
     await page.until(() => window.s.shown(document.querySelector("#tour-start")), 90_000);
-    await sleep(800);
+    await sleep(800); // the tour comes late: its camera and its timers
     assert.equal(await page.run(() => {
       const bar = document.querySelector("#tour").getBoundingClientRect(), p = window.s.page();
       let rows = 0;
@@ -869,12 +870,12 @@ test("a sheet drawn down while the add form is typed in stays down at a redraw",
   const middle = await page.sheet();
   await page.press('[data-action="add-flat"]', { wait: 900 });
   await page.run(() => window.view.find("#add-text").focus());
-  await settle();
+  await settle(page);
   isFull(await page.sheet(), "premise");
   await tap(page);
   isAt(await page.sheet(), middle, "drawn down");
   await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
-  await settle();
+  await settle(page);
   isAt(await page.sheet(), middle, "after a redraw");
 });
 
