@@ -432,36 +432,44 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
   if (!page) return;
   await page.first("kreuzberg");
   const middle = await page.sheet();
-  const grab = () => page.run(() => { const g = window.c.$("#grab"), r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, seen: window.c.shown(g) && g.contains(document.elementFromPoint(x, y)) }; });
+  const grab = (what = "#grab") => page.run((what) => { const g = window.c.$(what), r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, seen: window.c.shown(g) && g.contains(document.elementFromPoint(x, y)) }; }, what);
+  const focused = () => page.run(() => document.activeElement?.id);
+  const ring = () => page.run(() => getComputedStyle(window.c.$("#capsule")).outlineStyle !== "none");
   const touch = (type, x, y) => page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-  const drag = async (to) => {
-    const h = await grab();
-    assert.ok(h.seen, "a handle to take hold of");
+  const drag = async (to, what) => {
+    const h = await grab(what);
+    assert.ok(h.seen, "something to take hold of");
     await touch("touchStart", h.x, h.y);
     for (let i = 1; i <= 6; i++) { await touch("touchMove", h.x, h.y + ((to - h.y) * i) / 6); await sleep(20); }
     await touch("touchEnd");
     await sleep(900);
   };
   const atMiddle = async (said) => assert.ok(Math.abs((await page.sheet()).top - middle.top) <= 3 && !(await page.capsule()), said + ": the middle");
-  for (const way of ["drag", "flick again"]) {
-    await drag(843);
+  for (const [way, what] of [["drag", "#grab"], ["flick again", "#capsule"]]) {
+    await drag(843, what);
     assert.ok(await page.capsule(), way + ": the capsule");
-    assert.ok((await grab()).seen, way + ": with its handle");
+    assert.ok(!(await grab()).seen, way + ": without the handle");
+    assert.equal(await focused(), "capsule", way + ": the focus is on the capsule");
+    assert.equal(await ring(), false, way + ": no focus ring after a finger");
   }
-  await drag(middle.top);
+  await drag(middle.top, "#capsule");
   await atMiddle("drawn up");
+  assert.ok((await grab()).seen, "the handle is back");
   await page.low();
   await page.key("ArrowDown");
   assert.ok(await page.capsule(), "lower than the capsule there is nothing");
+  assert.equal(await focused(), "capsule", "arrow down: the focus is on the capsule");
+  assert.ok(await ring(), "arrow down: the focus ring is there");
   await page.middle();
   await atMiddle("arrow up");
   await page.low();
-  const h = await grab();
+  const h = await grab("#capsule");
   await touch("touchStart", h.x, h.y);
   await sleep(40);
   await touch("touchEnd");
   await sleep(900);
-  await atMiddle("a tap on the handle");
+  await atMiddle("a tap on the capsule");
+  assert.ok((await grab()).seen, "the handle is back");
 });
 
 // BH-086

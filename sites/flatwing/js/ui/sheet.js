@@ -25,7 +25,7 @@ export function nearestStop(height, speed, heights) {
   return above < 0 ? last : above;
 }
 
-/** Wires the handle (drag, tap, keys) and the round button that asks on a low screen. moved: the sheet has a new height. */
+/** Wires the handle and the capsule (drag, tap, keys) and the round button that asks on a low screen. moved: the sheet has a new height. */
 export function mountSheet($, moved) {
   const sheet = $("sheet"), grab = $("grab"), ask = $("askround");
   if (!grab?.setPointerCapture) return; // the tests' stand-in page has no handle to take hold of
@@ -50,19 +50,26 @@ export function mountSheet($, moved) {
     sheet.classList.remove("drag");
     sheet.style.height = "";
   };
-  grab.addEventListener("pointerdown", (event) => {
+  // At the low stop the handle is not shown (capsule.css): the capsule takes its drag and its keys.
+  const capsule = $("capsule");
+  // After a drag or a key the focus goes with the sheet: to the capsule when low, and from the capsule back to the handle.
+  const follow = (from) => {
+    if (STOPS[stopNow()].name === "low") capsule?.focus();
+    else if (from === capsule) grab.focus();
+  };
+  const down = (event) => {
     dragged = false;
     held = { y: event.clientY, height: sheet.offsetHeight, seen: [[event.timeStamp, event.clientY]] };
-    grab.setPointerCapture(event.pointerId);
-  });
-  grab.addEventListener("pointermove", (event) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const move = (event) => {
     if (!held || (!dragged && Math.abs(held.y - event.clientY) < 6)) return;
     dragged = true;
     sheet.classList.add("drag");
     sheet.style.height = held.height + held.y - event.clientY + "px"; // min-height and max-height keep it between the stops
     if (event.clientY !== held.seen.at(-1)[1]) held.seen.push([event.timeStamp, event.clientY]); // movements only
-  });
-  grab.addEventListener("pointerup", (event) => {
+  };
+  const up = (event) => {
     if (!held || !dragged) return void (held = null);
     // The speed is that of the last movement, counted to where it ended and not to the release: under load the release
     // comes late, and the flick would look like a slow drag. A quarter of a second without movement is a finger at rest.
@@ -76,21 +83,33 @@ export function mountSheet($, moved) {
     const at = nearestStop(now, passed ? 0 : speed, heights);
     letGo();
     set(at);
-  });
-  grab.addEventListener("pointercancel", letGo);
+    follow(event.currentTarget);
+  };
+  const keys = (event) => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    set(Math.max(0, Math.min(STOPS.length - 1, stopNow() + (event.key === "ArrowUp" ? 1 : -1))));
+    follow(event.currentTarget);
+  };
+  for (const handle of [grab, capsule].filter(Boolean)) {
+    handle.addEventListener("pointerdown", down);
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", letGo);
+    handle.addEventListener("keydown", keys);
+  }
   grab.addEventListener("click", (event) => {
     if (event.detail && dragged) return; // the end of a drag, not a tap
     set(stopNow() === MIDDLE ? STOPS.length - 1 : MIDDLE); // a tap: full, and from anywhere else the middle
   });
-  grab.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-    event.preventDefault();
-    set(Math.max(0, Math.min(STOPS.length - 1, stopNow() + (event.key === "ArrowUp" ? 1 : -1))));
-  });
   sheet.addEventListener("transitionend", (event) => { if (event.target === sheet) moved(); });
   // The capsule holds no box and no reading: both of its buttons bring the middle first.
   const raise = () => { if (stopNow() < MIDDLE) set(MIDDLE); };
-  $("capsule")?.addEventListener("click", () => { raise(); grab.focus(); });
+  capsule?.addEventListener("click", (event) => {
+    if (event.detail && dragged) return; // the end of a drag, not a tap
+    raise();
+    grab.focus();
+  });
   // Whether the box is open on a low screen is the page's own state (sheet.css): Safari does not focus a pressed button.
   const dock = $("dock"), low = () => matchMedia("(max-height:599px)").matches; // as in sheet.css
   const asking = (on) => dock.classList.toggle("boxopen", on);
