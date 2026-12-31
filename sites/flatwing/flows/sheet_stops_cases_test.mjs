@@ -251,6 +251,7 @@ test("with the keyboard: Enter and Space go between middle and full, the arrows 
     await key(page, "ArrowUp");
     isFull(await page.sheet(), said + "up");
     await key(page, "ArrowUp");
+    await sleep(800); // fixed: the assertion is that nothing happens
     isFull(await page.sheet(), said + "up at the top stays");
     await key(page, "ArrowDown");
     isAt(await page.sheet(), middle, said + "down");
@@ -272,10 +273,12 @@ test("a drag on the handle: the sheet follows the finger, goes to the nearer sto
     const full = await page.sheet();
     isFull(full, said + "dragged most of the way up");
     await drag(page, 24);
+    await sleep(800); // fixed: the assertion is that nothing happens
     isAt(await page.sheet(), full, said + "a short slow pull stays full");
     await drag(page, way * 0.8);
     isAt(await page.sheet(), middle, said + "dragged most of the way down");
     await drag(page, -24);
+    await sleep(800); // fixed: the assertion is that nothing happens
     isAt(await page.sheet(), middle, said + "a short slow push stays in the middle");
     await flick(page, -90);
     isFull(await page.sheet(), said + "a quick flick up");
@@ -312,10 +315,12 @@ test("the sheet is never closed: pulled or flicked to the bottom of the screen, 
     const at = await low("pulled from full to the bottom");
     for (const fast of [false, true]) {
       await drag(page, height, { fast });
+      await sleep(800); // fixed: the assertion is that nothing happens
       assert.ok(Math.abs((await low(fast ? "flicked down again" : "pulled down again")) - at) <= 3, said + "no lower than the low stop");
     }
     await page.run(() => window.s.grab()?.focus());
     for (const name of ["ArrowDown", "ArrowDown", "Escape"]) await key(page, name);
+    await sleep(800); // fixed: the assertion is that nothing happens
     assert.ok((await page.handle()).seen, said + "the handle is still there after the keys");
     await page.run(() => window.s.grab()?.focus());
     await key(page, "ArrowDown");
@@ -339,7 +344,7 @@ test("at full the whole flat page is read to its end, and a redraw of the page l
     await tap(page);
     isFull(await page.sheet(), size([width, height]));
     await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
-    await page.still(600);
+    await sleep(600); // fixed: the assertion is that nothing happens
     isFull(await page.sheet(), size([width, height]) + ", after a redraw");
     assert.deepEqual(await page.run(LAST), [], size([width, height]));
   }
@@ -357,7 +362,7 @@ test("as today: the middle works on its own, a swipe on the content scrolls it t
     await touch(page, "touchEnd", x, from - 240);
     await sleep(350);
   }
-  await settle(page);
+  await sleep(800); // fixed: the assertion is that nothing happens
   const end = await page.run(() => { const p = window.s.page(); return { top: p.scrollTop, left: p.scrollHeight - p.clientHeight - p.scrollTop }; });
   assert.ok(end.top > 100 && end.left <= 2, "the content is scrolled to its end, " + JSON.stringify(end));
   isAt(await page.sheet(), middle, "after the swipes");
@@ -400,6 +405,7 @@ test("on a low screen the question box is a round button, on a flat and on All f
     if (!page) return;
     for (const at of ["kreuzberg", "list"]) {
       await page.open(at);
+      await sleep(800); // fixed: the assertion is that nothing happens
       const said = size([width, height]) + ", " + at + ": ";
       assert.equal(await page.run(() => window.s.shown(document.querySelector("#q"))), false, said + "the box itself is put away");
       const round = await page.run(() => window.s.askButtons());
@@ -732,6 +738,7 @@ test("a press in the question box draws no loading ring and does not grow the do
     });
     assert.deepEqual(await dock(), { ring: "none", height: 72 }, size([width, height]) + ": before the press");
     await press_(page, "#q");
+    await sleep(600); // fixed: the assertion is that nothing happens
     assert.deepEqual(await dock(), { ring: "none", height: 72 }, size([width, height]) + ": after a press in the box");
     await press_(page, "#go");
     await sleep(800); // the answer to a send comes late
@@ -748,6 +755,7 @@ test("Escape in the question box gives the focus back to the round button, and w
   await press_(page, "#askround");
   await page.send("Input.insertText", { text: "Is it quiet at night?" });
   await press_(page, "#strip");
+  await sleep(600); // fixed: the assertion is that nothing happens
   assert.ok(await page.run(BOX), "words in the box, pressed outside");
   for (const slot of [".meant", ".free"]) {
     await page.run((slot) => {
@@ -756,6 +764,7 @@ test("Escape in the question box gives the focus back to the round button, and w
       document.querySelector("#dock " + slot).textContent = "Something to say";
     }, slot);
     await press_(page, "#strip");
+    await sleep(600); // fixed: the assertion is that nothing happens
     assert.ok(await page.run(BOX), slot + " holds text");
   }
 });
@@ -771,7 +780,7 @@ test("a sheet drawn down while the add form is typed in stays down at a redraw",
   await tap(page);
   isAt(await page.sheet(), middle, "drawn down");
   await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
-  await settle(page);
+  await sleep(800); // fixed: the assertion is that nothing happens
   isAt(await page.sheet(), middle, "after a redraw");
 });
 
@@ -802,6 +811,7 @@ test("a flick whose events come late under load is still a flick, and a finger t
   await flick(page, 120, { gap: 120, rest: 180 });
   isAt(await page.sheet(), middle, "late events, down");
   await flick(page, -120, { gap: 120, rest: 600 });
+  await sleep(800); // fixed: the assertion is that nothing happens
   isAt(await page.sheet(), middle, "rested, then let go: the nearer stop");
 });
 
