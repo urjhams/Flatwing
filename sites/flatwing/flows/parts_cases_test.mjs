@@ -8,7 +8,8 @@
 // A screen added later (plan-page, furniture) joins PANELS or STATES.
 // RED until the style sheets and controls use the parts of styles/parts.css. Headless Chrome, so run it outside a
 // sandbox: without it every test is skipped and says why.
-import test, { after, before } from "node:test";
+import { after, before } from "node:test";
+import test, { atSize } from "./browser_part_test.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
@@ -242,7 +243,8 @@ before(async () => {
 }, { timeout: 60_000 });
 after(async () => { await chrome?.stop(); });
 
-for (const [width, height] of SIZES) {
+// a review round walks two sizes; 320 x 568 runs with the whole set
+for (const [width, height] of SIZES) atSize(width === 320, () => {
   for (const state of STATES) {
     test(width + " x " + height + ", " + state.name + ": every panel holds the rules of the parts", LIMIT, async (t) => {
       if (!chrome) return void t.skip(cannot);
@@ -292,7 +294,7 @@ for (const [width, height] of SIZES) {
       assert.equal(faults.length, 0, faults.length + " faults:\n" + faults.join("\n"));
     });
   }
-}
+});
 
 /** A page with one added flat, as `then` leaves it, and what AUDIT finds at `where`. */
 function outside(title, where, set) {
@@ -345,7 +347,7 @@ const KEEP_CARD = (id) => import("/agents/page_link.js").then(({ page }) => {
 });
 
 const OPEN = "#pages .page:not(.l,.r)";
-/** A consent card as the assistant leaves it in its panel (capsule.test.mjs). No model runs. */
+/** A consent card as the assistant leaves it in its panel (capsule_cases_test.mjs). No model runs. */
 const CONSENT = (panel = null) => Promise.all([import("/agents/page_link.js"), import("/js/ui/assistant.js")]).then(async ([{ page }, { AssistantMount }]) => {
   page.update({ ...page.get(), at: "kreuzberg", panel });
   // the kit's own sheet, as the runtime puts it into the page when it mounts

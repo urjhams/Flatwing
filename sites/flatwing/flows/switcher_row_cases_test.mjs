@@ -3,7 +3,8 @@
 // away exactly there, and the row of ready questions does the same at the sheet's edges. Measured in headless Chrome on
 // the real page (the harness of scripts/check_view.mjs; no port, nothing leaves the machine). Chrome must be able to
 // start, so run this file outside a sandbox: without it every test is skipped and says why.
-import test, { after, before } from "node:test";
+import { after, before } from "node:test";
+import test from "./browser_part_test.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";

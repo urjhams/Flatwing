@@ -68,7 +68,7 @@ export function says(script) {
 }
 
 /** Headless Chrome over a pipe: no port is opened. */
-export async function startChrome() {
+export async function startChrome(life = 600_000) {
   const profile = mkdtempSync(join(tmpdir(), "check-view-"));
   const chrome = spawn(chromePath(), ["--headless=new", "--remote-debugging-pipe", "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--ignore-gpu-blocklist", "--hide-scrollbars", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   const [, , , to, from] = chrome.stdio, open = new Map(), heard = new Set();
@@ -92,6 +92,11 @@ export async function startChrome() {
     open.set(mine, { ok: (m) => { clearTimeout(late); if (m.error) no(new Error(method + ": " + m.error.message)); else ok(m.result); }, no: (e) => { clearTimeout(late); no(e); } });
     to.write(JSON.stringify({ id: mine, method, params, sessionId }) + "\0");
   });
+  // No run leaves its Chrome behind: it ends with node, on a signal that would end node, and after ten minutes at the latest.
+  const kill = () => chrome.kill("SIGKILL");
+  process.once("exit", kill);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, () => { kill(); process.kill(process.pid, signal); });
+  setTimeout(kill, life).unref();
   const stop = async () => { chrome.kill(); await sleep(300); rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); };
   try { await send("Browser.getVersion"); } catch (error) { await stop(); throw error; }
   return { send, heard, stop };

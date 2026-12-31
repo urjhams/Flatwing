@@ -32,7 +32,7 @@ const reading = () => {
 // BH-006
 test("all three samples open with their plan read", () => {
   const state = createState();
-  // D-040: the rooms tile goes; what the capsule says of the rooms is capsule.test.mjs.
+  // D-040: the rooms tile goes; what the capsule says of the rooms is capsule_cases_test.mjs.
   for (const id of ["kreuzberg", "karlshorst", "marzahn"]) assert.equal(roomCount(planOf(state, id)), 4, id);
   assert.equal(planOf(state, "marzahn").street, "left");
   assert.equal(state.plans, undefined, "a sample's plan is not something the visitor did");

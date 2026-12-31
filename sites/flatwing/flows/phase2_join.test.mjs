@@ -304,7 +304,7 @@ test("a floor typed with a bare address is the storey that glows", LIMIT, async 
 // BH-022
 test("All flats stands clear of the first tab, and no cover is painted around it", () => {
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
-  // D-031: All stands fixed beside the row of flats, which is measured in switcher.test.mjs. No arrow stands between them.
+  // D-031: All stands fixed beside the row of flats, which is measured in switcher_cases_test.mjs. No arrow stands between them.
   assert.doesNotMatch(css, /\.tabs \.prev/);
   assert.doesNotMatch(css, /\.tabs \.all::before/); // no cover
 });

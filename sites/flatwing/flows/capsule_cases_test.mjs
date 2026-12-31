@@ -10,7 +10,8 @@
 // which then stays open across flats; the rent check is the row under the cost picture.
 // Tests named "as today" hold before and after. Measured in headless Chrome on the real page (scripts/check_view.mjs; no
 // port, nothing leaves the machine): run this file outside a sandbox, without Chrome every test is skipped and says why.
-import test, { after, before } from "node:test";
+import { after, before } from "node:test";
+import test from "./browser_part_test.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";

@@ -3,7 +3,7 @@
   "project": {
     "name": "Flatwing",
     "created_at": "2026-12-23T13:00:13+00:00",
-    "updated_at": "2026-12-30T21:08:22+00:00"
+    "updated_at": "2026-12-31T00:39:31+00:00"
   },
   "state": "event",
   "audit": {
@@ -13,7 +13,7 @@
   "overrides": {
     "profile": {
       "gates": {
-        "test_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
+        "test_cmd": "node --test \"sites/**/*.test.mjs\" \"eval/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
         "smoke_cmd": "node --test \"sites/**/*.test.mjs\"",
         "setup_cmd": "npm ci --prefix packages/plan-reader --no-audit --no-fund && { [ ! -f sites/flatwing/package-lock.json ] || npm ci --prefix sites/flatwing --no-audit --no-fund; }"
       },
@@ -71,7 +71,129 @@
         ]
       },
       "testing": {
-        "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\""
+        "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"eval/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\" \"packages/plan-reader/tests/bh_*.test.mjs\"",
+        "areas": [
+          {
+            "name": "page",
+            "paths": [
+              "sites/flatwing/*",
+              "sites/flatwing/styles/**",
+              "sites/flatwing/js/ui/**",
+              "sites/flatwing/flows/**",
+              "sites/flatwing/agents/**",
+              "sites/flatwing/bridge/**",
+              "sites/flatwing/scripts/**",
+              "sites/flatwing/runtime/**",
+              "sites/flatwing/.well-known/**"
+            ],
+            "cmd": "node --test \"sites/flatwing/flows/*.test.mjs\"",
+            "slow": {
+              "files": [
+                "sites/flatwing/flows/capsule.1of*.spec.mjs",
+                "sites/flatwing/flows/flight.1of*.spec.mjs",
+                "sites/flatwing/flows/judge_a.spec.mjs",
+                "sites/flatwing/flows/parts.1of*.spec.mjs",
+                "sites/flatwing/flows/picture.1of*.spec.mjs",
+                "sites/flatwing/flows/plan_panel_fix.1of*.spec.mjs",
+                "sites/flatwing/flows/scene_bugs.1of*.spec.mjs",
+                "sites/flatwing/flows/scene_smooth.1of*.spec.mjs",
+                "sites/flatwing/flows/sheet_stops.1of*.spec.mjs",
+                "sites/flatwing/flows/switcher.1of*.spec.mjs",
+                "sites/flatwing/flows/switcher_fixes.spec.mjs",
+                "sites/flatwing/flows/switcher_row.1of*.spec.mjs",
+                "sites/flatwing/flows/switcher_samples.spec.mjs"
+              ],
+              "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
+            }
+          },
+          {
+            "name": "world",
+            "paths": [
+              "sites/flatwing/js/world/**"
+            ],
+            "cmd": "node --test \"sites/flatwing/js/world/tests/*.test.mjs\"",
+            "slow": {
+              "files": [
+                "sites/flatwing/flows/flight.1of*.spec.mjs",
+                "sites/flatwing/flows/scene_bugs.1of*.spec.mjs",
+                "sites/flatwing/flows/scene_smooth.1of*.spec.mjs",
+                "sites/flatwing/flows/picture.1of*.spec.mjs"
+              ],
+              "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
+            }
+          },
+          {
+            "name": "plan",
+            "paths": [
+              "packages/plan-reader/**",
+              "sites/flatwing/plan-reader/**"
+            ],
+            "cmd": "node --test \"packages/plan-reader/tests/**/*.test.mjs\"",
+            "slow": {
+              "files": [
+                "sites/flatwing/flows/picture.1of*.spec.mjs",
+                "sites/flatwing/flows/plan_panel_fix.1of*.spec.mjs",
+                "sites/flatwing/flows/parts.1of*.spec.mjs"
+              ],
+              "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
+            }
+          },
+          {
+            "name": "logic",
+            "paths": [
+              "sites/flatwing/js/*",
+              "sites/flatwing/data/**",
+              "sites/flatwing/tests/**"
+            ],
+            "cmd": "node --test \"sites/flatwing/tests/*.test.mjs\" \"sites/flatwing/data/tests/*.test.mjs\""
+          },
+          {
+            "name": "answers",
+            "paths": [
+              "sites/answers/**"
+            ],
+            "cmd": "node --test \"sites/answers/tests/*.test.mjs\"",
+            "slow": {
+              "files": [
+                "sites/answers/tests/review_19_round2.spec.mjs",
+                "sites/answers/tests/review_19_round3.spec.mjs"
+              ],
+              "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
+            }
+          },
+          {
+            "name": "sites",
+            "paths": [
+              "sites/lindenhof/**",
+              "sites/spree-heat/**",
+              "sites/landlords-desk/**",
+              "sites/relay/**"
+            ],
+            "cmd": "node --test \"sites/lindenhof/tests/*.test.mjs\" \"sites/spree-heat/tests/*.test.mjs\" \"sites/landlords-desk/tests/*.test.mjs\" \"sites/relay/tests/*.test.mjs\""
+          },
+          {
+            "name": "measure",
+            "paths": [
+              "eval/**"
+            ],
+            "cmd": "node --test \"eval/**/*.test.mjs\""
+          },
+          {
+            "name": "all-sizes",
+            "paths": [
+              "sites/flatwing/flows/parts_sizes.1of1.spec.mjs",
+              "sites/flatwing/flows/scene_smooth_sizes.*.spec.mjs"
+            ],
+            "cmd": "true",
+            "slow": {
+              "files": [
+                "sites/flatwing/flows/parts_sizes.1of1.spec.mjs",
+                "sites/flatwing/flows/scene_smooth_sizes.1of*.spec.mjs"
+              ],
+              "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
+            }
+          }
+        ]
       }
     },
     "budget": {
@@ -106,9 +228,130 @@
       "ui_proof": "off"
     },
     "testing": {
-      "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\"",
+      "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"eval/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\" \"packages/plan-reader/tests/bh_*.test.mjs\"",
       "e2e_trigger": [],
-      "areas": [],
+      "areas": [
+        {
+          "name": "page",
+          "paths": [
+            "sites/flatwing/*",
+            "sites/flatwing/styles/**",
+            "sites/flatwing/js/ui/**",
+            "sites/flatwing/flows/**",
+            "sites/flatwing/agents/**",
+            "sites/flatwing/bridge/**",
+            "sites/flatwing/scripts/**",
+            "sites/flatwing/runtime/**",
+            "sites/flatwing/.well-known/**"
+          ],
+          "cmd": "node --test \"sites/flatwing/flows/*.test.mjs\"",
+          "slow": {
+            "files": [
+              "sites/flatwing/flows/capsule.1of*.spec.mjs",
+              "sites/flatwing/flows/flight.1of*.spec.mjs",
+              "sites/flatwing/flows/judge_a.spec.mjs",
+              "sites/flatwing/flows/parts.1of*.spec.mjs",
+              "sites/flatwing/flows/picture.1of*.spec.mjs",
+              "sites/flatwing/flows/plan_panel_fix.1of*.spec.mjs",
+              "sites/flatwing/flows/scene_bugs.1of*.spec.mjs",
+              "sites/flatwing/flows/scene_smooth.1of*.spec.mjs",
+              "sites/flatwing/flows/sheet_stops.1of*.spec.mjs",
+              "sites/flatwing/flows/switcher.1of*.spec.mjs",
+              "sites/flatwing/flows/switcher_fixes.spec.mjs",
+              "sites/flatwing/flows/switcher_row.1of*.spec.mjs",
+              "sites/flatwing/flows/switcher_samples.spec.mjs"
+            ],
+            "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
+          }
+        },
+        {
+          "name": "world",
+          "paths": [
+            "sites/flatwing/js/world/**"
+          ],
+          "cmd": "node --test \"sites/flatwing/js/world/tests/*.test.mjs\"",
+          "slow": {
+            "files": [
+              "sites/flatwing/flows/flight.1of*.spec.mjs",
+              "sites/flatwing/flows/scene_bugs.1of*.spec.mjs",
+              "sites/flatwing/flows/scene_smooth.1of*.spec.mjs",
+              "sites/flatwing/flows/picture.1of*.spec.mjs"
+            ],
+            "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
+          }
+        },
+        {
+          "name": "plan",
+          "paths": [
+            "packages/plan-reader/**",
+            "sites/flatwing/plan-reader/**"
+          ],
+          "cmd": "node --test \"packages/plan-reader/tests/**/*.test.mjs\"",
+          "slow": {
+            "files": [
+              "sites/flatwing/flows/picture.1of*.spec.mjs",
+              "sites/flatwing/flows/plan_panel_fix.1of*.spec.mjs",
+              "sites/flatwing/flows/parts.1of*.spec.mjs"
+            ],
+            "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
+          }
+        },
+        {
+          "name": "logic",
+          "paths": [
+            "sites/flatwing/js/*",
+            "sites/flatwing/data/**",
+            "sites/flatwing/tests/**"
+          ],
+          "cmd": "node --test \"sites/flatwing/tests/*.test.mjs\" \"sites/flatwing/data/tests/*.test.mjs\""
+        },
+        {
+          "name": "answers",
+          "paths": [
+            "sites/answers/**"
+          ],
+          "cmd": "node --test \"sites/answers/tests/*.test.mjs\"",
+          "slow": {
+            "files": [
+              "sites/answers/tests/review_19_round2.spec.mjs",
+              "sites/answers/tests/review_19_round3.spec.mjs"
+            ],
+            "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
+          }
+        },
+        {
+          "name": "sites",
+          "paths": [
+            "sites/lindenhof/**",
+            "sites/spree-heat/**",
+            "sites/landlords-desk/**",
+            "sites/relay/**"
+          ],
+          "cmd": "node --test \"sites/lindenhof/tests/*.test.mjs\" \"sites/spree-heat/tests/*.test.mjs\" \"sites/landlords-desk/tests/*.test.mjs\" \"sites/relay/tests/*.test.mjs\""
+        },
+        {
+          "name": "measure",
+          "paths": [
+            "eval/**"
+          ],
+          "cmd": "node --test \"eval/**/*.test.mjs\""
+        },
+        {
+          "name": "all-sizes",
+          "paths": [
+            "sites/flatwing/flows/parts_sizes.1of1.spec.mjs",
+            "sites/flatwing/flows/scene_smooth_sizes.*.spec.mjs"
+          ],
+          "cmd": "true",
+          "slow": {
+            "files": [
+              "sites/flatwing/flows/parts_sizes.1of1.spec.mjs",
+              "sites/flatwing/flows/scene_smooth_sizes.1of*.spec.mjs"
+            ],
+            "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
+          }
+        }
+      ],
       "fast_budget_s": 60,
       "ci_budget_min": 10
     },
@@ -126,7 +369,7 @@
       "friction_log": true,
       "ci_required": false,
       "build_cmd": "",
-      "test_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
+      "test_cmd": "node --test \"sites/**/*.test.mjs\" \"eval/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
       "format_cmd": "",
       "smoke_cmd": "node --test \"sites/**/*.test.mjs\"",
       "live_cmd": "",

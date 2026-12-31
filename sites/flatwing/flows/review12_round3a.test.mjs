@@ -282,7 +282,7 @@ test("while the send control is the free one, the whole question stands in the p
   assert.match(declared(".asked"), /font-size:17px/);
 });
 
-// D-031: the row keeps its place. That the open tab is brought into view, smoothly, is measured in switcher.test.mjs.
+// D-031: the row keeps its place. That the open tab is brought into view, smoothly, is measured in switcher_cases_test.mjs.
 test("an opened tab is not scrolled to again when its page is drawn anew", LIMIT, async (t) => {
   const page = await visit(t);
   const calls = [];

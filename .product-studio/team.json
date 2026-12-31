@@ -262,7 +262,8 @@
         "sites/flatwing/scripts/check_view.mjs",
         "sites/flatwing/scripts/check_scene.mjs",
         "sites/flatwing/scripts/check_first.mjs",
-        "sites/flatwing/scripts/measure_scene.mjs"
+        "sites/flatwing/scripts/measure_scene.mjs",
+        "sites/flatwing/scripts/browser.sh"
       ]
     },
     {

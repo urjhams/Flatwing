@@ -3,7 +3,8 @@
 // No port is opened and nothing leaves the machine; the added address comes from data/baked/tour.json. The page's own
 // frames are held and given by hand, so "the middle" is the same picture on a slow machine. Run it outside a sandbox:
 // without Chrome every test is skipped and says why. SHOTS=<folder> saves the pictures, SHOT_AS names them (after).
-import test, { after, before } from "node:test";
+import { after, before } from "node:test";
+import test, { together } from "./browser_part_test.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -176,7 +177,7 @@ const seenMiddle = (got) => {
 };
 const run = (t, work) => (why ? t.skip(why) : work());
 
-for (const [key, size, night, name] of CASES) {
+for (const [key, size, night, name] of CASES) together(() => { // one visit is looked at by three cases
   // BH-085
   test(name + ": in the middle of the flight, into the flat and back, the storeys below the flat are drawn", LIMIT, (t) => run(t, async () => {
     for (const { way, into, below } of seenMiddle(await visit(key, size, night))) {
@@ -200,7 +201,7 @@ for (const [key, size, night, name] of CASES) {
     assert.equal(end.on, end.of);
     assert.ok(end.rooms > 50, "the rooms throw their shadow inside: " + end.rooms + " pixels");
   }));
-}
+});
 
 for (const size of ["390", "1280"]) test("as today, with less motion at " + size + " there is no flight: the flat and the building are there at once", LIMIT, (t) => run(t, async () => {
   const got = await visit("marzahn", size, false, true);

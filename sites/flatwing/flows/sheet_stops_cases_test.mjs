@@ -5,11 +5,12 @@
 //   the content but stays reachable. At least 290 px of reading space at 844 x 390 and 640 x 400." "Wider than high:
 //   sheet left, picture right. Higher than wide: picture on top, sheet below." "Check 1280x800, 390x844, 320x568,
 //   844x390, 640x400, iPad 1180x820 and 820x1180. No sideways scrolling."
-// The low stop (the capsule) stands under the middle; what it shows is capsule.test.mjs.
+// The low stop (the capsule) stands under the middle; what it shows is capsule_cases_test.mjs.
 // Tests named "as today" hold before and after. Measured in headless Chrome on the real page (the harness of
 // scripts/check_view.mjs; no port, nothing leaves the machine). Chrome must be able to start, so run this file outside a
 // sandbox: without it every test is skipped and says why.
-import test, { after, before } from "node:test";
+import { after, before } from "node:test";
+import test from "./browser_part_test.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { LOOK } from "../scripts/check_scene.mjs";

@@ -3,7 +3,8 @@
 // The real page in headless Chrome (scripts/check_view.mjs): sizes and the focus are the browser's, not a stand-in's.
 // Nothing leaves the machine; the city does not answer, and the model says the words of this file.
 import assert from "node:assert/strict";
-import { after, afterEach, before, describe, test } from "node:test";
+import { after, afterEach, before, describe } from "node:test";
+import test from "./browser_part_test.mjs";
 import { fileURLToPath } from "node:url";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
 

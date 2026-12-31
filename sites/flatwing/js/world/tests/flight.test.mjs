@@ -1,6 +1,6 @@
 // Quân's order of 28 December 2026 on the flight between two buildings (D-058): one movement of about 1.2 s in three
 // steps, never an empty frame. The fake stage (stage.mjs), with the page's still layers. The same promises with
-// pictures of the real page: ../../../flows/flight.test.mjs.
+// pictures of the real page: ../../../flows/flight_cases_test.mjs.
 //
 // What is on the screen is the canvas with the old pictures (stills) over it. "share" is how much of the screen the
 // picture of one flat has; "in the canvas" is the building the 3D draws live.

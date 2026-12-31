@@ -3,7 +3,8 @@
 // ../js/world/tests/flight.test.mjs. No port is opened and nothing leaves the machine: the city's data of the added
 // address is the recorded one of the tour (data/baked/tour.json). Run it outside a sandbox: without Chrome every test
 // is skipped and says why. SHOTS=<folder> keeps the pictures.
-import test, { after, before } from "node:test";
+import { after, before } from "node:test";
+import test from "./browser_part_test.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";

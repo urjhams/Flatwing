@@ -27,7 +27,7 @@ test("the samples with their plans taken away ask for the bedroom, and nothing e
 });
 
 // changed by the order of 27 December 2026, D-040: the rooms tile goes. The count of rooms stands in the capsule
-// (capsule.test.mjs, "Rooms: a storage room is not counted").
+// (capsule_cases_test.mjs, "Rooms: a storage room is not counted").
 
 // BH-006
 test("each sample's invented listing gives the size and the number of rooms its plan shows", () => {
