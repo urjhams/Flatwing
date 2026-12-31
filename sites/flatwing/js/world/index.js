@@ -70,7 +70,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   let arriving = false, dark = true, pace = 0; // the next house is made behind the page's flat map; the night was asked for; ms a frame, lately
   let cross = null; // the flat that takes over in the next frame in which its house stands: { id, trip, job, hop, done }
   let stills = []; // old pictures that fade out over the canvas, the newest right above it: { el, from, k, free, ms }
-  let opening = 0; // the trip whose new picture waits in the haze until the old one has faded out
+  let opening = false; // a new picture waits in the haze until the old one has faded out
   let under = false; // the canvas fades in below the newest still: the page had faded it half into its flat map
   let arrived = false; // a flight from another building brought the camera to this one, and nothing else was asked for since
   let slow = 0, lagging = false, given = new Set(), was = {}; // slow frames in a row; were there SLOW_FRAMES for this flat; what was given up for it; the state of the last picture
@@ -125,7 +125,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     was = { ...s };
     const full = Math.min(devicePixelRatio || 1, 2), ratio = flying && given.has("ratio") ? Math.min(full, FLIGHT_RATIO) : full;
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-    const now = pose(s, at, turning);
+    // While the old picture of a slow machine still fades out, the new house is not seen, whatever is tapped (D-120).
+    const now = pose(opening ? { ...s, haze: 1 } : s, at, turning);
     // Shadows only when something moved, and while the camera is on its way only when what throws them changes: the
     // map is drawn at the start and at the end of a flight, not in each of its frames.
     const moved = camera.busy ? now.cast !== shadows?.cast : now.key !== shadows?.key;
@@ -171,7 +172,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   function fadeStills(passed) {
     const was = veiled();
     for (const still of stills) {
-      if (cross && !still.free) continue;
+      if (cross && !still.free && !opening) continue;
       still.k = Math.min(1, still.k + Math.min(100, passed) / still.ms);
       still.el.style.opacity = still.from * (1 - still.k);
       if (under && still === stills.at(-1)) canvas.style.opacity = still.k;
@@ -206,7 +207,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
       camera.look(to, HOP.least + (HOP.most - HOP.least) * far);
     } else { // a slow machine: the camera stands at its end, in the haze, until the old picture has faded out to it
       Object.assign(camera.state, to(), { day: dark ? 0 : 1, haze: 1 });
-      opening = trip;
+      opening = true;
     }
     paintSky(); draw(); done(true);
   }
@@ -224,9 +225,9 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     }
     ticks++; clock += Math.min(250, passed); last = time; // a pause of the browser is no jump in a flight
     fadeStills(passed);
-    if (opening && !stills.length) { // never two houses: only now the new one comes out of the haze
-      if (opening === trips) camera.go({ haze: 0 }, HAZE, soft);
-      opening = 0;
+    if (opening && !stills.length && !cross) { // never two houses: only now the newest one comes out of the haze
+      camera.state.haze = 1; camera.go({ haze: 0 }, HAZE, soft); // also after a tap or a question chip meanwhile
+      opening = false; dirty = true;
     }
     if (cross) crossOver();
     const job = nextJob([...jobs.values()].filter((j) => j.next), { target: chosen, busy: !!at && !arriving && camera.busy });
@@ -447,7 +448,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   }
   async function arrive(id, trip, map, onHouse) {
     const before = at.house.id, job = ensure(id);
-    cross?.done(false); cross = null; uncross(true);
+    cross?.done(false); cross = null; uncross(true); opening = false;
     for (const h of built.values()) layers.clear(h);
     camera.stop(); view = "house"; open = show = sunRun = wall = null; arriving = true; arrived = false;
     await job.done;
@@ -490,10 +491,10 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     // One scene: the houses of one place. Flats of one house are flown between, also one whose house is still to be built:
     // until it stands the old one stays in the canvas, and no still is needed. To any other building it is the long
     // flight below. Cross-faded are: a slow machine, and a picture the page had half faded into its flat map.
-    const hop = soft && !same && seen === 1 && String(from.km) === String(to.km);
-    const fades = soft && !same && !hop && (seen < 1 || lagging || dragged);
+    const hop = soft && !same && !opening && seen === 1 && String(from.km) === String(to.km);
+    const fades = soft && !same && !hop && (seen < 1 || lagging || dragged || opening);
     if (fades) dragged = false;
-    if (fades && !(waited && !waited.hop && stills.length)) freeze(seen); // else its still is what is seen already
+    if (fades && !opening && !(waited && !waited.hop && stills.length)) freeze(seen); // else its still is what is seen already
     const long = !same && !hop && !fades && !first; // the flight to another building leaves with what was open
     for (const h of built.values()) if (!long || h !== at) layers.clear(h);
     view = "house"; open = show = sunRun = wall = null; dirty = true;
@@ -680,7 +681,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     /** True when a flight to this flat has nothing to wait for: its house stands, and this machine keeps up. */
     flies(flat) { return built.has(idOf(flat)) && pace < PACE; },
     /** True when the house of this flat can be seen: it is in the picture and the haze is open. */
-    shows(flat) { return !!at && at.house.id === idOf(flat) && camera.state.haze < 0.5; },
+    shows(flat) { return !!at && !opening && at.house.id === idOf(flat) && camera.state.haze < 0.5; },
     /** The height of the panel on a phone, in pixels: the picture moves into the free part. */
     setSheet(pixels) { sheet = pixels; if (at && view !== "land") camera.refit(target()); },
     /** The hour in the layer "sun", 6.6 to 17.8. */
@@ -715,7 +716,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
         if (dead || broken) return;
         const fades = crossing && !calm && !!canvas.after;
         if (fades && !(cross && !cross.hop && stills.length)) freeze();
-        cross?.done(false); cross = null;
+        cross?.done(false); cross = null; opening = false;
         trips++; arriving = away = picked = arrived = false; dark = true; camera.stop();
         for (const h of built.values()) layers.clear(h);
         chosen = start; asleep = true; view = "land"; open = show = sunRun = wall = null; place(start);

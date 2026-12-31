@@ -522,6 +522,33 @@ test("on a slow device the old picture fades out and the new one in, it stays un
   flew((await fly(stage, "karlshorst")).seen, "karlshorst", "the next flat starts with everything again");
 });
 
+// BH-098, D-120: the last tap wins while the old picture still fades
+for (const after of [100, 200, 300]) for (const [what, tap] of [["another flat", (w) => w.flyTo("karlshorst")], ["a question", (w) => w.showLayer("night")], ["a flat and a question", (w) => { w.flyTo("karlshorst"); w.showLayer("night"); }]]) {
+  test(`slow device, ${what} ${after} ms into the fade: the old picture and a new house are never seen together`, async (t) => {
+    const stage = await at(t, "kreuzberg");
+    for (let i = 0; i < 20; i++) await stage.page.frame(SLOW);
+    await stage.page.play(3000);
+    stage.world.flyTo("marzahn");
+    const seen = [see(stage, 0)];
+    while (!stage.stills.length || opacity(stage.stills[0]) >= 1) await stage.page.frame(FRAME);
+    seen.push(...await watch(stage, after, FRAME));
+    tap(stage.world);
+    seen.push(...await watch(stage, 3000, seen.at(-1).t));
+    const last = what === "a question" ? "marzahn" : "karlshorst";
+    for (const s of seen) {
+      const old = s.seenOf.kreuzberg ?? 0, young = Math.max(s.seenOf.marzahn ?? 0, s.seenOf.karlshorst ?? 0);
+      assert.ok(!(old > 0.05 && young > 0.05), `at ${s.t} ms two houses, ${old.toFixed(2)} old and ${young.toFixed(2)} new`);
+    }
+    if (last !== "marzahn") assert.ok(seen.every((s) => !(s.seenOf.marzahn > 0.05)), "the flat tapped past is not shown");
+    assert.ok(seen.at(-1).seenOf[last] > 0.95, "and the last one is there");
+    // what is seen of a house never steps (a dissolve of 0.15 s at the fastest)
+    for (let i = 1; i < seen.length; i++) for (const id in { ...seen[i].seenOf, ...seen[i - 1].seenOf }) {
+      const step = Math.abs((seen[i].seenOf[id] ?? 0) - (seen[i - 1].seenOf[id] ?? 0));
+      assert.ok(step <= 0.12, `at ${seen[i].t} ms the picture of ${id} jumps by ${step.toFixed(2)}`);
+    }
+  });
+}
+
 // BH-098
 test("one stall is not a slow device: after a few slow frames it is still a flight", async (t) => {
   const stage = await at(t, "kreuzberg");
