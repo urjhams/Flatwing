@@ -13,7 +13,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas } from "@napi-rs/canvas";
 import { SHEETS } from "./sheets/list.mjs";
-import { draw } from "./sheets/draw.mjs"; // also registers the font "Sheet Sans"
+import { drawOnce as draw } from "./sheets/once.mjs"; // also registers the font "Sheet Sans"
 import { toFlat } from "../to_flat.js";
 import { readFacts } from "../sheet/facts.js";
 
