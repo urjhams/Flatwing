@@ -6,7 +6,7 @@ import { createState, open } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { day } from "../js/ui/views/html.js";
-import { LISTING, words } from "./bh_26_page.mjs";
+import { asText, LISTING, TAG, words } from "./bh_26_page.mjs";
 
 const rows = () => import("../js/ui/rows.js");
 const claimsHtml = async () => (await import("../js/ui/views/claims.js")).claimsView;
@@ -52,8 +52,21 @@ test("BH-282 a sample's own listing is read live, stays marked, and a used-up fr
   for (const file of ["js", "data"].flatMap((dir) => readdirSync(new URL(`${dir}/`, site), { recursive: true }).map((f) => `${dir}/${f}`)).filter((f) => /\.(js|json)$/.test(f) && !/fixtures|test/.test(f))) {
     assert.doesNotMatch(readFileSync(new URL(file, site), "utf8"), /quote"?\s*:\s*["'][^"'\n]*(Kaltmiete: (1\.080|690|450)|Wohnfläche: 72|Etage: (2|5|12)\. OG)/, `${file} holds no claim of a sample`);
   }
-  const why = "The free amount of the AI model is used up, so only the page's own checks are shown.";
-  const done = gotClaims(flown, "kreuzberg", { claims: [], by: "page", why });
-  assert.ok(words(claimsView(done.flats.find((f) => f.id === "kreuzberg"))).includes(why));
+  let done;
+  for (const why of ["The free amount of the AI model is used up, so only the page's own checks are shown.", "The AI model did not answer, so only the page's own checks are shown."]) {
+    done = gotClaims(flown, "kreuzberg", { claims: [], by: "page", why });
+    assert.ok(words(claimsView(done.flats.find((f) => f.id === "kreuzberg"))).includes(why), why);
+  }
   assert.match(words(flatView(seeFlat(done, "kreuzberg"))), /\binvented\b/i);
+});
+
+test("BH-281 words of a listing show as text, never as markup", async () => {
+  const { addSamples, search, gotClaims } = await rows();
+  const claimsView = await claimsHtml();
+  const flown = await search(addSamples(createState()), { read: async () => ({ claims: [], by: "model" }) });
+  const shown = (answer) => claimsView(gotClaims(flown, "kreuzberg", answer).flats.find((f) => f.id === "kreuzberg"));
+  const claim = { ...CLAIMS[0], quote: TAG };
+  asText(shown({ claims: [claim], by: "model" }), "a quote");
+  asText(shown({ claims: [{ ...claim, quote: "Zimmer: 2", source: TAG }], by: "model" }), "a source");
+  asText(shown({ claims: [], by: "page", why: TAG }), "why");
 });
