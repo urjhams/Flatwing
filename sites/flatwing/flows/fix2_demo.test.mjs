@@ -25,8 +25,8 @@ const GUIDE = "Ankommen registration guide";
 const QUESTION = /The answer could change which flat is in first place/;
 
 let demos = 0;
-/** The walk through the running page. viewing: stop at Ms Weber's flat and ask what stands under "Check at the viewing". */
-async function walk(t, { viewing = false } = {}) {
+/** The walk through the running page. viewing: stop at Ms Weber's flat and ask what stands under "Check at the viewing". then: stop on All flats after DS-06 and hand over the page. */
+async function walk(t, { viewing = false, then } = {}) {
   const element = () => ({ innerHTML: "", textContent: "", value: "", classList: { add() {}, remove() {}, toggle() {} }, focus() {}, querySelector: () => null });
   const elements = {};
   const get = (id) => (elements[id] ||= element());
@@ -93,20 +93,10 @@ async function walk(t, { viewing = false } = {}) {
   assert.deepEqual(sent.at(-1), ["card", { code: "FW-7K2M", ref: "WS-103" }]);
   assert.match(shown(), /by message, not checked/);
 
-  // DS-08: the question that could still change first place stays on top, and the registration step is under it.
+  // DS-08: the question that could still change first place stays on top. The registration step has its own test.
   await click({ action: "list" });
   assert.match(shown(), QUESTION, "premise: a deciding question is open");
-  const at = html().indexOf('data-action="register"');
-  assert.ok(at > html().search(QUESTION), `the registration step is below the question: ${shown()}`);
-  Object.assign(get("group"), { value: "eu" });
-  Object.assign(get("activity"), { value: "student" });
-  await press((b) => b.data.action === "register");
-  assert.ok(shown().includes(GUIDE), "the consent card names the guide");
-  assert.equal(sent.filter(([kind]) => kind === "register").length, 0, "nothing before Send it");
-  await press((b) => b.data.action === "register-send");
-  assert.deepEqual(sent.at(-1), ["register", { step: "anmeldung", group: "eu", activity: "student" }]);
-  assert.match(shown(), /Another site: the Ankommen registration guide, a site by another team/);
-  assert.ok(html().includes('href="https://law.example/anmeldung"'), "with its source");
+  if (then) return then({ html, shown, click, press, sent });
 
   // DS-07: any address in Berlin (D-014: it comes after DS-08, and the samples step aside).
   await submit("Turmstraße 21, 10559 Berlin");
@@ -119,5 +109,21 @@ async function walk(t, { viewing = false } = {}) {
 waiting("DS-05: a flat without an agent has its question under Check at the viewing (BH-026)", (t) => walk(t, { viewing: true }));
 
 // BH-029, BH-021, BH-003
-test("DS-05 to DS-08: ask all, an answer card by code, the registration guide, then an added address", (t) => walk(t));
+test("DS-05 to DS-07: ask all, an answer card by code, then an added address", (t) => walk(t));
+
+waiting("BH-314 DS-08: the registration step is the entry on the flat, and All flats holds none", (t) => walk(t, {
+  then: async ({ html, shown, click, press, sent }) => {
+    assert.doesNotMatch(html(), /data-action="register"/);
+    await click({ action: "open", id: "kreuzberg" });
+    assert.ok(html().includes('id="register-here"'));
+    await press((b) => b.data.action === "register-papers");
+    await press((b) => b.data.action === "register-group" && b.data.id === "non_eu");
+    assert.ok(shown().includes(GUIDE), "the consent card names the guide");
+    assert.equal(sent.filter(([kind]) => kind === "register").length, 0, "nothing before Send it");
+    await press((b) => b.data.action === "consent-yes");
+    assert.deepEqual(sent.at(-1), ["register", { step: "anmeldung", group: "non_eu", activity: "other" }]);
+    assert.match(shown(), /a site by another team/);
+    assert.ok(html().includes('href="https://law.example/anmeldung"'), "with its source");
+  },
+}));
 

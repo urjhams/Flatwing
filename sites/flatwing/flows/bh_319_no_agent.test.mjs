@@ -6,7 +6,7 @@ import { createState, open } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { day } from "../js/ui/views/html.js";
 import { directory, readDirectory } from "../js/directory.js";
-import { asText, standInCard, TAG, visit, words } from "./bh_26_page.mjs";
+import { asText, soon, standInCard, TAG, visit, words } from "./bh_26_page.mjs";
 import { byId, element, items, NOW, realLanes } from "./owner_page.mjs";
 
 const FIRST = "This owner has no agent yet. Ask these yourself, then paste the reply here.";
@@ -135,9 +135,12 @@ test("BH-322 an owner's agent that does not answer falls back to the view of a f
       const start = Date.now();
       const result = await call({ consent: standInCard().consent, ask: () => (count++, fail()), waitMs: 20 });
       assert.ok(Date.now() - start < 1000, name);
-      assert.deepEqual({ silent: result.silent, by: result.by, sentence: result.sentence }, SILENCE, name);
+      // clearUp gives the page's state (BH-285): the silence stands on its flat.
+      if (name === "clearUp") {
+        assert.deepEqual(result.flats.find((f) => f.id === "kreuzberg").silent, { by: "Lindenhof", sentence: "Lindenhof did not answer." }, name);
+        sent = result;
+      } else assert.deepEqual({ silent: result.silent, by: result.by, sentence: result.sentence }, SILENCE, name);
       assert.equal(count, 1, name);
-      if (name === "clearUp") sent = result;
     }
   }
   const answer = { ref: "WS-101", known: true, answer: "yes", rule: "A rule.", by: "Lindenhof Homes", as_of: "2026-12-31" };
@@ -153,4 +156,34 @@ test("BH-322 an owner's agent that does not answer falls back to the view of a f
   const unknown = await clearUp({ ...differs, at: "karlshorst", flats: differs.flats.map((f) => (f.id === "karlshorst" ? { ...f, claims: [FLOOR] } : f)) }, "karlshorst", FLOOR.quote, { ...deps, consent: standInCard().consent, ask: async () => ({ ref: "WS-102", known: false }) });
   assert.ok(words(flatView(unknown)).includes("does not know this flat"));
   assert.equal(noAgent(flatView(unknown)), "");
+});
+
+test("BH-322 on the running page a silent owner's agent brings the view of a flat without an agent, for a typed question and for step 1", async (t) => {
+  listSites();
+  const silent = async () => {
+    const page = await visit(t, { lanes: { askPeer: async () => { throw new Error("down"); } } });
+    await page.press("open", "kreuzberg");
+    return page;
+  };
+  const check = (page, sent) => {
+    const html = page.byId("pages").innerHTML;
+    assert.equal(noAgent(html), SILENT);
+    assert.doesNotMatch(html, /id="ask-owner"|data-action="register-owner"/);
+    assert.match(html, /id="reply"/);
+    assert.match(html, /class="card-code"/);
+    assert.ok(words(byId(html, "viewing-check")).includes(sent), sent);
+  };
+
+  const typed = await silent();
+  typed.byId("owner-question").value = "Is there a lift?";
+  await typed.fire("submit", { target: typed.byId("ask-owner"), preventDefault() {} });
+  await typed.click("consent-yes");
+  await soon();
+  check(typed, "Is there a lift?");
+
+  const step = await silent();
+  await step.click("register-owner");
+  await step.click("consent-yes");
+  await soon();
+  check(step, "Will the owner sign the Wohnungsgeberbestätigung?");
 });

@@ -46,6 +46,10 @@ const find = (html, selector) => {
 
 let visits = 0;
 async function visit(t, { ask = ({ domain }) => UNITS[domain], owners = OWNERS, buildings = [] } = {}) {
+  // A call that a failed test left open ends here, while the globals are still this page's: else its time limit
+  // fires inside a later test and that old page draws into the new one.
+  const open = [];
+  t.after(async () => { for (const end of open) end(new Error("the test is over")); await soon(); });
   const element = () => ({ innerHTML: "", textContent: "", value: "", classList: { add() {}, remove() {}, toggle() {} }, focus() {}, querySelector: () => null });
   const elements = {}, listeners = {}, revealed = [];
   const get = (id) => (elements[id] ||= element());
@@ -66,7 +70,7 @@ async function visit(t, { ask = ({ domain }) => UNITS[domain], owners = OWNERS, 
   }
   const real = { ...partners };
   t.after(() => Object.assign(partners, real));
-  partners.ask = async (request) => within(Promise.resolve(ask(request)));
+  partners.ask = async (request) => within(Promise.race([Promise.resolve(ask(request)), new Promise((_, reject) => open.push(reject))]));
   await import(`../js/ui/dom.js?weak6=${++visits}`);
 
   const page = {

@@ -132,6 +132,12 @@ test("BH-326 a flat with only an address keeps its five buttons and has no line 
   const html = flatView(address());
   assert.equal(buttons(byId(html, "owner-knows")).filter((b) => b.text.endsWith("needs the listing")).length, 5);
   assert.doesNotMatch(html, /id="offered"|id="ask-owner"|id="see-it"/);
+  const owner = byId(html, "owner-knows");
+  assert.match(owner, /id="register-here"/);
+  const entry = byId(owner, "register-here");
+  for (const part of ["Will the owner sign the Wohnungsgeberbestätigung? You need it to register.", "not asked yet"]) assert.ok(words(entry).includes(part), part);
+  assert.equal(action(entry, "register-papers").length, 1);
+  assert.equal(action(entry, "register-owner").length, 0);
   assert.doesNotMatch(words(html), /Solid buttons show|Dashed ones need the owner/);
   const page = await visit(t);
   await page.addListing("Turmstraße 21, 10559 Berlin");

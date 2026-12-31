@@ -6,7 +6,9 @@ import { createState, open } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { day } from "../js/ui/views/html.js";
+import { headlineOf } from "../js/ui/views/fit.js";
 import { asText, LISTING, TAG, words } from "./bh_26_page.mjs";
+import { EXPECTED } from "./owner_page.mjs";
 
 const rows = () => import("../js/ui/rows.js");
 const claimsHtml = async () => (await import("../js/ui/views/claims.js")).claimsView;
@@ -88,4 +90,25 @@ test("BH-281 a rent claim never reads differs, and on WS-102 it has no green sig
   assert.ok(words(inside).includes("inside the official range"), words(inside));
   assert.doesNotMatch(inside, /data-tone="good"/);
   assert.doesNotMatch(words(inside), /\b(good|fair|cheap|great)\b/i);
+});
+
+test("BH-281 no good sign in the headline while a claim differs", () => {
+  const state = open(createState(), "kreuzberg");
+  const flat = state.flats.find((f) => f.id === "kreuzberg");
+  const result = { level: "none", headline: "Nothing contradicts the city. That is a good sign, not a promise.", signs: [], ask: [] };
+  const six = EXPECTED.samples["WS-101"].F1.map((c) => c.expect);
+  const headline = (claims, of = result) => headlineOf(state, { ...flat, claims }, of);
+  const counted = (claims, said) => {
+    const got = headline(claims);
+    assert.equal(got, said);
+    assert.doesNotMatch(got, /good sign|Nothing contradicts/);
+  };
+  counted(six, "2 things to ask about.");
+  counted(six.map((c) => ({ ...c, result: c.kind === "year built" ? "differs" : "fits" })), "One thing to ask about.");
+  const calm = six.map((c, i) => ({ ...c, result: i % 2 ? "ask" : "fits" }));
+  assert.equal(headline(calm), result.headline);
+  assert.equal(headline([...calm, { quote: "Kaltmiete: 1.080 €", kind: "rent", place: "flat", result: "differs", source: "your wish" }]), result.headline);
+  const hard = { ...result, level: "hard", headline: "Don't pay and don't send your ID" };
+  assert.equal(headline([], hard), hard.headline);
+  assert.equal(headline(six, hard), hard.headline);
 });

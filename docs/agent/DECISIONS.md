@@ -615,3 +615,15 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Affected lanes: read,check,owner,tasks,integration
 - Commit: 4a256db4
 - Status: active
+
+## D-118 · 2026-12-31 · A source that comes out of the words of an agent or of a model is shown as text, with its full address, and is never a link that can be pressed. This holds for the sources of the Ankommen guide's agent under "Ask the guide something else": the shown answer holds no link, and a markdown link in it shows as its plain words. Only the sources of Ankommen's tool, which are structured (title and url) and stand in the checklist, may be links, by the page's own rule for links: https only, shown with the host. askGuide also cleans the question (an email address or a phone number is taken out) before the card is made and before anything is sent, and the card shows the cleaned text (BH-328, BH-241, BH-324, contract "Can I register here?").
+- Why: Round 3 of the lenses on pull request 84, security, high: the guide's sources are addresses and titles taken from a model's words, so a made-up or steered link could become pressable. The lead's ruling for the one fix round of 31 December 2026 (.claude/worktrees/_preview-keep/phase/round3-84.md).
+- Affected lanes: tasks,integration
+- Commit: a2d36ee3
+- Status: active
+
+## D-119 · 2026-12-31 · Who gets the three places of the offered questions. "Really on offer?" has its place first while it is open. A heating claim to ask that was held against the block's figure is always among the three. The places that are left go to the questions of BH-233, in its order. When both are there, the last of BH-233's own order yields: the three are then "Really on offer?", the heating question and the first question of BH-233's order. Where each stands does not change: "Really on offer?" is first on a flat with a hard warning sign and last on every other flat, and the heating question is the last of the questions that come from claims. BH-233 says the rule once; BH-243 and BH-345 point to it.
+- Why: Round 3 of the lenses on pull request 84, correctness, medium: BH-243 and BH-345 both claimed the third place on WS-101, and no test held both. The lead's ruling for the one fix round of 31 December 2026. Quân's ruling G (D-101) and his ruling on the open cells, point 3 (D-114), stay as they are.
+- Affected lanes: tasks,integration
+- Commit: a2d36ee3
+- Status: active
