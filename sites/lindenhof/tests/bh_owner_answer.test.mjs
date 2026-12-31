@@ -90,5 +90,12 @@ test("BH-208 Lindenhof says whether it signs the Wohnungsgeberbestätigung", asy
   assert.ok(ANSWERS.includes(given.answer), given.answer);
   assert.equal(given.rule, rule.text);
   assert.equal(given.by, "Lindenhof Homes");
+  // Who the visitor is goes to Ankommen only: the owner's agent neither hands it on nor shows it.
+  const private_ = { group: "non_eu", activity: "student", rent_limit: 987, phone: "0170 1234567", email: "max@example.org" };
+  const model = standIn({ rule: rule.text });
+  const more = await answerQuestion({ ref: "WS-101", question, ...private_ }, { model });
+  assert.deepEqual(more, given);
+  assert.ok(model.calls.length > 0, "the model was not asked");
+  for (const word of Object.values(private_).map(String)) assert.ok(!JSON.stringify([model.calls, more]).includes(word), `handed on: ${word}`);
   assert.deepEqual(await answerQuestion({ ref: "WS-102", question }, { model: standIn({ rule: rule.text }) }), cases.unknown);
 });
