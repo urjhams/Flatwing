@@ -2,6 +2,7 @@
 // network. Every city figure here is a sample made up for the test.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 import { bySide } from "../tests/noise_sun.mjs";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -209,8 +210,12 @@ test("a pasted listing keeps its numbers: the company is asked by its flat numbe
   assert.equal(flat.adNumber, "160384221");
   const html = ladder(state, "added-1", "side", { code: "FW-7K2M" });
   assert.match(words(html), /FW-7K2M, listing 160384221/);
-  assert.match(words(ladder(state, "added-1", "side")), /A code from the chat\?/);
   assert.doesNotMatch(startView(state), /data-id="added-1"/, "it is not a sample");
+});
+
+waiting("BH-325 the panel of a flat whose owner has an agent holds no code field", () => {
+  const state = add(store.createState(), NUMBERED);
+  assert.doesNotMatch(words(ladder(state, "added-1", "side")), /A code from the chat/);
 });
 
 // BH-029

@@ -172,7 +172,7 @@ waiting("after consent: one call for both flats of the partner, the answers with
     assert.match(tile.text, /Lindenhof Homes/);
   }
   await page.flat("marzahn");
-  assert.ok(page.tile("pets").dashed, "nobody answered for Marzahn");
+  assert.match(page.html().match(/<section id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "", /Pets allowed\?/, "nobody answered for Marzahn");
 });
 
 // BH-026

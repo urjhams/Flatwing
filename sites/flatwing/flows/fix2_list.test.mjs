@@ -56,12 +56,11 @@ const open_ = (html) => html.replace(/<details(?![^>]*\sopen)[^>]*>\s*<summary[^
 waiting("BH-009: with a site to ask, Send it is the one amber action, the other ways are folded and no message stands there (BH-274)", () => {
   const html = asked({ consent: { sentence: "Flat WS-101: Are pets allowed?" }, owner: OWNER });
   assert.deepEqual(amber(html), ["Send it"]);
-  for (const other of ['data-action="code"', 'data-action="read"']) {
-    assert.ok(html.includes(other), `${other} is still on the page`);
-    assert.ok(!open_(html).includes(other), `${other} is folded`);
-  }
+  assert.ok(!html.includes('data-action="code"'), "no code field where there is a site to ask");
+  assert.ok(html.includes('data-action="read"'), "the reply is still on the page");
+  assert.ok(!open_(html).includes('data-action="read"'), "the reply is folded");
   const summaries = [...html.matchAll(/<summary[^>]*>(.*?)<\/summary>/g)].map((m) => words(m[1]));
-  assert.deepEqual(summaries, ["A code from the chat? (FW-XXXX)", "Paste the reply here"]);
+  assert.deepEqual(summaries, ["Paste the reply here"]);
   noMessage(html);
 });
 
