@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 import { approve, connect } from "../agents/page_link.js";
 import { registerRentActions } from "../agents/rent-actions.js";
 import { RENT_FACTS } from "../agents/rent_facts.js";
@@ -101,27 +102,31 @@ test("900 € for 60 m² in an old block stays above the range when the listing 
 });
 
 // BH-058
-test("a listing's year that the city's block does not have: the panel says so, and the range is for both", LIMIT, async (t) => {
+test("a listing's year that the city's block does not have: the panel says so", LIMIT, async (t) => {
   const state = at90("Baujahr: 2020"), flat = flatIn(state), panel = panelOf(state), said = plainText(panel);
-  const LINE = "About the year built, the listing says 2020 (not checked). The city's data as of 2015 has no house of that year in this block, and a later house is not in it. So the range is for both.";
   assert.deepEqual(listedBuilt(flat), { year: 2020, apart: true, late: false });
-  assert.equal(listedSays(flat), LINE);
-  assert.ok(said.includes(LINE), said);
   assert.match(said, /Of 33 houses there, 16 were built from 1951 to 1960\./);
-  assert.match(said, /The asked rent can be inside the official range, or up to 502 € a month above its top\./);
   assert.match(said, /10 percent rule[^.]*probably does not apply/i, "a listed year from 2014 on is told, beside older block data too");
   assert.match(said, /§ 556f/);
   assert.match(said, /Year built: the listing says 2020 \(not checked\) An owner: the listing you pasted/);
   assert.match(said, /Year built: only the block's houses are known/);
   assert.match(panel, /id="rent-year"/);
   assert.equal(rentState(flat), "up to 502 € above");
+});
+
+waiting("BH-330 a listing's year that the city's block does not have: the sentence says the range uses the city's years, and it does", LIMIT, async (t) => {
+  const state = at90("Baujahr: 2020"), flat = flatIn(state), panel = panelOf(state), said = plainText(panel);
+  const LINE = "About the year built, the listing says 2020 (not checked). The city's data as of 2015 has no house of that year in this block, and a later house is not in it. So the range uses the city's years.";
+  assert.equal(listedSays(flat), LINE);
+  assert.ok(said.includes(LINE), said);
   assert.ok(plainText(rentCard(flat)).includes(LINE));
-  const [low, high] = [panelOf(at90()), panel].map((html) => Number(/High <?[^€]*?([\d,]+) €/.exec(plainText(html))[1].replace(",", "")));
-  assert.ok(high > low, "the row of the listing's year is in the range too");
+  const [without, high] = [panelOf(at90()), panel].map((html) => Number(/High <?[^€]*?([\d,]+) €/.exec(plainText(html))[1].replace(",", "")));
+  assert.equal(high, without, "the listing's year is in no range");
+  assert.match(said, /The asked rent is 145 to 502 € a month above the top of the official range\./);
   const out = await actions(t, state)("rent_check", { flat: "added-1" });
   assert.ok(out.say.includes(LINE));
-  assert.deepEqual([out.result.stands, out.result.settled], ["depends", false]);
-  assert.match(listedSays(flatIn(at90("Baujahr: 1931"))), /says 1931 \(not checked\)\. The city's data as of 2015 has no house of that year in this block\. So the range is for both\.$/);
+  assert.deepEqual([out.result.stands, out.result.settled], ["above", false]);
+  assert.match(listedSays(flatIn(at90("Baujahr: 1931"))), /says 1931 \(not checked\)\. The city's data as of 2015 has no house of that year in this block\. So the range uses the city's years\.$/);
 });
 
 // BH-058

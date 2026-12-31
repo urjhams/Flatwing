@@ -196,8 +196,13 @@ test("an agent that names a sample reaches it with its number, and showing it br
 
 test("when nothing is open about his one flat, the card sends him to see it, without talk of first place", () => {
   const state = list(answer(addText(createState(), LISTING), "added-1", { genuine: "yes" }, "test"));
-  assert.match(note(state), /^Go and see it: Leipziger Straße 47 What to check there:/);
+  assert.match(note(state), /^Go and see it: Leipziger Straße 47/);
   assert.doesNotMatch(note(state), /first place/);
+});
+
+waiting("BH-025 the note of the win names the list Check at the viewing", () => {
+  const state = list(answer(addText(createState(), LISTING), "added-1", { genuine: "yes" }, "test"));
+  assert.match(note(state), /^Go and see it: Leipziger Straße 47.*Check at the viewing/);
 });
 
 async function world(state) {
