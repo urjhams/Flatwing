@@ -97,28 +97,6 @@ test("while a money or ID question is open the panel leads with the line, the qu
   assert.match(fitView(open(createState(), "kreuzberg")), /Nothing contradicts the city/, "without the question the headline stands");
 });
 
-// ---- 4. the assistant's own message (BH-010) ----
-// BH-010
-test("an own question needs the German words and their English meaning, and both are shown", LIMIT, async (t) => {
-  t.after(() => connect(null));
-  const wrote = [];
-  connect({ get: () => createState(), update() {}, wrote: (messages) => wrote.push(...messages) });
-  // Changed by the review of pull request 20: an own question about money is refused, so this one asks about the kitchen
-  const german = "Ist eine Einbauküche dabei?", meaning = "Is there a fitted kitchen?";
-  for (const args of [{ question: german }, { question: german, meaning: "  " }, { question: meaning, meaning }, { question: german, meaning: "ist eine  einbauküche dabei?" }]) {
-    const out = await run("write_message", { flat: "marzahn", ...args });
-    assert.equal(out.ok, false, JSON.stringify(args));
-    assert.equal(out.reason, "An own question needs two things: the question in German, and its English meaning in meaning. The two must differ.");
-  }
-  assert.deepEqual(wrote, []);
-  const out = await run("write_message", { flat: "marzahn", question: german, meaning });
-  assert.ok(out.german.includes(german));
-  assert.ok(out.meaning.includes(meaning));
-  assert.doesNotMatch(out.meaning, /Your own question|not translated/);
-  assert.equal(wrote[0].meaning, out.meaning);
-  assert.equal((await run("write_message", { flat: "marzahn", question: "pets", meaning: "" })).ok, true, "a fixed question has its meaning");
-});
-
 // ---- 5. the bedroom side from a partner ----
 // BH-009
 test("a company's bedroom side is kept only when it is street or yard", LIMIT, async () => {

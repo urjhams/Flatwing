@@ -11,11 +11,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { createBridge } from "../js/ui/world_bridge.js";
-import { addText, correct, createState, found, learned, open, openFit, openPanel } from "../js/ui/store.js";
+import { correct, createState, found, learned, open, openFit, openPanel } from "../js/ui/store.js";
 import { flatView, NO_3D } from "../js/ui/views/flat.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
 import { page as link } from "../agents/page_link.js";
 import { ANSWERS, within } from "../js/world/tests/answers.mjs";
+import { addText } from "./see_flat.mjs";
 
 const LIMIT = { timeout: 20_000 };
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();

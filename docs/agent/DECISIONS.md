@@ -317,3 +317,105 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Affected lanes: read,check,owner,tasks,world,plan-reader,measure,integration,lead
 - Commit: 00b17a97
 - Status: active
+
+## D-061 · 2026-12-31 · The description of the one flat in a listing, also from a PDF, may go to the free model so that an agent can read it. This replaces one rule of D-050, "the text of a PDF never goes to a model"; the rest of D-050 stands. Before anything is sent, code removes names, email addresses, phone numbers, other flats and adverts. One line under the drop area says that an AI model reads the text. If that cleaning fails, nothing is sent and the page's own reader does the work.
+- Why: Quân's order of 31 December 2026, "DECIDED BY ME TODAY", point 1 (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md). He calls it the last rule of D-050. The last sentence of D-050 is the rule about the year built, so the replaced sentence is quoted here.
+- Affected lanes: read,integration
+- Commit: c75ab654
+- Status: active
+
+## D-062 · 2026-12-31 · The start page becomes one drop area for saved listings (PDF, link, text or address). "Show me in 30 seconds" goes, the three samples become one button, the rest moves into More. The design is approved and is built as item 4 of the order of 31 December 2026 says. This replaces the start page of D-045 (the input with "Go", "Show me in 30 seconds", three sample flats as buttons, "Try it as the owner" on the start page); the sample buttons of D-047 go with it.
+- Why: Quân's order of 31 December 2026, "DECIDED BY ME TODAY", point 2, and item 4 (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md).
+- Affected lanes: integration
+- Commit: c75ab654
+- Status: active
+
+## D-063 · 2026-12-31 · After a flat's listing has been read, the page waits for the visitor to press "See this flat". It never jumps there by itself. This replaces "a pasted listing opens its flat at once" in BH-004.
+- Why: Quân's order of 31 December 2026, "DECIDED BY ME TODAY", point 3 (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md).
+- Affected lanes: integration
+- Commit: c75ab654
+- Status: active
+
+## D-064 · 2026-12-31 · The questions offered on a flat follow its listing: at most three, each with one short line that says why it is there. A question the listing already answers is not offered.
+- Why: Quân's order of 31 December 2026, "DECIDED BY ME TODAY", point 4 (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md).
+- Affected lanes: tasks,integration
+- Commit: c75ab654
+- Status: active
+
+## D-065 · 2026-12-31 · The viewing window of the sample owner Lindenhof takes Flatwing's look. It is built later, in lane owner (lane C of the order). Its address line and the sentence that Flatwing does not see what is typed there stay.
+- Why: Quân's order of 31 December 2026, "DECIDED BY ME TODAY", point 5 (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md).
+- Affected lanes: owner
+- Commit: c75ab654
+- Status: active
+
+## D-066 · 2026-12-31 · Flatwing never asks for or stores the visitor's name or contact. They are typed only in the owner's own window when a viewing is booked. Booking a viewing stays the last step, and the model never sees name and contact.
+- Why: Quân's order of 31 December 2026, "DECIDED BY ME TODAY", point 6 (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md), and his answer 1 of the same day (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-1.md).
+- Affected lanes: read,owner,tasks,integration
+- Commit: c75ab654
+- Status: active
+
+## D-067 · 2026-12-31 · The pull request that lists Flatwing in the organisers' directory waits until the six functions run on the public address, check_partner.mjs passes and Quân has said yes. It is prepared and not opened.
+- Why: Quân's order of 31 December 2026, "DECIDED BY ME TODAY", point 7 (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md).
+- Affected lanes: lead
+- Commit: c75ab654
+- Status: active
+
+## D-068 · 2026-12-31 · The six functions F1 to F6 (Read the listing, Ask the owner, Clear this up, Too early to ask, Can I register here?, Is this rent normal?) are defined in docs/agent/FUNCTIONS.md, in Quân's words. In all of them the model reads and words, and code compares and decides. Every claim keeps its source, and "not known" is a valid answer. "Lanes A to F" in the order means read, check, owner, tasks, world, measure. Lane measure writes the 100 listings and questions with expected answers from the contract, not from the code. Lane integration connects everything to the page.
+- Why: Quân's answer 1 of 31 December 2026 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-1.md): the six functions were missing from his order, and he asked to write them into docs/agent so that no later session has to ask.
+- Affected lanes: read,check,owner,tasks,world,measure,integration
+- Commit: c75ab654
+- Status: active
+
+## D-069 · 2026-12-31 · The three-stage table of what an owner may ask for comes only from two files of January 2026 on datenschutzkonferenz-online.de/media/oh/: OH_Einholung_von_Selbstauskuenften_Mietinteressenten_V2.pdf (Version 2.0) and OH_Einholung_von_Selbstauskuenften_Mietinteressenten_V2_Anhang.pdf (its annex). Never the 2024 version and never a third site. Each row of the table names its file and page. Smoking is "not covered", never "not allowed". An ID copy is excluded at the viewing, and no stage is named for it unless the PDF names one. The page says that this is guidance by the data protection authorities, not legal advice. Code decides, never the model.
+- Why: Quân's order of 31 December 2026, item 2, and his answer 2 of the same day (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-1.md). His own reading of the three stages is a cross-check only: the PDF wins, and he is told where they differ.
+- Affected lanes: tasks
+- Commit: c75ab654
+- Status: active
+
+## D-070 · 2026-12-31 · 'wasm-unsafe-eval' stands only on the OCR worker's own response. The page's own script-src line stays as it is. This makes D-048 exact, which said that the content security policy gains 'wasm-unsafe-eval' in script-src. Real Chrome proves that the OCR runs with it.
+- Why: Quân's answer 3 of 31 December 2026 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-1.md): worker only, as the plan-host branch does. Item 3 of his order had named the page's script-src.
+- Affected lanes: integration,plan-reader
+- Commit: c75ab654
+- Status: active
+
+## D-071 · 2026-12-31 · The picture path (a picture or a photo read by OCR) stays unpublished, and the page does not offer it, until libtiff's licence file is added as libtiff.txt with its row in SOURCES.md. Quân saves the file by hand, because gitlab.com does not let tools fetch it, and no other route to it is tried. Its text is compared with LICENSE.md of github.com/libsdl-org/libtiff and he is told any difference. The PDF-with-text path does not wait for this.
+- Why: Quân's answer 4 of 31 December 2026 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-1.md).
+- Affected lanes: integration,plan-reader,lead
+- Commit: c75ab654
+- Status: active
+
+## D-072 · 2026-12-31 · A link per flat: ?flat=WS-101 on Lindenhof's page, built in lane owner. No street anywhere: not in the directory line, which describes a site and not a flat, and not in Lindenhof's data. The flat is invented and must not get a real street. The link gives the reference, Lindenhof confirms it, and Flatwing opens its existing sample WS-101. An unknown reference gives "Lindenhof does not know this flat", with no building shown.
+- Why: Quân's answer 5 of 31 December 2026 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-1.md).
+- Affected lanes: owner,read,integration
+- Commit: c75ab654
+- Status: active
+
+## D-073 · 2026-12-31 · In More there is one action, "Clear my data on this device". It is the "Forget everything on this device" of BH-064 under the new name, with its confirmation, and it removes the AI key too. No Undo. "Start over" leaves the start page with its two paragraphs. It stays as a small link at the end of All flats, with its Undo, and does not touch the key. This corrects "clear my data on this device (with Undo)" in item 4 of the order.
+- Why: Quân's answer 6 of 31 December 2026 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-1.md): a button with this name must not keep the AI key.
+- Affected lanes: integration
+- Commit: c75ab654
+- Status: active
+
+## D-074 · 2026-12-31 · "Try three samples" puts the three sample listings into the box as rows, and the rows open the three existing sample flats. F1 reads their own listing texts (TEXTS in js/ui/samples.js) live, not a recording. They stay marked as invented samples. If the free amount is used up, the page says so and shows only the code's checks.
+- Why: Quân's order of 31 December 2026, item 4, and his answer 7 of the same day (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-1.md).
+- Affected lanes: read,integration
+- Commit: c75ab654
+- Status: active
+
+## D-075 · 2026-12-31 · The prepared message to an owner with its copy button goes (js/ui/dom.js, views/ladder.js, views/all.js), and the assistant's write_message tool goes too (agents/site-actions.js, agents/rent-actions.js). This replaces one part of D-036, "the existing write tool stays as it is"; the rest of D-036 stands. js/reply_reader.js keeps the wording of a question that it takes from js/message.js. An open question goes to a short list "Check at the viewing" on that flat, with no text to send.
+- Why: Quân's order of 31 December 2026, item 4, "Also goes" (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md).
+- Affected lanes: tasks,integration
+- Commit: c75ab654
+- Status: active
+
+## D-076 · 2026-12-31 · Real streets and trees (D-056) and sample furniture (D-053, D-057) pause until 6 January 2027. Nothing of them is built before that day.
+- Why: Quân's order of 31 December 2026, item 1: "Pause until 6 January: real streets and trees, sample furniture" (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md).
+- Affected lanes: world,plan-reader
+- Commit: c75ab654
+- Status: active
+
+## D-077 · 2026-12-31 · A floor plan in a PDF is covered whether its page has text or not. Quân: "we should cover this case, the plan can have or have no text." readPdf gives the picture of every page of a PDF that holds a drawing (a floor plan), with text on that page or without; a page with text only gives no picture (BH-300; lane plan-reader has BH-300 to BH-309). The row of a normal listing PDF can say "Address and floor plan found". The picture goes to today's step in Rooms, already filled in. That step reads walls and needs no OCR, so it does not wait for libtiff's licence file (D-071): only reading printed words from a picture waits.
+- Why: Quân's word of 31 December 2026, about 03:20 Berlin, after a side agent's note that readPdf gives a floor plan picture only for pages without text (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-2.md).
+- Affected lanes: plan-reader,integration
+- Commit: fa4bb15e
+- Status: active

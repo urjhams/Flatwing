@@ -3,7 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { connect } from "../agents/page_link.js";
-import { addText, createState, found, open } from "../js/ui/store.js";
+import { createState, found, open } from "../js/ui/store.js";
+import { addText, seeing } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing, noMessage } from "./viewing.mjs";
 
 registerHooks({
   resolve: (specifier, context, next) => (specifier.endsWith("runtime/index.js") ? { url: "data:text/javascript,export const boot = () => {};", shortCircuit: true } : next(specifier, context)),
@@ -49,8 +52,7 @@ async function visit(t) {
   return {
     submit: async (text) => {
       elements.q.value = text;
-      await listeners.submit({ target: {}, preventDefault() {} });
-      await soon();
+      await seeing(async () => { await listeners.submit({ target: {}, preventDefault() {} }); await soon(); });
     },
     press: async (action, id) => {
       listeners.click({ target: { closest: (selector) => (selector === "[data-action]" ? { dataset: { action, id } } : null) } });
@@ -95,7 +97,7 @@ test("a new first place is not announced when only the samples left or came back
 });
 
 // BH-026
-test("with one address-only flat: Ask all names it as needing the listing, a pasted listing fills it, and the samples stay aside", async (t) => {
+waiting("with one address-only flat: Ask all names it as needing the listing, a pasted listing fills it, and the samples stay aside (BH-026)", async (t) => {
   const page = await visit(t);
   const samples = /Kreuzberg|Karlshorst|Marzahn|WS-10\d/;
   const lanes = () => [...page.html().matchAll(/<section class="lane[^>]*data-flat="([^"]+)"[\s\S]*?<\/section>/g)];
@@ -117,8 +119,11 @@ test("with one address-only flat: Ask all names it as needing the listing, a pas
   assert.match(words(page.html()), /The three samples left your list/);
   await page.press("all", "pets");
   assert.deepEqual(lanes().map((lane) => lane[1]), ["added-1"]);
-  assert.match(words(asked()), /Message for Oranienstraße 25/, "with a listing there is an owner to write to");
+  noMessage(page.html());
   assert.doesNotMatch(asked(), samples);
+  await page.press("open", "added-1");
+  atViewing(page.html(), /pets|cat|dog/i);
+  await page.press("list");
 
   await page.press("open", "samples");
   assert.deepEqual(page.rows().sort(), ["added-1", "karlshorst", "kreuzberg", "marzahn"]);

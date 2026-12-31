@@ -5,6 +5,8 @@
 // The document, the clipboard and the city's server below are stand-ins: no browser and no network.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { seeing } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
 const LISTING = "Schöne Wohnung\nTurmstraße 21\n10559 Berlin\nWarmmiete: 900 €";
@@ -76,8 +78,7 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false, clipbo
     },
     shown: () => words(elements.land.innerHTML + elements.pages.innerHTML),
     async submit() {
-      await listeners.submit(event({}));
-      await soon();
+      await seeing(async () => { await listeners.submit(event({})); await soon(); });
     },
     async add(text) {
       elements.q.value = text;
@@ -95,7 +96,9 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false, clipbo
     },
     /** Press a button that is on the page now. */
     async press(match) {
-      const all = [...(elements.land.innerHTML + elements.pages.innerHTML + '<button data-action="home" aria-label="Start again"></button>').matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
+      const all = [...(elements.land.innerHTML + elements.pages.innerHTML + '<button data-action="home" aria-label="Start again"></button>'
+        // the samples' own buttons stand last, for when the start page has no tiles
+        + '<button data-action="open" data-id="kreuzberg"></button><button data-action="open" data-id="karlshorst"></button><button data-action="open" data-id="marzahn"></button>').matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
       const found = all.find(([, attrs, inside]) => match.test(`${attrs} ${words(inside)}`));
       assert.ok(found, `a button ${match} is on the page`);
       const dataset = Object.fromEntries([...found[1].matchAll(/data-(action|id)="([^"]*)"/g)].map(([, key, value]) => [key, value]));
@@ -107,10 +110,11 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false, clipbo
 }
 
 // BH-001
-test("opening the page shows the box and the samples and asks nobody", async (t) => {
+waiting("opening the page shows the drop area and Search and asks nobody (BH-260)", async (t) => {
   const page = await visit(t);
-  assert.match(page.shown(), /Link, address or text|One of these windows is yours\./);
-  for (const sample of ["Kreuzberg", "Karlshorst", "Marzahn"]) assert.ok(page.shown().includes(sample), sample);
+  assert.match(page.shown(), /Drop in the flats you saved\./);
+  assert.match(page.land.innerHTML, /Drop PDFs here, or paste a link, the text or an address/);
+  assert.match(page.shown(), /Search/);
   assert.equal(page.pages.innerHTML, "", "no flat is open");
   assert.match(page.body.className, /\bland\b/);
   assert.equal(page.asked.length, 0);
@@ -201,16 +205,13 @@ test("a pin in a map link is looked up too", async (t) => {
   assert.match(page.pages.innerHTML, /Turmstraße 21/, "the flat opens once the register has answered");
 });
 
-test("a link to a portal is never opened, and the page says what to do", async (t) => {
+waiting("a link to a portal is never opened, and its row says what to do (BH-269)", async (t) => {
   for (const host of ["www.immobilienscout24.de", "www.kleinanzeigen.de"]) {
-    await t.test(host, async (t) => {
-      const page = await visit(t);
-      await page.add(["https:/", host, "made-up-by-hand"].join("/"));
-      const says = "I can't open this link. Type the address, or paste the listing text.";
-      assert.ok(page.shown().includes(says));
-      assert.equal(page.isle.textContent, says);
-      assert.equal(page.asked.length, 0, "nothing is fetched");
-    });
+    const page = await visit(t);
+    await page.add(["https:/", host, "made-up-by-hand"].join("/"));
+    const says = "It does not let me in. Print that page as a PDF and add it here.";
+    assert.ok(page.shown().includes(says), `${host}: ${page.shown()}`);
+    assert.equal(page.asked.length, 0, "nothing is fetched");
   }
 });
 
@@ -223,31 +224,11 @@ test("a listing pasted into the box keeps its lines, so the address is found", a
   assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 21<\/span><\/button>/);
 });
 
-test("the Paste button fills the box from the clipboard, and Go adds it", async (t) => {
-  const page = await visit(t, { clipboard: LISTING });
-  await page.submit(); // the box is empty: the button says Paste
-  assert.equal(page.q.value, LISTING.replace(/\n/g, " "));
-  assert.equal(page.go.textContent, "Go");
-  assert.ok(page.q.focused);
-  assert.equal(page.pages.innerHTML, "", "nothing is added before Go");
-
-  await page.submit();
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 21<\/span><\/button>/);
-});
-
 test("when the browser keeps the clipboard shut, the box is ready for the visitor", async (t) => {
   const page = await visit(t);
   await page.submit();
   assert.equal(page.q.value, "");
   assert.ok(page.q.focused);
-});
-
-test("the button says Go when there is text in the box and Paste when there is none", async (t) => {
-  const page = await visit(t);
-  page.type("Turmstr. 21");
-  assert.equal(page.go.textContent, "Go");
-  page.type("  ");
-  assert.equal(page.go.textContent, "Paste");
 });
 
 test("what the visitor changed after pasting is what gets added", async (t) => {

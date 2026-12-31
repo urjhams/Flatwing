@@ -9,8 +9,12 @@ import { flatView } from "../js/ui/views/flat.js";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
 import { allView } from "../js/ui/views/all.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing, noMessage } from "./viewing.mjs";
 
 const LIMIT = { timeout: 5000 };
+/** The prepared message and its tool go (BH-274): what is asked of a message holds only while there is one. */
+const MESSAGES = (() => { const names = new Set(); registerActions({ register: (a) => names.add(a.name) }); return names.has("write_message"); })();
 const LABEL = "Oranienstraße 25, 10999 Kreuzberg";
 const MATCH = { id: "a1", label: LABEL, district: "Kreuzberg", area: "020101", at: [392000, 5818000] };
 const HINT = "Solid buttons show. Dashed ones need the owner. Add the listing text and I can help you ask.";
@@ -98,13 +102,13 @@ test("the owner tiles of an address-only flat say needs the listing, and the hin
   assert.ok(words(html).includes(HINT));
 });
 
-test("a sample and a pasted listing keep their tiles, their hint and their message", LIMIT, () => {
+waiting("a sample and a pasted listing keep their tiles, and their question stands to check at the viewing, with no message (BH-010)", LIMIT, () => {
   const pasted = addText(createState(), "Wohnung in der Turmstraße 21, 10559 Berlin\nKaltmiete: 700 €\n60 m²");
   for (const state of [open(createState(), "marzahn"), pasted]) {
     const html = flatView(state);
     assert.ok(!words(html).includes("needs the listing"));
-    assert.ok(words(html).includes("write the message for you"));
-    assert.match(asked("pets", state), /Copy the message/);
+    assert.ok(!words(html).includes("write the message for you"));
+    atViewing(asked("pets", state), /pets|cat|dog/i);
   }
 });
 
@@ -112,14 +116,15 @@ test("a sample and a pasted listing keep their tiles, their hint and their messa
 const forAll = (state, fact) => ({ ...open(state, "list"), all: { id: 1, fact, fixed: true, cards: [], notes: [], sending: null, flight: null, declined: [], shut: false } });
 
 // BH-026
-test("Ask all flats names an address-only flat as needs the listing and writes no message for it", LIMIT, () => {
+waiting("Ask all flats names an address-only flat as needs the listing and writes no message for it (BH-026)", LIMIT, () => {
   const state = open(addressFlat(), "samples"); // D-014: other flats are listed beside it once the samples are shown
   const html = allView(forAll(state, "pets"));
   const lane = words(/<section class="lane[^>]*data-flat="added-1"[\s\S]*?<\/section>/.exec(html)[0]);
   assert.match(lane, /needs the listing/);
   assert.doesNotMatch(lane, /message|you send it/i);
   assert.doesNotMatch(html, /Message for Oranienstraße 25|data-action="all-copy" data-id="added-1"/);
-  assert.match(html, /data-action="all-copy" data-id="marzahn"|data-action="all-copy"/, "the other flats keep theirs");
+  noMessage(html);
+  atViewing(flatView(open(state, "marzahn")), /pets|cat|dog/i);
 });
 
 /** The page's agent actions on a state. */
@@ -139,25 +144,25 @@ test("the agent's owner question on an address-only flat says there is no listin
   const reply = await page.actions.ask_owner({ flat: "added-1", fact: "pets" });
   assert.equal(reply.ok, true);
   assert.equal(reply.sent, "Nothing was sent. Oranienstraße 25 has only an address: there is no listing and no owner to ask yet.");
-  assert.deepEqual([reply.answers, reply.messages], [[], []]);
+  assert.deepEqual([reply.answers, reply.messages ?? []], [[], []]);
   assert.deepEqual(page.shown, [["added-1", "pets"]], "the page shows the same panel");
   assert.equal(page.state(), before);
 
   const all = await page.actions.ask_all({ fact: "pets" });
-  assert.ok(!all.messages.some((m) => m.flat === "added-1"));
-  assert.ok(all.messages.length, "the other flats keep theirs");
+  assert.ok(!(all.messages ?? []).some((m) => m.flat === "added-1"));
+  if (MESSAGES) assert.ok(all.messages.length, "the other flats keep theirs");
   assert.match(all.sent, /Oranienstraße 25 has only an address/);
 
   const sample = await page.actions.ask_owner({ flat: "marzahn", fact: "pets" });
   assert.doesNotMatch(sample.sent, /only an address/);
-  assert.equal(sample.messages.length + sample.answers.length > 0, true);
+  if (MESSAGES) assert.equal(sample.messages.length + sample.answers.length > 0, true);
 });
 
 const FIGURES = "Kaltmiete: 700 €\n60 m²\n3. OG\nAnbieter: Frau Weber, privat\nHaustiere sind erlaubt.";
 const paste = (state, text) => addText(state, text, { attach: state.at });
 const added = (state) => state.flats.filter((f) => !f.sample);
 
-test("a pasted listing that names no address is attached to the open address-only flat", LIMIT, () => {
+waiting("a pasted listing that names no address is attached to the open address-only flat (BH-010)", LIMIT, () => {
   const before = addressFlat();
   const state = paste(before, FIGURES);
   assert.equal(added(state).length, 1);
@@ -168,7 +173,9 @@ test("a pasted listing that names no address is attached to the open address-onl
   const html = flatView(state);
   assert.ok(!words(html).includes("needs the listing"));
   assert.match(words(html), /Frau Weber/);
-  assert.match(asked("pets", state), /Haustiere sind erlaubt[\s\S]*Copy the message/);
+  assert.match(asked("pets", state), /Haustiere sind erlaubt/);
+  noMessage(asked("pets", state));
+  atViewing(flatView(state), /./);
   assert.match(words(fitView(openPanel(state, "offer"))), /Ask the owner[\s\S]*Read from the listing/);
   assert.equal(added(undo(state))[0].text, undefined, "Undo takes the listing off again");
 });
@@ -245,7 +252,7 @@ test("a question typed into the box, and the arrow with an empty box, open the s
   assert.equal(page.shown(), SIDE);
 });
 
-test("Add the listing text puts the cursor into the box, and the listing pasted there fills this flat", LIMIT, async (t) => {
+waiting("Add the listing text puts the cursor into the box, and the listing pasted there fills this flat (BH-010)", LIMIT, async (t) => {
   const page = await visit(t);
   assert.equal(page.q.placeholder, "Can I bring my cat?");
   await page.press("ask", "pets");
@@ -263,5 +270,5 @@ test("Add the listing text puts the cursor into the box, and the listing pasted 
   assert.match(words(page.pages.innerHTML), /60 m²/);
   assert.doesNotMatch(words(page.pages.innerHTML), /needs the listing/);
   await page.press("ask", "pets");
-  assert.match(page.shown(), /Copy the message/);
+  atViewing(page.pages.innerHTML, /pets|cat|dog/i);
 });

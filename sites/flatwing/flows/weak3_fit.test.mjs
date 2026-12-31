@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import * as store from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { addText, seeing } from "./see_flat.mjs";
 
 const LIMIT = { timeout: 5000 };
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -50,7 +51,7 @@ test("the rent sign shows the figures it compares, each with its source and date
 
 // BH-036
 test("a figure the data does not hold is left out, and a corrected one says so", LIMIT, () => {
-  let state = store.addText(store.createState(), "3 Zimmer\n10318 Berlin\nKaltmiete: 500 €\nWohnfläche: 72 m²");
+  let state = addText(store.createState(), "3 Zimmer\n10318 Berlin\nKaltmiete: 500 €\nWohnfläche: 72 m²");
   const city = { rent: { value: { nearby: 16 }, source: "Sample rents nearby", date: null } };
   state = { ...state, flats: state.flats.map((f) => (f.id === state.at ? { ...f, city } : f)) };
   const shown = () => words(rows(fitView(store.openFit(state))).join(" "));
@@ -77,7 +78,7 @@ test("a card answer that loses to the company's site is said beside the answer t
 
 // BH-017
 test("several matches: nothing says it is being looked up while the choice is open", LIMIT, () => {
-  const state = store.addText(store.createState(), "Turmstr. 21");
+  const state = addText(store.createState(), "Turmstr. 21");
   const match = (id, plz) => ({ id, label: "Turmstraße 21, " + plz + " Berlin", at: [0, 0] });
   const open = store.found(state, "added-1", [match("a", "10559"), match("b", "12623")]);
   const html = words(flatView(open));
@@ -118,8 +119,7 @@ async function visit(t, buildings = [BUILDING]) {
     made,
     async add(text) {
       document.getElementById("q").value = text;
-      listeners.submit({ preventDefault() {} });
-      await settle();
+      await seeing(async () => { listeners.submit({ preventDefault() {} }); await settle(); });
     },
     async press(action, id) {
       listeners.click({ target: { closest: () => ({ dataset: { action, id } }) } });

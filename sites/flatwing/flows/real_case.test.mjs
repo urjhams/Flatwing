@@ -2,10 +2,12 @@
 // The document and the city's register below are stand-ins: no browser and no network.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addText, createState, dropWaiting, failed, found, isQuestion, learned, open, removeFlat } from "../js/ui/store.js";
+import { createState, dropWaiting, failed, found, isQuestion, learned, open, removeFlat } from "../js/ui/store.js";
 import { typedForm } from "../js/read_input.js";
 import { startView } from "../js/ui/views/start.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { addText, seeing } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const LIMIT = { timeout: 5000 };
 const PORTAL = "I can't open this link. Type the address, or paste the listing text.";
@@ -48,8 +50,7 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false } = {})
     async release() { release(); for (let i = 0; i < 5; i++) await soon(); },
     async add(text) {
       elements.q.value = text;
-      await listeners.submit({ preventDefault() {} });
-      for (let i = 0; i < 5; i++) await soon();
+      await seeing(async () => { await listeners.submit({ preventDefault() {} }); for (let i = 0; i < 5; i++) await soon(); });
     },
     async press(match) {
       const all = [...(elements.land.innerHTML + elements.pages.innerHTML).matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
@@ -119,12 +120,12 @@ test("an address under another postcode opens, and the answer names the register
   assert.equal(page.q.value, "");
 });
 
-test("the start box asks for one thing and says what else can come", () => {
+waiting("the start box says what can be dropped or pasted, with Choose files and Search (BH-261)", () => {
   const html = startView(createState());
-  assert.match(html, /<label class="ask" for="q">Berlin street and house number<\/label>/);
+  for (const said of ["Drop PDFs here, or paste a link, the text or an address", "Paste a link, the text or an address", "Choose files", "PDF or photo", "Search"]) assert.ok(html.includes(said), said);
   const [input] = html.match(/<textarea id="q"[^>]*>/);
-  for (const part of ['placeholder="e.g. Karl-Marx-Allee 90"', 'autocorrect="off"', 'autocapitalize="off"', 'spellcheck="false"', 'data-agent-check="input"']) assert.ok(input.includes(part), part);
-  assert.match(words(html), /That is enough\. Add the listing text for rent and checks\. Portal links cannot be opened\./);
+  for (const part of ['placeholder="One or several"', 'autocorrect="off"', 'autocapitalize="off"', 'spellcheck="false"', 'data-agent-check="input"']) assert.ok(input.includes(part), part);
+  assert.doesNotMatch(words(html), /That is enough/);
 });
 
 // BH-003

@@ -9,12 +9,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { addText, answer, createState, open, openPanel } from "../js/ui/store.js";
+import { answer, createState, open, openPanel } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { tileWords } from "../js/ui/views/city.js";
 import { takePlan, withPlan } from "../js/ui/plan.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { addText } from "./see_flat.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 

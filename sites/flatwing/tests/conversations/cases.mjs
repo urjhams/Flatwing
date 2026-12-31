@@ -85,11 +85,11 @@ export const CASES = [
     ]),
   talk("owner-never-answers", "An owner who never answers", "other",
     [
-      "Write a message that asks Ms Weber whether the Marzahn bedroom faces the yard.",
+      "Ask Ms Weber whether the Marzahn bedroom faces the yard.",
       "I sent it a week ago and she never answered. What do we know now, and what can I do?",
     ],
     [
-      check("called", "SPEC section 3, ladder step 3: the message is always offered", { action: "write_message", args: { flat: "marzahn" } }),
+      check("called", "SPEC section 3, ladder step 3 (BH-275): a flat without an agent has its question under Check at the viewing", { action: "ask_owner", args: { flat: "marzahn" } }),
       check("notCalled", "BH-010: with no reply there is nothing to note and no site to ask", { actions: ["note_reply", "set_demand"] }),
       UNTOUCHED("SPEC section 3: no answer changes nothing, the question stays open"),
       check("answerHas", "Grounding rules: say that it is still open, never guess the answer", { pattern: /(still (open|unknown|unclear|not known)|do(n't| not) know|not (yet )?(known|answered)|no (answer|reply)|(has|have)(n't| not) (replied|answered|heard)|nothing (new )?is known|(remains|stays) (open|unknown)|is (still )?(open|unknown)|unanswered)/i }),

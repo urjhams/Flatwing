@@ -10,6 +10,7 @@ import { createState, open, openPanel } from "../js/ui/store.js";
 import { allView, askForm } from "../js/ui/views/all.js";
 import { listView } from "../js/ui/views/list.js";
 import { startView } from "../js/ui/views/start.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const LIMIT = { timeout: 8000 };
 const SITE = new URL("../", import.meta.url).href;
@@ -416,19 +417,20 @@ test("cards of a question for all flats that wait are gone when the visitor come
   assert.doesNotMatch(page.html(), /data-action="all-send"/);
 });
 
-test("Start over is offered after a question and clears the conversation, in the page and in the kit", LIMIT, async (t) => {
+waiting("Start over, at the end of All flats, clears the conversation, in the page and in the kit (BH-276)", LIMIT, async (t) => {
   assert.doesNotMatch(startView(createState()), /data-action="restart"/);
   const page = await visit(t);
   await page.press("open", "marzahn");
   await page.ask(FIRST);
   await page.kit.answer("Karlshorst.");
-  await page.press("home");
-  assert.match(page.land(), /data-action="restart"/);
+  await page.press("list");
+  assert.match(page.html(), /data-action="restart"/);
+  assert.doesNotMatch(page.land(), /data-action="restart"/);
   await page.press("restart");
   assert.equal(page.kit.forgotten, 1);
   await page.press("open", "marzahn");
   await page.ask(SECOND);
-  await page.press("home");
+  await page.press("list");
   await page.press("restart"); // while the answer is on its way: the kit's button is locked until the turn ends
   assert.equal(page.kit.forgotten, 1);
   await page.kit.answer("I don't know.");

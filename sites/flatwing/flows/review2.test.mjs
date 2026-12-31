@@ -13,6 +13,7 @@ import { fitView } from "../js/ui/views/fit.js";
 import { listView } from "../js/ui/views/list.js";
 import { startView } from "../js/ui/views/start.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { addText, seeing } from "./see_flat.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -36,7 +37,7 @@ const house = (label) => ({ id: label, label, at: [389000, 5820000], lonLat: [13
 const NOISE = (quiet = 40, loud = 65) => ({ noise: { value: bySide(quiet, loud), source: "Sample noise map", date: "2022" } });
 /** A pasted listing whose address the register knows. */
 function add(state, text) {
-  const next = store.addText(state, text);
+  const next = addText(state, text);
   const flat = next.flats.at(-1);
   return flat.looking ? store.found(next, flat.id, [house(flat.query)]) : next;
 }
@@ -208,9 +209,7 @@ test("a pasted listing keeps its numbers: the company is asked by its flat numbe
   assert.equal(flat.adNumber, "160384221");
   const html = ladder(state, "added-1", "side", { code: "FW-7K2M" });
   assert.match(words(html), /FW-7K2M, listing 160384221/);
-  assert.match(words(html), /zur Wohnung WS-101:/);
   assert.match(words(ladder(state, "added-1", "side")), /A code from the chat\?/);
-  assert.match(words(listView({ ...store.open(state, "list"), all: { fact: "pets", fixed: true, cards: [], notes: [] } })), /zur Wohnung WS-101:/);
   assert.doesNotMatch(startView(state), /data-id="added-1"/, "it is not a sample");
 });
 
@@ -256,9 +255,11 @@ async function visit(t, { heat } = {}) {
     },
     async paste(text) {
       get("q").value = "";
-      listeners.paste({ preventDefault() {}, target: Object.assign(get("q"), { id: "q" }), clipboardData: { getData: () => text } });
-      await listeners.submit({ preventDefault() {} });
-      await soon();
+      await seeing(async () => {
+        listeners.paste({ preventDefault() {}, target: Object.assign(get("q"), { id: "q" }), clipboardData: { getData: () => text } });
+        await listeners.submit({ preventDefault() {} });
+        await soon();
+      });
     },
   };
   return page;

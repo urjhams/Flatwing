@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { setTimeout as realTimeout } from "node:timers";
 import { page as link } from "../agents/page_link.js";
-import { addText, answer, createState, floorOf, found, learned, open, openPanel, picksWall, ranking, setFloor, setWall, siteSaid, undo } from "../js/ui/store.js";
+import { answer, createState, floorOf, found, learned, open, openPanel, picksWall, ranking, setFloor, setWall, siteSaid, undo } from "../js/ui/store.js";
 import { isKnown, noiseFor, sidesOf, standsFree, wallNames } from "../js/ui/noise.js";
 import { sunOf } from "../js/sun.js";
 import { createBridge } from "../js/ui/world_bridge.js";
@@ -16,6 +16,7 @@ import { fitView } from "../js/ui/views/fit.js";
 import { listView } from "../js/ui/views/list.js";
 import { ownerView } from "../js/ui/views/owner.js";
 import { bySide, cityOf, readCase, registerOf } from "../tests/noise_sun.mjs";
+import { addText, seeing } from "./see_flat.mjs";
 
 const LIMIT = { timeout: 20_000 };
 /** No await waits for ever: 5 s of the real clock. */
@@ -309,7 +310,7 @@ async function visit(t, name, { hints = true, sounds = [] } = {}) {
   await soon();
   const flat = () => link.get().flats.find((f) => f.id === "added-1");
   get("q").value = `${one.address}, 10243 Berlin`;
-  listeners.submit({ target: {}, preventDefault() {} });
+  await seeing(async () => { listeners.submit({ target: {}, preventDefault() {} }); await soon(); });
   await until(() => flat()?.city?.noise && !flat().asking, "the city answered");
   await soon();
   const press = async (action, id) => { listeners.click({ target: { closest: (selector) => (selector === "[data-action]" ? { dataset: { action, id } } : null) } }); await soon(); };

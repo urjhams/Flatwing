@@ -32,7 +32,7 @@ const STATES = [
 ];
 
 /** Puts the tour's address with its recorded figures and a listing into the page. Its id. */
-const ADD = (listing, plan) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), import("/js/ui/plan.js"), import("/js/world/sample_flat.js"), fetch("/data/baked/tour.json").then((r) => r.json())]).then(([{ page }, store, plans, sample, record]) => {
+const ADD = (listing, plan) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), import("/js/ui/plan.js"), import("/js/world/sample_flat.js"), fetch("/recorded_address.json").then((r) => r.json())]).then(([{ page }, store, plans, sample, record]) => {
   let state = store.addText(page.get(), record.address.label.split(",")[0]);
   const id = state.waiting;
   state = store.learned(store.found(state, id, [record.address]), id, record.facts, false, new Date().toISOString().slice(0, 10));
@@ -307,7 +307,7 @@ function outside(title, where, set) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
       await page.load();
       await page.still(500);
-      if (where === "#land") await page.run(() => document.querySelectorAll("#land details").forEach((d) => { d.open = d.id === "key-line"; }));
+      if (where === "#land") await page.run(() => document.querySelectorAll("#land details").forEach((d) => { d.open = d.id === "key-line" || Boolean(d.querySelector("#key-line")); }));
       if (set) {
         await page.run(set, await page.run(ADD, LISTING, false));
         await page.still(600);
@@ -324,18 +324,6 @@ function outside(title, where, set) {
     });
   }
 }
-// The line "For builders" stood cut by the lower edge of the start at 1280x800 (check 2 of the lane).
-test("1280 x 800, the start screen: the line for builders ends above the screen's edge", LIMIT, async (t) => {
-  if (!chrome) return void t.skip(cannot);
-  const page = await openPage(chrome, ROOT, { size: "1280", less: true });
-  t.after(() => page.close());
-  await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  await page.load();
-  await page.still(500);
-  const bottom = await page.run(() => document.querySelector(".tries > .builders").getBoundingClientRect().bottom);
-  assert.ok(bottom <= 800, "the line ends at " + bottom);
-});
-
 /** The added flat's page, or All flats, with no panel; the keep card is asked where `later` is false. */
 const PAGE = (at, later) => import("/agents/page_link.js").then(({ page }) => {
   const state = { ...page.get(), at, panel: null, card: null, notice: null, all: null, after: undefined, desk: null };

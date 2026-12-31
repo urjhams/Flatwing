@@ -35,7 +35,7 @@ async function visit(size = 390, { model = [] } = {}) {
   page.click = (selector, more) => page.press(selector, { wait: 700, ...more });
   return page;
 }
-const sample = async (page, id = "kreuzberg") => page.click(`#land ${act("open", id)}`);
+const sample = async (page, id = "kreuzberg") => page.sample(id, 700);
 /** A listing without a size and without an address the city knows: no plan yet, and the field for the listed size. */
 async function added(page) {
   await page.run(() => { const box = document.querySelector("#q"); box.value = "Cozy flat in a quiet street, 900 € warm, 3rd floor"; box.form.requestSubmit(); });

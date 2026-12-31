@@ -124,7 +124,7 @@
       "owner": "agent",
       "agent": "builder-tasks",
       "mechanism": "workflow",
-      "test_cmd": "node --test \"sites/flatwing/tests/{ask_all,ladder,message,reply,settle}*.test.mjs\" \"sites/flatwing/js/tasks/**/*.test.mjs\"",
+      "test_cmd": "node --test \"sites/flatwing/tests/{ask_all,ladder,reply,settle}*.test.mjs\" \"sites/flatwing/js/tasks/**/*.test.mjs\"",
       "paths": [
         "sites/flatwing/js/tasks/**",
         "sites/flatwing/js/ask_all.js",
@@ -154,8 +154,6 @@
         "sites/flatwing/tests/ladder_owner.test.mjs",
         "sites/flatwing/tests/ladder_provider.test.mjs",
         "sites/flatwing/tests/ladder_review.test.mjs",
-        "sites/flatwing/tests/message.test.mjs",
-        "sites/flatwing/tests/message_fixes.test.mjs",
         "sites/flatwing/tests/reply.test.mjs",
         "sites/flatwing/tests/reply_fixes.test.mjs",
         "sites/flatwing/tests/reply_many.test.mjs",
@@ -474,7 +472,7 @@
     {
       "id": "CO-03",
       "behaviour": "write_message gives the German text and its meaning, asks for a number, and never holds a link.",
-      "check": "tests/message.test.mjs (BH-010, BH-037)",
+      "check": "flows/bh_273_gone.test.mjs (BH-274)",
       "est_min": 30,
       "owner": "tasks",
       "depends_on": [],

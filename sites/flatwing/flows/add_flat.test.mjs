@@ -5,10 +5,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { addText, createState, found, listed, open, openPanel, undo } from "../js/ui/store.js";
+import { createState, found, listed, open, openPanel, undo } from "../js/ui/store.js";
 import * as store from "../js/ui/store.js";
 import { tabs } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
+import { addText, seeing } from "./see_flat.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const css = read("styles/page.css").replace(/\/\*[^]*?\*\//g, "");
@@ -113,7 +114,7 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false } = {})
     /** Fill a field of the form and send it: "street" or "text". */
     async give(which, text) {
       byId(`add-${which}`).value = text;
-      await fire("submit", { target: { id: which === "street" ? "add-bar" : "add-more" }, preventDefault() {} });
+      await seeing(() => fire("submit", { target: { id: which === "street" ? "add-bar" : "add-more" }, preventDefault() {} }));
     },
     key: (key) => fire("keydown", { key, target: {}, preventDefault() {} }),
   };

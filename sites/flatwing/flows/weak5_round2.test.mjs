@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { directory } from "../js/directory.js";
 import { partners } from "../js/ui/partners.js";
 import { allView } from "../js/ui/views/all.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const LIMIT = { timeout: 20_000 };
 const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
@@ -139,7 +140,7 @@ test("both companies fail, one after the other: both notes show", LIMIT, async (
 });
 
 // BH-026, BH-014
-test("a flat left out or with no flat number keeps a still row that says a message is ready, one with a message flies and returns", () => {
+waiting("a flat left out or with no flat number keeps a still row with no message, one with no site flies and returns (BH-026)", () => {
   const card = { domain: "lindenhof.example", name: "Lindenhof Homes", refs: ["WS-101"], sentence: "Flat WS-101: Are pets allowed?" };
   const flats = [{ id: "asked", name: "A", ref: "WS-101" }, { id: "left", name: "B", ref: "WS-103" }, { id: "bare", name: "C" }, { id: "other", name: "D", ref: "XY-1" }];
   const html = allView({ flats, all: { fact: "pets", fixed: true, cards: [card], notes: [], declined: ["WS-103"], sending: [card.domain], flight: { at: Date.now(), to: { asked: card }, back: {} } } });
@@ -150,7 +151,7 @@ test("a flat left out or with no flat number keeps a still row that says a messa
     assert.doesNotMatch(rows[id].attrs, /--out/);
   }
   assert.equal(rows.other.classes.trim(), "flies lands", "its bird has a way back");
-  for (const id of ["left", "bare", "other"]) assert.match(rows[id].text, /A message to copy is ready below\./);
+  for (const id of ["left", "bare", "other"]) assert.doesNotMatch(rows[id].text, /By message|message to copy|gets a message/i);
 });
 
 const map = async (t, geometry) => {

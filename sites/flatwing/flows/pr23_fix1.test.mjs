@@ -6,10 +6,19 @@ import assert from "node:assert/strict";
 import { DEVICE, FORGET, forgetAll, isSame, look, read, save, TAB, write } from "../js/keep.js";
 import { page as running } from "../agents/page_link.js";
 import { AssistantMount } from "../js/ui/assistant.js";
-import { isAnsweredBy, joined, noteChanges } from "../js/ui/remember.js";
+import { isAnsweredBy, joined, noteChanges, putTo } from "../js/ui/remember.js";
 import { createState, fromElsewhere, removeFlat, setWeight, undo } from "../js/ui/store.js";
 import { BLOCKED, DROPPED, GONE, keepView, NO_ROOM, NOT_GONE } from "../js/ui/views/keep.js";
 import { browser, daysAgo, device, El, flatOf, LIMIT, LISTING, model, PRIVATE, rewrite, soon, stand, store, today, until, visit } from "./remembered_page.mjs";
+
+/** A question put to the owner by message, so that it waits for a reply. Where the copy button is gone (BH-274), the
+ *  same entry is made as the button made it. */
+async function waits(page) {
+  if (page.html().includes('data-action="copy"')) return page.press("copy");
+  const state = running.get();
+  running.update(putTo(state, [state.at], state.card.fact, { kind: "message" }));
+  await soon();
+}
 
 const A = "Karl-Marx-Allee 90", B = "Leipziger Straße 47", C = "Oranienstraße 25";
 const ORDER = [A, B, C].sort();
@@ -242,7 +251,7 @@ for (const yes of [true, false]) {
     await page.add(A);
     if (yes) await page.press("keep-yes");
     await page.press("ask", "pets");
-    await page.press("copy");
+    await waits(page);
     assert.equal(page.state().put.length, 1);
     await withKey(t, page);
     page.get("ai-key").value = page.get("free-key").value = KEY; // typed again, and not saved
@@ -499,7 +508,7 @@ test("the open questions that were closed with X can be opened again without a r
   const page = await visit(t);
   await page.addListed(A, LISTING);
   await page.press("ask", "pets");
-  await page.press("copy");
+  await waits(page);
   const back = await page.reload();
   await back.press("keep-check");
   assert.match(back.shown(), /Your open questions/);

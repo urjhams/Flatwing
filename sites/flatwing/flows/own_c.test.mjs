@@ -4,12 +4,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import * as store from "../js/ui/store.js";
-import { addText, createState, found, listed, undo } from "../js/ui/store.js";
+import { createState, found, listed, undo } from "../js/ui/store.js";
 import { tileWords } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { startView } from "../js/ui/views/start.js";
 import { addView } from "../js/ui/views/add.js";
 import { listView } from "../js/ui/views/list.js";
+import { addText, seeing } from "./see_flat.mjs";
 
 const LIMIT = { timeout: 5000 };
 const SOURCE = { source: "Sample register", date: "2026-12-24" };
@@ -155,7 +156,7 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false } = {})
     /** Fill a field of the form and send it: "street" or "text". */
     async give(which, text) {
       byId(`add-${which}`).value = text;
-      await fire("submit", { target: { id: which === "street" ? "add-bar" : "add-more" }, preventDefault() {} });
+      await seeing(() => fire("submit", { target: { id: which === "street" ? "add-bar" : "add-more" }, preventDefault() {} }));
     },
     key: (key) => fire("keydown", { key, target: {}, preventDefault() {} }),
   };

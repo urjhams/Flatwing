@@ -3,7 +3,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { checkListing } from "../js/fit.js";
-import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { bestTime } from "./timing.mjs";
 
@@ -34,7 +33,6 @@ test("a commission asked in the name of a listed company is a hard sign in a rep
 // BH-011
 test("a yes or no to the visitor's own question is kept as a quote", () => {
   const question = "Ist eine Einbauküche dabei?";
-  assert.match(write_message({ ref: "WS-103" }, question).german, /1 = ja, 2 = nein/);
   for (const text of ["1", "2", "Ja", "Nein, leider nicht", "Yes", "No."]) {
     const { settle, why } = read(text, question);
     assert.deepEqual(settle, { flat: "karlshorst", fact: question, value: text, source: "message", by: "the owner, by message", date: "2026-12-23" }, text);

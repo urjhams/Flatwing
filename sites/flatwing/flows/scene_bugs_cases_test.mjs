@@ -1,6 +1,6 @@
 // Quân's order of 28 December 2026, part A, on the real page in headless Chrome: pictures in the MIDDLE of the flight
 // between a flat and its building. The same promises on the stand-ins: ../js/world/tests/scene_bugs.test.mjs.
-// No port is opened and nothing leaves the machine; the added address comes from data/baked/tour.json. The page's own
+// No port is opened and nothing leaves the machine; the added address comes from flows/fixtures/recorded_address.json. The page's own
 // frames are held and given by hand, so "the middle" is the same picture on a slow machine. Run it outside a sandbox:
 // without Chrome every test is skipped and says why. SHOTS=<folder> saves the pictures, SHOT_AS names them (after).
 import { after, before } from "node:test";
@@ -106,7 +106,7 @@ const EYE = async () => {
 
 /** The address of the tour with its recorded house, as a flat of the visitor's own with the plan of the Marzahn sample. */
 const ADD = async () => {
-  const [{ page }, store, record, { MARZAHN_FLAT }] = await Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), fetch("/data/baked/tour.json").then((r) => r.json()), import("/js/marzahn_flat.js")]);
+  const [{ page }, store, record, { MARZAHN_FLAT }] = await Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), fetch("/recorded_address.json").then((r) => r.json()), import("/js/marzahn_flat.js")]);
   let state = store.addText(page.get(), record.address.label.split(",")[0]);
   const id = state.waiting;
   state = store.learned(store.found(state, id, [record.address]), id, record.facts, false, new Date().toISOString().slice(0, 10));
@@ -129,7 +129,7 @@ async function look(key, size, night, less) {
     await page.load();
     await page.run(EYE);
     if (key === "added") await page.run(ADD);
-    else await page.press('#land [data-action="open"][data-id="' + key + '"]', { wait: 500 });
+    else await page.sample(key, 500);
     await sleep(9000); // the first flight
     if (await page.run(() => document.body.classList.contains("night")) !== night) {
       await page.press('[data-action="sky"]', { scroll: null, wait: 2500 });

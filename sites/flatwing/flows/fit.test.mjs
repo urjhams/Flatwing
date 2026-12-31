@@ -18,6 +18,7 @@ import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { checkListing } from "../js/fit.js";
 import { monthly } from "../js/flats.js";
+import { addText, seeing } from "./see_flat.mjs";
 
 const EM_DASH = String.fromCharCode(8212);
 const HARD = "Don't pay and don't send your ID";
@@ -46,7 +47,7 @@ const CITY = ({ floors = 3, nearby = 16.39, index = [6.37, 11.93] } = {}) => ({
 
 /** A pasted listing, open, with what the city said about its house (nothing when city is null). */
 function pasted(text, city = CITY()) {
-  const state = store.addText(store.createState(), text);
+  const state = addText(store.createState(), text);
   assert.equal(state.at, "added-1", "premise: the listing is added and open");
   return city ? { ...state, flats: state.flats.map((f) => (f.id === state.at ? { ...f, city } : f)) } : state;
 }
@@ -235,8 +236,7 @@ async function visit(t) {
     async add(text) {
       elements.q ||= element();
       elements.q.value = text;
-      await listeners.submit({ preventDefault() {} });
-      await soon();
+      await seeing(async () => { await listeners.submit({ preventDefault() {} }); await soon(); });
     },
     async press(match) {
       const hit = controls(page.shown()).find((c) => match.test(c.name));

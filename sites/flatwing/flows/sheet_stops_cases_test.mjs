@@ -574,18 +574,6 @@ test("a card that is gone leaves the sheet at the middle at once, so that the ne
   isAt(await page.sheet(), middle, "right after");
 });
 
-test("while the tour plays on a phone, the sheet keeps the tour's height", LIMIT, async (t) => {
-  for (const [width, height] of [[320, 568], [375, 667]]) {
-    const page = await visit(t, { width, height, at: null });
-    if (!page) return;
-    await page.press('#land [data-action="tour"]', { wait: 500 });
-    await page.until(() => Boolean(window.view.find('#pages [data-action="send"]')), 40_000);
-    await sleep(1500);
-    const s = await page.sheet();
-    assert.ok(s.height >= height * 0.6, size([width, height]) + ": the sheet is " + Math.round(s.height) + " of " + height);
-  }
-});
-
 test("a sheet drawn down under a consent card is full again for the next card", LIMIT, async (t) => {
   for (const [width, height] of [[390, 844], [320, 568]]) {
     const page = await visit(t, { width, height, at: "list" });
@@ -670,85 +658,9 @@ test("whether a label of the row of flats is short follows the width of the shee
   }
 });
 
-test("while the tour plays on a short phone, its bar does not cover the card it shows", LIMIT, async (t) => {
-  for (const [width, height] of [[320, 568], [375, 667]]) {
-    const page = await visit(t, { width, height, at: null });
-    if (!page) return;
-    await page.press('#land [data-action="tour"]', { wait: 500 });
-    await page.until(() => Boolean(window.view.find('#pages [data-action="send"]')), 40_000);
-    await sleep(1500);
-    assert.deepEqual(await page.run(() => {
-      const send = window.view.find('#pages [data-action="send"]'), bar = document.querySelector("#tour").getBoundingClientRect();
-      return { covered: !window.s.hit(send), under: send.getBoundingClientRect().bottom > bar.top + 1 };
-    }), { covered: false, under: false }, size([width, height]));
-  }
-});
-
 /* ---- the checker's scenario, repair round 3 ---- */
 
-test("at the tour's last step the bar stays low and its words keep their width, also in a narrow panel", LIMIT, async (t) => {
-  for (const [width, height] of [[640, 400], [568, 320], [320, 568]]) {
-    const page = await visit(t, { width, height, at: null });
-    if (!page) return;
-    await page.press('#land [data-action="tour"]', { wait: 500 });
-    await page.until(() => window.s.shown(document.querySelector("#tour-start")), 90_000);
-    await sleep(800); // the tour comes late: its camera and its timers
-    const found = await page.run(() => {
-      const box = (id) => window.s.box(document.querySelector(id)), says = box("#tour-says"), start = box("#tour-start"), words = document.querySelector("#tour-says");
-      return {
-        bar: Math.round(box("#tour").height), words: Math.round(says.width), spill: words.scrollWidth - words.clientWidth,
-        under: says.right > start.left + 1 && says.bottom > start.top + 1, pressable: window.s.hit(document.querySelector("#tour-start")),
-      };
-    });
-    const said = size([width, height]) + ": " + JSON.stringify(found);
-    assert.ok(found.bar <= 140 && found.words >= 200, said);
-    assert.ok(found.spill <= 0 && !found.under && found.pressable, said);
-    // and the sheet scrolls its last words out from under the bar
-    assert.ok(await page.run(() => {
-      const p = window.s.page();
-      p.scrollTop = p.scrollHeight;
-      return Math.max(...[...p.children].map((e) => e.getBoundingClientRect().bottom)) <= document.querySelector("#tour").getBoundingClientRect().top + 1;
-    }), said + ": the end of the page is above the bar");
-  }
-});
-
-test("while the tour plays on a low wide screen, its bar does not cover the Send it that it shows", LIMIT, async (t) => {
-  for (const [width, height] of [[640, 400], [568, 320]]) {
-    const page = await visit(t, { width, height, at: null });
-    if (!page) return;
-    await page.press('#land [data-action="tour"]', { wait: 500 });
-    await page.until(() => Boolean(window.view.find('#pages [data-action="send"]')), 40_000);
-    await sleep(1500);
-    assert.deepEqual(await page.run(() => {
-      const send = window.view.find('#pages [data-action="send"]'), bar = document.querySelector("#tour").getBoundingClientRect();
-      return { covered: !window.s.hit(send), under: send.getBoundingClientRect().bottom > bar.top + 1 };
-    }), { covered: false, under: false }, size([width, height]));
-  }
-});
-
 /* ---- the checker's scenario, repair round 4 ---- */
-
-test("after the tour is closed, the page's foot is what it was before the tour", LIMIT, async (t) => {
-  const foot = () => getComputedStyle(window.s.page()).paddingBottom;
-  for (const [[width, height], by] of [[[390, 844], "Escape"], [[1280, 800], "outside"], [[640, 400], "start"], [[375, 812], "Escape"]]) {
-    const page = await visit(t, { width, height });
-    if (!page) return;
-    const before = await page.run(foot);
-    await page.open(null);
-    await page.press('#land [data-action="tour"]', { wait: 500 });
-    await page.until(() => window.s.shown(document.querySelector("#tour-start")), 90_000);
-    if (by === "start") await page.press("#tour-start", { wait: 900 });
-    else if (by === "Escape") await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-    else {
-      await mouse(page, "mousePressed", width - 5, height / 2);
-      await mouse(page, "mouseReleased", width - 5, height / 2, 0);
-    }
-    await settle(page);
-    assert.ok(await page.run(() => document.querySelector("#tour").hidden), size([width, height]) + ": " + by + " closes the tour");
-    await page.open("kreuzberg");
-    assert.equal(await page.run(foot), before, size([width, height]) + ", closed by " + by);
-  }
-});
 
 /* ---- review round 1 of pull request 58 ---- */
 
@@ -845,22 +757,6 @@ test("Escape in the question box gives the focus back to the round button, and w
     }, slot);
     await press_(page, "#strip");
     assert.ok(await page.run(BOX), slot + " holds text");
-  }
-});
-
-test("at the tour's last step nothing of the page shows between the bar and the foot of a low sheet", LIMIT, async (t) => {
-  for (const [width, height] of [[844, 390], [640, 400], [320, 568]]) {
-    const page = await visit(t, { width, height, at: null });
-    if (!page) return;
-    await page.press('#land [data-action="tour"]', { wait: 500 });
-    await page.until(() => window.s.shown(document.querySelector("#tour-start")), 90_000);
-    await sleep(800); // the tour comes late: its camera and its timers
-    assert.equal(await page.run(() => {
-      const bar = document.querySelector("#tour").getBoundingClientRect(), p = window.s.page();
-      let rows = 0;
-      for (let y = Math.ceil(bar.bottom) + 0.5; y < innerHeight; y++) if (p.contains(document.elementFromPoint(bar.left + bar.width / 2, y))) rows++;
-      return rows;
-    }), 0, size([width, height]) + ": rows of the page under the bar");
   }
 });
 

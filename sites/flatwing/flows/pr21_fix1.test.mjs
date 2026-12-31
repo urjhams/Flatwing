@@ -13,6 +13,7 @@ import { registerPanel } from "../js/ui/views/after.js";
 import { ranking } from "../js/ui/store.js";
 import { DIRECTORY } from "./peer_stand_in.mjs";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { seeing } from "./see_flat.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -135,8 +136,7 @@ async function visit(t, { hash = "", list = OPEN, replies = {}, blocked = false 
     },
     async type(text) {
       get("q").value = text;
-      await listeners.submit({ preventDefault() {} });
-      await soon();
+      await seeing(async () => { await listeners.submit({ preventDefault() {} }); await soon(); });
     },
     /** The kit's way with an irreversible action, up to its dialog. yes: "Send it" is pressed. */
     async act(name, args, yes) {

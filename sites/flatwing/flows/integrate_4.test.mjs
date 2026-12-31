@@ -24,6 +24,7 @@ import { cityPanel } from "../js/ui/views/city.js";
 import { keepView } from "../js/ui/views/keep.js";
 import { saidLine } from "../js/who_said.js";
 import { DIRECTORY } from "./peer_stand_in.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const LIMIT = { timeout: 8_000 }, DAY = "2026-12-25";
 const LINES = DIRECTORY.map((line) => ({ ...line, agent: true }));
@@ -62,13 +63,6 @@ test("the city's own layers are not called the city twice in one line", LIMIT, (
   assert.doesNotMatch(words(cityPanel(flat, "kids")), /The city of Berlin: City of Berlin/);
 });
 
-test("the recorded answer of the tour says once that the company is a demo", LIMIT, (t) => {
-  listed(t);
-  const answer = { source: "site", by: "Lindenhof Homes", date: DAY };
-  assert.equal(saidLine({ ...answer, label: "demo company, recorded" }), "A demo: demo company, recorded, Lindenhof Homes, 25 Dec 2026");
-  assert.equal(saidLine({ ...answer, label: LABELS.site }), "Another site: from the company's own site, Lindenhof Homes (demo company), 25 Dec 2026", "without it the name says so");
-});
-
 test("a night figure that is not compared stands beside the city's name too, not only under the page's own", LIMIT, () => {
   const state = createState(), noise = { value: { quiet: 40, loud: 62, street: { db: 62, calculated: true }, yard: { db: 40, calculated: false } }, source: "City of Berlin, layer noise", date: "2022" };
   const side = { id: "side", options: [{ sets: { night_db: 40 } }, { sets: { night_db: 62 } }] };
@@ -78,11 +72,12 @@ test("a night figure that is not compared stands beside the city's name too, not
 });
 
 // ---- after the yes ----
-test("the question for all flats says what happens if he agrees only until he has agreed", LIMIT, (t) => {
+waiting("the question for all flats says what happens if he agrees only until he has agreed (BH-026)", LIMIT, (t) => {
   listed(t);
   const card = { domain: "lindenhof.example", name: "Lindenhof Homes", refs: ["WS-101", "WS-102"], sentence: "Flats WS-101, WS-102: Are pets allowed?" };
   const shown = (sending) => words(allView(onAll(open(createState(), "list"), { fact: "pets", fixed: true, cards: [card], notes: [], sending })));
-  assert.match(shown(null), /If you agree, 2 flats are asked at Lindenhof Homes\. 1 flat gets a message to copy\./);
+  assert.match(shown(null), /If you agree, 2 flats are asked at Lindenhof Homes\./);
+  assert.doesNotMatch(shown(null), /message to copy/i);
   const after = shown([card.domain]);
   assert.match(after, /Asking Lindenhof Homes \(demo company\) about WS-101 and WS-102, after your yes/);
   assert.doesNotMatch(after, /If you agree/);

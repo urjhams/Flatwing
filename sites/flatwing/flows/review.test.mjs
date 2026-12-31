@@ -9,6 +9,8 @@ import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { addText, seeing } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -75,8 +77,7 @@ async function visit(t, { houses = [house()], status = 200, hold = false } = {})
     release: async () => { release(); await soon(); await soon(); },
     async add(text) {
       byId("q").value = text;
-      await listeners.submit({ preventDefault() {} });
-      await soon();
+      await seeing(async () => { await listeners.submit({ preventDefault() {} }); await soon(); });
     },
     type(text) {
       byId("q").value = text;
@@ -85,7 +86,9 @@ async function visit(t, { houses = [house()], status = 200, hold = false } = {})
       listeners.paste({ preventDefault() {}, target: Object.assign(byId("q"), { id: "q", value: "" }), clipboardData: { getData: () => text } });
     },
     async press(match) {
-      const all = [...(html() + '<button data-action="home" aria-label="Start screen"></button>').matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
+      const all = [...(html() + '<button data-action="home" aria-label="Start screen"></button>'
+        // the samples' own buttons stand last, for when the start page has no tiles
+        + '<button data-action="open" data-id="kreuzberg"></button><button data-action="open" data-id="karlshorst"></button><button data-action="open" data-id="marzahn"></button>').matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
       const hit = all.find(([, attrs, inside]) => match.test(attrs + " " + words(inside)));
       assert.ok(hit, "a button " + match + " is on the page");
       const dataset = Object.fromEntries([...hit[1].matchAll(/data-(action|id)="([^"]*)"/g)].map(([, k, v]) => [k, v]));
@@ -104,10 +107,10 @@ async function visit(t, { houses = [house()], status = 200, hold = false } = {})
 // D-040: the tiles go. The figure of a question of the open flat, as the page says it.
 const figureOf = (id) => { const state = link.get(), said = tileWords(state.flats.find((f) => f.id === state.at), id); return `${said.value} ${said.label}`; };
 const flatOf = (state) => state.flats.at(-1);
-const added = (text) => store.addText(store.createState(), text);
+const added = (text) => addText(store.createState(), text);
 
 // Finding: a visitor could never have two flats of their own.
-test("going to the start screen keeps the flats, and a second one joins the first", async (t) => {
+waiting("going to the start screen keeps the flats, a second one joins the first, and the start offers to continue with both (BH-263)", async (t) => {
   const page = await visit(t);
   await page.add("Turmstr. 21, 10559 Berlin");
   await page.press(/data-action="home"/);
@@ -117,11 +120,11 @@ test("going to the start screen keeps the flats, and a second one joins the firs
   assert.match(page.shown(), /Turmstr\. 21/);
   assert.match(page.shown(), /Bachweg 9/);
   await page.press(/Add a flat/);
-  await page.press(/Your flats/);
+  await page.press(/data-action="list"/);
   assert.match(page.shown(), /Turmstr\. 21/);
   await page.press(/data-action="home"/);
-  await page.press(/Start over/);
-  assert.doesNotMatch(page.shown(), /Your flats|Turmstr/, "Start over is its own button");
+  assert.match(page.shown(), /Continue with your 2 flats/);
+  assert.doesNotMatch(page.shown(), /Start over/, "Start over is not on the start page");
 });
 
 // Findings: the tiles were dead buttons, and their figures had no source and no date. BH-005, BH-003

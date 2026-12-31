@@ -14,6 +14,7 @@ import { registerHooks } from "node:module";
 import { registerActions } from "../agents/site-actions.js";
 import { createState } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const SITE = new URL("../", import.meta.url).href;
 const INDEX = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -233,16 +234,21 @@ async function visit(t, { stored = false, slow = false } = {}) {
 /** The summary or button that says "Use your own AI key". */
 function keyLine(html) {
   const all = [...html.matchAll(/(?:<details\b([^>]*)>\s*)?<(summary|button)\b([^>]*)>([\s\S]*?)<\/\2>/g)];
-  const found = all.find(([, , , attrs, inside]) => /use your own ai key/i.test(`${words(inside)} ${attribute(attrs, "aria-label") ?? ""}`));
-  assert.ok(found, `a line "Use your own AI key" on the page: ${words(html)}`);
+  const said = (pattern) => all.find(([, , , attrs, inside]) => pattern.test(`${words(inside)} ${attribute(attrs, "aria-label") ?? ""}`));
+  const found = said(/^More\b/) ?? said(/use your own ai key/i); // BH-265: the key field stands in "More"
+  assert.ok(found, `a line "More" or "Use your own AI key" on the page: ${words(html)}`);
   const [, parent = "", tag, attrs, inside] = found;
   return { tag, attrs, parent, said: `${words(inside)} ${attribute(attrs, "aria-label") ?? ""}`, at: found.index };
 }
 
 // ---- the start screen ----
-test("under the question box one closed line opens a key field and a save button, with the check's marks", () => {
+waiting("under the question box one closed line, More, holds a key field and a save button, with the check's marks (BH-265)", () => {
   const html = startView(createState());
   const line = keyLine(html);
+  assert.match(line.said, /^More\b/, "the key field is inside More");
+  const more = html.slice(line.at, html.indexOf("</details>", line.at));
+  assert.match(more, /data-agent-check="key"/, "directly in More");
+  assert.doesNotMatch(more, /<details\b[\s\S]*<details\b/, "and in no second fold");
   const box = html.indexOf('id="ask-bar"');
   assert.ok(line.at > html.indexOf("</form>", box), "the line stands under the question box, not inside it");
   assert.doesNotMatch(line.parent, /\bopen\b/, "the line is closed at first");
@@ -253,8 +259,10 @@ test("under the question box one closed line opens a key field and a save button
 });
 
 // The check opens a line only when it says one of its words; otherwise it never finds the key field.
-test("the official check can find the line that opens the key field", () => {
-  assert.match(keyLine(startView(createState())).said, CHECK_OPENS);
+waiting("the official check can find More, the line that holds the key field (BH-277)", () => {
+  const { said } = keyLine(startView(createState()));
+  assert.match(said, /^More\b/);
+  assert.match(said, CHECK_OPENS);
 });
 
 // ---- when the runtime is loaded ----
@@ -266,8 +274,9 @@ test("on first load, and for everything a visitor does without a key, the runtim
   assert.deepEqual(page.runtime.boots, []);
 });
 
-test("opening the line loads the runtime once, from the site's own folder", async (t) => {
+waiting("opening More loads the runtime once, from the site's own folder (BH-265)", async (t) => {
   const page = await visit(t);
+  assert.match(keyLine(startView(createState())).said, /^More\b/);
   await page.openKeyLine();
   await page.openKeyLine();
   assert.equal(page.runtime.boots.length, 1, "booted once");
@@ -278,20 +287,20 @@ test("opening the line loads the runtime once, from the site's own folder", asyn
 });
 
 // BH-001
-test("a stored key loads the runtime by itself, and the first picture does not wait for it", async (t) => {
+waiting("a stored key loads the runtime by itself, and the first picture does not wait for it (BH-260)", async (t) => {
   const page = await visit(t, { stored: true, slow: true });
   assert.equal(page.runtime.boots.length, 1);
-  assert.match(page.shown(), /One of these windows is yours/);
+  assert.match(page.shown(), /Drop in the flats you saved\./);
 });
 
-test("a saved key reaches the runtime, adds no flat and is sent nowhere", async (t) => {
+waiting("a saved key reaches the runtime, adds no flat and is sent nowhere (BH-260)", async (t) => {
   const page = await visit(t);
   await page.openKeyLine();
   await page.saveKey(KEY);
   assert.ok(page.runtime.boots.length > 0, "the runtime is loaded");
   const handed = page.runtime.boots.some(([, options]) => options.byokKey === KEY) || page.engine.byokKey === KEY || page.kept().includes(KEY);
   assert.ok(handed, "the runtime has the key: from boot(), on the engine or where byok.js keeps it");
-  assert.match(page.shown(), /One of these windows is yours/, "still the start screen");
+  assert.match(page.shown(), /Drop in the flats you saved\./, "still the start screen");
   assert.ok(!page.fetched.join("\n").includes(KEY), "the key is in no request of the page");
 });
 

@@ -12,7 +12,7 @@ import { cityPanel, costParts, tileWords } from "../js/ui/views/city.js";
 
 const at = (path) => new URL(path, import.meta.url);
 const IDS = ["night", "sun", "work", "safety", "food", "kids", "green", "money"];
-const record = JSON.parse(readFileSync(at("../data/baked/tour.json"), "utf8"));
+const record = JSON.parse(readFileSync(at("./fixtures/recorded_address.json"), "utf8"));
 const DAY = "2026-12-22";
 // invented listing
 const LISTING = "Anbieter: degewo\nKaltmiete: 900 €\nWohnfläche: 60 m²\nZimmer: 2\nEtage: 3. OG\nFernwärme";

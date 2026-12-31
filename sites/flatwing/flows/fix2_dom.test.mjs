@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { seeing } from "./see_flat.mjs";
 
 const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a5", str_name: "Turmstraße", hnr: 5, plz: "10559", ort_name: "Moabit", plr_nr: "01100101" } };
@@ -112,8 +113,7 @@ async function visit(t, { floors = [], world = false, audio = fakeAudio() } = {}
       await soon();
     },
     async submit(target) {
-      await listeners.submit(event(target));
-      await soon();
+      await seeing(async () => { await listeners.submit(event(target)); await soon(); });
     },
     async type(text) {
       get("q").value = text;

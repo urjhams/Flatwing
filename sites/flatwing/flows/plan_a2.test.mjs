@@ -17,6 +17,8 @@ import { playCase, unfitKit } from "../tests/conversations/harness.mjs";
 const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const ORIGIN = "https://flatwing.example";
 const LIMIT = { timeout: 5_000 };
+/** The prepared message and its tool go (BH-274): what is asked of a message holds only while there is one. */
+const MESSAGES = (() => { const names = new Set(); registerActions({ register: (a) => names.add(a.name) }); return names.has("write_message"); })();
 const CAT = "one cat is fine, ask us before you bring a dog";
 const VIEWINGS = "Thursday 7 January 17:30";
 const DAY = "2026-12-22";
@@ -141,7 +143,7 @@ test("the action's result holds the answer, the company and the date, and the pa
   assert.deepEqual(out.answers, [{ flat: "kreuzberg", name: "Kreuzberg", value: CAT, company: "Lindenhof Homes", label: "from the company's own site", date: DAY }]);
   assert.deepEqual(out.not_theirs, [{ flat: "karlshorst", name: "Karlshorst", company: "Lindenhof Homes", date: DAY }]);
   assert.equal(out.sent, 'Lindenhof Homes was asked: "Flats WS-101, WS-102: Are pets allowed?"');
-  assert.deepEqual(out.messages.map((m) => m.flat), ["marzahn"], "a message only where nobody could be asked");
+  if (MESSAGES) assert.deepEqual(out.messages.map((m) => m.flat), ["marzahn"], "a message only where nobody could be asked");
   assert.equal(flat("kreuzberg").got.pets.value, CAT);
   assert.equal(flat("karlshorst").company.knows, false);
 });
@@ -219,8 +221,10 @@ test("a silent company is named within 10 seconds and the message is returned", 
   const out = await within(result);
   assert.deepEqual(out.notes, ["Lindenhof Homes did not answer. Nothing changed."]);
   assert.deepEqual(out.answers, []);
-  assert.deepEqual(out.messages.map((m) => m.flat), ["kreuzberg"]);
-  assert.match(out.messages[0].german, /WS-101/);
+  if (MESSAGES) {
+    assert.deepEqual(out.messages.map((m) => m.flat), ["kreuzberg"]);
+    assert.match(out.messages[0].german, /WS-101/);
+  }
 });
 
 // BH-031
@@ -311,7 +315,7 @@ test("with no company to ask, the dialog stays as it was and nothing leaves", LI
   const out = await within(result);
   assert.deepEqual(page.calls, []);
   assert.match(out.sent, /^Nothing was sent/);
-  assert.deepEqual(out.messages.map((m) => m.flat), ["marzahn"]);
+  if (MESSAGES) assert.deepEqual(out.messages.map((m) => m.flat), ["marzahn"]);
 });
 
 test("a card for two companies names each one beside its own sentence", LIMIT, () => {

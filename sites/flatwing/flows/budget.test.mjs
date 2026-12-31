@@ -11,12 +11,13 @@ import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { DEMANDS } from "../js/decide.js";
 import { recent } from "../js/ui/assistant.js";
-import { addText, createState, open, ranking, routeOf, setWeight } from "../js/ui/store.js";
+import { createState, open, ranking, routeOf, setWeight } from "../js/ui/store.js";
 import { answerTo, askedOf, USED_UP, usedUpView } from "../js/ui/views/answers.js";
 import { FREE_OFFER } from "../js/ui/views/start.js";
 import { worstNeurons } from "../../relay/src/limits.js";
 import { BY_CODE, FLOWS, LIMITS, measure, needs, play, questionsIn, report, reserved } from "../scripts/measure_calls.mjs";
 import { unfitKit } from "../tests/conversations/harness.mjs";
+import { addText, seeing } from "./see_flat.mjs";
 
 const LIMIT = { timeout: 8000 };
 const needsKit = { skip: unfitKit() ?? false, timeout: 25_000 };
@@ -251,7 +252,7 @@ async function visit(t, { status = 429, keyed = false, kept = new Map() } = {}) 
     },
     async submit(text, form = "ask-bar") {
       get({ "ask-bar": "q", "add-more": "add-text" }[form]).value = text;
-      await fire("submit", get(form));
+      await seeing(() => fire("submit", get(form)));
     },
     async ask(text) {
       await page.type(text);
@@ -409,8 +410,10 @@ test("used up: tiles, wishes, consent cards, Ask all, messages, adding a flat an
   await page.press("all", "floor"); // the samples' plans already say the side
   await page.press("all-send");
   assert.equal(page.partner.length, 2);
-  await page.press("all-copy", "marzahn");
-  assert.match(page.copied[0], /WS-103/);
+  if (page.html().includes('data-action="all-copy"')) { // the message goes (BH-274)
+    await page.press("all-copy", "marzahn");
+    assert.match(page.copied[0], /WS-103/);
+  }
   await page.submit("Can I bring my cat?");
   assert.match(page.html(), /Are pets allowed\?/);
   await page.submit("Which flat is cheapest?");

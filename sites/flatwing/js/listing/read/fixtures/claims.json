@@ -1,0 +1,70 @@
+{
+  "text": "Helle Wohnung in Musterstadt (invented listing, this flat does not exist)\nKaltmiete: 1.080 €\nWohnfläche: 72 m²\nZimmer: 3\nEtage: 2. OG\nGas-Zentralheizung\nBaujahr: 1905\nBalkon zum Hof\nRuhige Lage\nSehr sonnig\n5 Minuten zur U-Bahn\nSupermarkt und Kita um die Ecke\nHaustiere nach Absprache\nBitte bringen Sie eine Kopie Ihres Ausweises zur Besichtigung mit.",
+  "claims": [
+    {
+      "quote": "Kaltmiete: 1.080 €",
+      "kind": "rent",
+      "place": "flat"
+    },
+    {
+      "quote": "Wohnfläche: 72 m²",
+      "kind": "size",
+      "place": "flat"
+    },
+    {
+      "quote": "Zimmer: 3",
+      "kind": "rooms",
+      "place": "flat"
+    },
+    {
+      "quote": "Etage: 2. OG",
+      "kind": "floor",
+      "place": "flat"
+    },
+    {
+      "quote": "Gas-Zentralheizung",
+      "kind": "heating",
+      "place": "building"
+    },
+    {
+      "quote": "Baujahr: 1905",
+      "kind": "year built",
+      "place": "building"
+    },
+    {
+      "quote": "Balkon zum Hof",
+      "kind": "balcony",
+      "place": "yard side"
+    },
+    {
+      "quote": "Ruhige Lage",
+      "kind": "quiet",
+      "place": "flat"
+    },
+    {
+      "quote": "Sehr sonnig",
+      "kind": "sun",
+      "place": "flat"
+    },
+    {
+      "quote": "5 Minuten zur U-Bahn",
+      "kind": "way",
+      "place": "building"
+    },
+    {
+      "quote": "Supermarkt und Kita um die Ecke",
+      "kind": "nearby",
+      "place": "building"
+    },
+    {
+      "quote": "Haustiere nach Absprache",
+      "kind": "pets",
+      "place": "about you"
+    },
+    {
+      "quote": "Bitte bringen Sie eine Kopie Ihres Ausweises zur Besichtigung mit.",
+      "kind": "asks for",
+      "place": "about you"
+    }
+  ]
+}

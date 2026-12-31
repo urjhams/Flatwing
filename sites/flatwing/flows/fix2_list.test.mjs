@@ -7,6 +7,9 @@ import { ladderView } from "../js/ui/views/ladder.js";
 import { listView } from "../js/ui/views/list.js";
 import { allView, askForm } from "../js/ui/views/all.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing, noMessage } from "./viewing.mjs";
+import { flatView } from "../js/ui/views/flat.js";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -50,24 +53,26 @@ const amber = (html) => [...html.matchAll(/<button class="big a"[^>]*>(.*?)<\/bu
 const open_ = (html) => html.replace(/<details(?![^>]*\sopen)[^>]*>\s*<summary[^>]*>.*?<\/summary>.*?<\/details>/gs, "");
 
 // BH-009
-test("BH-009: with a site to ask, Send it is the one amber action and the other ways are folded", () => {
+waiting("BH-009: with a site to ask, Send it is the one amber action, the other ways are folded and no message stands there (BH-274)", () => {
   const html = asked({ consent: { sentence: "Flat WS-101: Are pets allowed?" }, owner: OWNER });
   assert.deepEqual(amber(html), ["Send it"]);
-  for (const other of ['data-action="code"', 'data-action="copy"', 'data-action="read"']) {
+  for (const other of ['data-action="code"', 'data-action="read"']) {
     assert.ok(html.includes(other), `${other} is still on the page`);
     assert.ok(!open_(html).includes(other), `${other} is folded`);
   }
   const summaries = [...html.matchAll(/<summary[^>]*>(.*?)<\/summary>/g)].map((m) => words(m[1]));
-  assert.deepEqual(summaries, ["A code from the chat? (FW-XXXX)", "Ask the owner with this message", "Paste the reply here"]);
+  assert.deepEqual(summaries, ["A code from the chat? (FW-XXXX)", "Paste the reply here"]);
+  noMessage(html);
 });
 
 // BH-010
-test("BH-010: with no site, copying the message is the one amber action and stands open", () => {
+waiting("BH-010: with no site there is no copy action, the question stands to check at the viewing and the place for the reply stands open", () => {
   for (const card of [{}, { consent: { sentence: "x" }, owner: OWNER, declined: true }]) {
     const html = asked(card);
-    assert.deepEqual(amber(html), ["Copy the message"]);
-    assert.ok(open_(html).includes('data-action="copy"'));
-    assert.ok(!open_(html).includes('data-action="code"') && !open_(html).includes('data-action="read"'));
+    noMessage(html);
+    assert.match(open_(html), /<textarea\b[^>]*id="reply"/, "the place for the reply stands open");
+    const at = openAsk(open(createState(), "kreuzberg"), { fact: "pets", ...card });
+    atViewing(flatView(at), /pets|cat|dog/i);
   }
 });
 
