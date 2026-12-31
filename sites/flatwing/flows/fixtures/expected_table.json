@@ -1282,7 +1282,7 @@
             "list_holds": [
               "Really on offer?",
               "Pets allowed?",
-              "See it",
+              "When can I see it?",
               "Heating works?"
             ],
             "pasted_reply_field": true,
@@ -1297,7 +1297,7 @@
           "rule": "BH-275, BH-311, BH-319 (the view of a flat whose owner has no agent)",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_city.mjs -> table_city.out",
-          "note": "Computed: the four open questions (today's stillOpen). \"Bedroom side\" is not open: the sample's plan answers it. The sentence and the pasted-reply field are the words of BH-319: expected."
+          "note": "Computed: the four open questions (today's stillOpen). \"Bedroom side\" is not open: the sample's plan answers it. The sentence and the pasted-reply field are the words of BH-319: expected. The entry \"When can I see it?\" is today's open question \"See it\" in the words of BH-327: expected. \"See it\" itself is no entry of the list."
         },
         {
           "id": "WS-103.F2.reply",
