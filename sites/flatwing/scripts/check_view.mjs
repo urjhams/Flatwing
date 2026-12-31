@@ -49,14 +49,16 @@ const MEASURE = () => {
 };
 
 /* Waits, in the page, until it stands still: the sheet and its page at the same place and scroll, the same words, no animation
-   that will end still running, all unchanged for 160 ms. Never longer than max. It cannot see a timer or an answer still to come. */
+   that will end still running, all unchanged for 160 ms; in the other parts of the page the same words and scroll. Never longer than max. It cannot see a timer or an answer still to come. */
 const STILL = (max) => new Promise((done) => {
   const end = performance.now() + max;
   let last = "", since = performance.now();
   const look = () => {
     const page = document.querySelector("#pages .page"), rect = (e) => e && Object.values(e.getBoundingClientRect().toJSON()).join();
+    // An animation that runs for ever is not waited for: a page with a spinner counts as still.
     const moving = document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity);
-    const now = [rect(page), rect(document.querySelector("#sheet")), page?.scrollTop, (page ?? document.body).textContent].join("|");
+    const parts = ["#sheet", "#land", "#strip", "#dock", "#assistant", "#isle", "#planstep"].map((s) => document.querySelector(s));
+    const now = [rect(page), rect(parts[0]), ...[page ?? document.body, ...parts].map((e) => e && [e.scrollTop, e.scrollLeft, e.textContent])].join("|");
     const time = performance.now();
     if (moving || now !== last) { last = now; since = time; }
     if (time - since >= 160 || time >= end) done();
