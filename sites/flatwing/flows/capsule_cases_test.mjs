@@ -434,6 +434,7 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
   const middle = await page.sheet();
   const grab = (what = "#grab") => page.run((what) => { const g = window.c.$(what), r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, seen: window.c.shown(g) && g.contains(document.elementFromPoint(x, y)) }; }, what);
   const focused = () => page.run(() => document.activeElement?.id);
+  const ring = () => page.run(() => getComputedStyle(window.c.$("#capsule")).outlineStyle !== "none");
   const touch = (type, x, y) => page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
   const drag = async (to, what) => {
     const h = await grab(what);
@@ -449,6 +450,7 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
     assert.ok(await page.capsule(), way + ": the capsule");
     assert.ok(!(await grab()).seen, way + ": without the handle");
     assert.equal(await focused(), "capsule", way + ": the focus is on the capsule");
+    assert.equal(await ring(), false, way + ": no focus ring after a finger");
   }
   await drag(middle.top, "#capsule");
   await atMiddle("drawn up");
@@ -457,6 +459,7 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
   await page.key("ArrowDown");
   assert.ok(await page.capsule(), "lower than the capsule there is nothing");
   assert.equal(await focused(), "capsule", "arrow down: the focus is on the capsule");
+  assert.ok(await ring(), "arrow down: the focus ring is there");
   await page.middle();
   await atMiddle("arrow up");
   await page.low();

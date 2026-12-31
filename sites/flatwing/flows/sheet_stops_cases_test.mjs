@@ -116,9 +116,9 @@ const settle = () => sleep(800);
 async function touch(page, type, x, y, timestamp) {
   await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }], ...(timestamp && { timestamp }) });
 }
-/** A flick by dy from the handle, in two moves "gap" ms apart, let go "rest" ms later. The events carry these times, whatever the machine does. */
-async function flick(page, dy, { gap = 24, rest = 10 } = {}) {
-  const h = await page.handle();
+/** A flick by dy from the handle (or from start), in two moves "gap" ms apart, let go "rest" ms later. The events carry these times, whatever the machine does. */
+async function flick(page, dy, { gap = 24, rest = 10, start } = {}) {
+  const h = start ?? await page.handle();
   assert.ok(h.seen, "there is a handle to take hold of");
   let at = Date.now() / 1000;
   await touch(page, "touchStart", h.x, h.y, at);
@@ -919,6 +919,7 @@ test("a flick after the finger has gone past a stop rests at that stop, not at t
   await flick(page, 600); // down to the low stop
   const low = await page.sheet();
   assert.ok(low.height < 200, "premise: the low stop");
-  await flick(page, -(low.top - middle.top + 40));
+  const start = await page.run(() => { const c = document.querySelector("#capsule"), r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, seen: c.contains(document.elementFromPoint(x, y)) }; });
+  await flick(page, -(low.top - middle.top + 40), { start }); // the handle is not shown at the capsule
   isAt(await page.sheet(), middle, "flicked on past the middle");
 });
