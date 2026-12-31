@@ -10,12 +10,20 @@ const GUIDE = {
 
 test("BH-227 can I register here asks the owner first and then Ankommen, and shows both parts", async () => {
   const { canRegister } = await import("./register.js");
+  const private_ = { rent_limit: 987, phone: "0170 1234567", email: "max@example.org" };
   const calls = [];
-  const result = await canRegister(FLAT, {
-    askOwner: async ({ ref, question }) => { calls.push(`owner ${ref} ${/Wohnungsgeberbestätigung/.test(question)}`); return OWNER; },
-    askGuide: async ({ group, activity }) => { calls.push(`guide ${group} ${activity}`); return GUIDE; },
+  const sent = {};
+  const result = await canRegister({ ...FLAT, ...private_ }, {
+    askOwner: async (input) => { calls.push("owner"); sent.owner = input; return OWNER; },
+    askGuide: async (input) => { calls.push("guide"); sent.guide = input; return GUIDE; },
   });
-  assert.deepEqual(calls, ["owner WS-101 true", "guide non_eu student"]);
+  assert.deepEqual(calls, ["owner", "guide"]);
+  // The whole of what each site gets: the owner never the visitor, Ankommen never the flat.
+  assert.deepEqual(Object.keys(sent.owner).sort(), ["question", "ref"]);
+  assert.equal(sent.owner.ref, "WS-101");
+  assert.match(sent.owner.question, /Wohnungsgeberbestätigung/);
+  for (const word of ["non_eu", "student", ...Object.values(private_).map(String)]) assert.ok(!sent.owner.question.includes(word), `sent to the owner: ${word}`);
+  assert.deepEqual(sent.guide, { group: "non_eu", activity: "student" });
   const { answer, rule, by, as_of } = result.owner;
   assert.deepEqual([answer, rule, by, as_of], [OWNER.answer, OWNER.rule, OWNER.by, OWNER.as_of]);
   assert.deepEqual([result.guide.documents, result.guide.sources], [GUIDE.documents, GUIDE.sources]);
