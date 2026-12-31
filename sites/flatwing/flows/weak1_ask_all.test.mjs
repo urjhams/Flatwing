@@ -169,17 +169,6 @@ waiting("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, G
   const go = /Go and see it: (\S+)/.exec(page.shown());
   assert.ok(go && name.includes(go[1]), `Go and see it, for the flat in first place: ${page.shown()}`);
   assert.ok(page.html().search(QUESTION) < page.html().indexOf("Go and see it"), "below the question");
-  assert.ok(page.html().indexOf("Go and see it") < page.html().indexOf('data-action="register"'), "the step is under it");
-  assert.ok(!page.shown().includes("Moving in?"), "one place for the step");
-  Object.assign(page.get("group"), { value: "eu" });
-  Object.assign(page.get("activity"), { value: "student" });
-  await page.press("What do I need to register there?");
-  assert.equal(page.sent.filter(([kind]) => kind === "register").length, 0, "nothing before Send it");
-  await page.press("Send it");
-  assert.deepEqual(page.sent.at(-1), ["register", { step: "anmeldung", group: "eu", activity: "student" }]);
-  assert.match(page.shown(), /Another site: the Ankommen registration guide, a site by another team/);
-  assert.ok(page.html().includes('href="https://law.example/anmeldung"'), "with its source");
-
   // DS-07 (D-014: it comes after DS-08, and the samples step aside)
   await page.submit("Turmstraße 21, 10559 Berlin");
   await page.click({ action: "list" });
@@ -190,6 +179,19 @@ waiting("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, G
   assert.doesNotMatch(answered, /message to copy/i);
   noMessage(listed);
   atViewing(marzahn, /pets|cat|dog/i);
+});
+
+// BH-324
+waiting("BH-324 after Go and see it, the flat's step 2 asks the guide after Send it, and shows its source", async (t) => {
+  const page = await visit(t);
+  await page.click({ action: "open", id: "marzahn" });
+  await page.press("What papers do I need?");
+  await page.press("EU citizen");
+  assert.equal(page.sent.filter(([kind]) => kind === "register").length, 0, "nothing before Send it");
+  await page.press("Send it");
+  assert.deepEqual(page.sent.at(-1), ["register", { step: "anmeldung", group: "eu", activity: "other" }]);
+  assert.match(page.shown(), /the Ankommen (registration )?guide, a site by another team/);
+  assert.ok(page.html().includes('href="https://law.example/anmeldung"'), "with its source");
 });
 
 // BH-026, BH-014

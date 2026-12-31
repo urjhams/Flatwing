@@ -83,13 +83,13 @@ test("BH-204 Lindenhof does not know WS-102, and the model is not asked", async 
 test("BH-208 Lindenhof says whether it signs the Wohnungsgeberbestätigung", async () => {
   const { answerQuestion } = await owner();
   const { HOUSE_RULES } = await houseRules();
-  const rule = HOUSE_RULES.find((one) => one.text.includes("Wohnungsgeberbestätigung"));
+  const rule = HOUSE_RULES.find((one) => one.text === "You get the signed Wohnungsgeberbestätigung on the day you move in.");
   assert.ok(rule, "a house rule speaks of the Wohnungsgeberbestätigung");
-  const question = "Do you sign the Wohnungsgeberbestätigung?";
+  assert.equal(rule.answer, "yes");
+  const question = "Will the owner sign the Wohnungsgeberbestätigung?";
   const given = await answerQuestion({ ref: "WS-101", question }, { model: standIn({ rule: rule.text }) });
-  assert.ok(ANSWERS.includes(given.answer), given.answer);
-  assert.equal(given.rule, rule.text);
-  assert.equal(given.by, "Lindenhof Homes");
+  // The run has its own day.
+  assert.deepEqual(given, { ...cases.signs, as_of: new Date().toISOString().slice(0, 10) });
   // Who the visitor is goes to Ankommen only: the owner's agent neither hands it on nor shows it.
   const private_ = { group: "non_eu", activity: "student", rent_limit: 987, phone: "0170 1234567", email: "max@example.org" };
   const model = standIn({ rule: rule.text });
@@ -98,4 +98,58 @@ test("BH-208 Lindenhof says whether it signs the Wohnungsgeberbestätigung", asy
   assert.ok(model.calls.length > 0, "the model was not asked");
   for (const word of Object.values(private_).map(String)) assert.ok(!JSON.stringify([model.calls, more]).includes(word), `handed on: ${word}`);
   assert.deepEqual(await answerQuestion({ ref: "WS-102", question }, { model: standIn({ rule: rule.text }) }), cases.unknown);
+});
+
+const HEATING = "Does the heating work?";
+/** The house rule that says Spree Heat answers for the heating. */
+const onwardRule = async () => {
+  const { HOUSE_RULES } = await houseRules();
+  const rule = HOUSE_RULES.find((one) => one.onward === true);
+  assert.ok(rule, "a house rule is marked onward");
+  assert.equal(rule.text, "Spree Heat answers every question about the heating.");
+  return rule;
+};
+/** A stand-in for Spree Heat: it keeps what it got. */
+const spree = (give) => {
+  const ask = async (input) => { ask.calls.push(input); return give(); };
+  ask.calls = [];
+  return ask;
+};
+const heat = (heating) => () => ({ building: "LH-1", known: true, kind: "gas", heating, since: null, by: "Spree Heat", as_of: "2026-12-30" });
+
+test("BH-212 for a question about the heating, Lindenhof asks Spree Heat with the building code alone, and the answer carries onward", async () => {
+  const { answerQuestion } = await owner();
+  const { HOUSE_RULES } = await houseRules();
+  const rule = await onwardRule();
+  for (const [heating, answer] of [["running", "yes"], ["fault", "no"]]) {
+    const askSpreeHeat = spree(heat(heating));
+    const given = await answerQuestion({ ref: "WS-101", question: HEATING }, { model: standIn({ rule: rule.text }), askSpreeHeat });
+    assert.deepEqual(askSpreeHeat.calls, [{ building: "LH-1" }]);
+    assert.equal(given.answer, answer);
+    assert.deepEqual(given.onward, { by: "Spree Heat", as_of: "2026-12-30" });
+    assert.match(given.statement, /Spree Heat/);
+    assert.match(given.statement, /2026-12-30|30 December 2026/);
+    assert.equal(given.rule, rule.text);
+    assert.equal(cases.heating_question.rule, rule.text);
+  }
+  const askSpreeHeat = spree(heat("running"));
+  const dog = HOUSE_RULES.find((one) => /\bdog\b/i.test(one.text));
+  const given = await answerQuestion({ ref: "WS-101", question: DOG }, { model: standIn({ rule: dog.text }), askSpreeHeat });
+  assert.equal(askSpreeHeat.calls.length, 0);
+  assert.ok(!("onward" in given), "no onward");
+});
+
+test("BH-212 when Spree Heat does not know or does not answer, a person must answer and no kind of heating is named", async () => {
+  const { answerQuestion } = await owner();
+  const rule = await onwardRule();
+  for (const give of [() => ({ building: "LH-1", known: false }), () => { throw new Error("down"); }]) {
+    const given = await answerQuestion({ ref: "WS-101", question: HEATING }, { model: standIn({ rule: rule.text }), askSpreeHeat: spree(give) });
+    assert.equal(given.answer, "a person must answer");
+    assert.match(given.statement, /Spree Heat/);
+    assert.doesNotMatch(JSON.stringify(given), /\bgas\b|district heating/i);
+  }
+  const model = standIn({ rule: rule.text });
+  const askSpreeHeat = spree(heat("running"));
+  assert.deepEqual(await answerQuestion({ ref: "WS-102", question: HEATING }, { model, askSpreeHeat }), cases.unknown);
+  assert.deepEqual([model.calls.length, askSpreeHeat.calls.length], [0, 0]);
 });

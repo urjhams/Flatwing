@@ -88,7 +88,7 @@ test("a question's panel keeps the source and date in full", () => {
     const html = page(openPanel(kreuzberg(), id));
     const start = html.indexOf('class="pan"');
     assert.ok(start >= 0, `the question "${id}" opens a panel`);
-    return words(html.slice(start).split("What only the owner knows")[0]);
+    return words(html.slice(start).split(/(?:What o|O)nly the owner knows/)[0]);
   };
   const parks = panel("green");
   assert.match(parks, /Çetin-Mert-Park[^.]*233 m/);

@@ -7,7 +7,6 @@ import { takePlan } from "../js/ui/plan.js";
 import { flatView, NO_ADDRESS_FOUND } from "../js/ui/views/flat.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { ladderView } from "../js/ui/views/ladder.js";
-import { ownerView } from "../js/ui/views/owner.js";
 import { rentPanel } from "../js/ui/views/rent.js";
 import { listedYear, NO_HOUSE, rentOf, rentState } from "../js/rent_agent.js";
 import { LIMIT, soon, visit, words } from "./remembered_page.mjs";
@@ -111,7 +110,7 @@ waiting("the listing's side sets the night figure of that wall, and the owner ca
   const state = learned(found(add(listing), "added-1", [HOUSE]), "added-1", { noise }, false), flat = own(state);
   assert.deepEqual(flat.got.side, listedSide(flat));
   assert.equal(flat.got.side.value, "yard");
-  assert.match(text(ownerView(flat)), /Bedroom side The listing says yard side/);
+  assert.ok(text(flatView(state).match(/<section id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "").includes("Bedroom side (the listing says yard side, not checked)"));
   const panel = ladderView(openAsk(state, { fact: "side" }), flat);
   assert.match(text(panel), /“Schlafzimmer zum Hof”/);
   noMessage(panel);

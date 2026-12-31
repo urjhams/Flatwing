@@ -15,7 +15,6 @@ import { SAMPLES_WORDS } from "../js/ui/views/html.js";
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 const at = (id) => open(createState(), id);
 const flatOf = (state) => state.flats.find((f) => f.id === state.at);
-const amber = (html) => [...html.matchAll(/<button class="big a"[^>]*>(.*?)<\/button>/g)];
 
 // BH-009
 // changed by the order of 27 December 2026 (D-040) and the lead's ruling of 28 December 20:52: a plain summary is hidden from view on a low
@@ -24,7 +23,7 @@ test("the question panel opens under the tabs, in the headline's place, above wh
   const html = flatView(openAsk(at("kreuzberg"), { fact: "pets" }));
   const panel = html.indexOf('class="pan"');
   assert.ok(panel > html.indexOf("</nav>") && panel < html.indexOf("What the city knows"), "above the city's tiles");
-  assert.ok(panel < html.indexOf("What only the owner knows"), "above the owner's tiles");
+  assert.ok(panel < html.search(/(?:What o|O)nly the owner knows/), "above the owner's tiles");
   assert.ok(html.indexOf('class="lead"') > 0 && html.indexOf('class="lead"') < panel, "the headline stays in the page, before the panel");
   assert.match(readFileSync(new URL("../styles/capsule.css", import.meta.url), "utf8"), /@media\(max-height:600px\)\{\[data-plain\]\+\.lead:has\(~\.pan\) h2\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)\}\}/, "only a plain summary, on a low screen");
   assert.doesNotMatch(html, /data-plain/, "a headline that warns is not marked as plain");
@@ -37,8 +36,7 @@ test("Really on offer: the warning first, then the signs with the floor first, t
   const rows = html.slice(html.indexOf('class="fit"'));
   assert.match(words(rows.slice(0, rows.indexOf("</div>"))), /floors/, "the first row is the floor");
   assert.ok(html.indexOf('class="stop"') < html.indexOf('class="fit"'), "the warning stands over the signs");
-  assert.match(html, /<div class="fit">(?:<div class="(?:no|hm)">(?:(?!<\/div>).)*<\/div>)+<\/div>\s*<button class="big a" data-action="ask" data-id="genuine">Ask the owner<\/button>/s);
-  assert.equal(amber(html).length, 1);
+  assert.match(html, /<div class="fit">(?:<div class="(?:no|hm)">(?:(?!<\/div>).)*<\/div>)+(?:<div>(?:(?!<\/div>).)*<\/div>)*<\/div>/s);
 });
 
 test("the note that the samples are invented is at the end of a flat and of Really on offer", () => {

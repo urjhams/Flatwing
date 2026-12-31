@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { test } from "../../../scripts/waiting.mjs";
 import { createState, open } from "../js/ui/store.js";
 import { pageData } from "../agents/site-actions.js";
-import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { day } from "../js/ui/views/html.js";
-import { action, asText, standInCard, TAG, words } from "./bh_26_page.mjs";
+import { action, asText, buttons, standInCard, TAG, visit, words } from "./bh_26_page.mjs";
+import { owners } from "./bh_26_seams.mjs";
+
+const { flatView } = await import("../js/ui/views/flat.js"); // after the seams
 
 const view = async (name, fn) => (await import(`../js/ui/views/${name}.js`))[fn];
 const DAY = "2026-12-31";
@@ -24,6 +26,23 @@ test("BH-283 a flat shows its three offered questions with their why, and none s
   assert.equal(items.length, 3);
   offered.forEach((o, i) => assert.ok(words(items[i]).includes(o.question) && words(items[i]).includes(o.why), o.question));
   assert.doesNotMatch(flatView(state, { questions: () => [] }), /id="offered"|data-offered/);
+  const marked = flatView(state, { questions: () => [{ question: TAG, why: TAG }] });
+  asText(marked, "the question and its why");
+  const three = [offered[0], offered[1], { question: "Really on offer?", why: "A listing cannot show this about itself.", fact: "genuine" }];
+  const own = flatView(state, { questions: () => three }).match(/<li data-offered[\s\S]*?<\/li>/g) ?? [];
+  assert.equal(own.length, 3);
+  own.forEach((item, i) => {
+    assert.equal(buttons(item).length, 1, three[i].question);
+    assert.equal(action(item, three[i].fact === "genuine" ? "offer" : "ask-offered").length, 1, three[i].question);
+  });
+  const marzahn = flatView(open(createState(), "marzahn"), { questions: () => three });
+  const check = marzahn.match(/<section[^>]*id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "";
+  const first = (check.match(/<li[\s>][\s\S]*?<\/li>/g) ?? []).slice(0, 3);
+  assert.equal(first.length, 3);
+  first.forEach((item, i) => {
+    assert.ok(words(item).includes(three[i].question) && words(item).includes(three[i].why), `first in the list: ${three[i].question}`);
+    assert.equal(buttons(item).length, three[i].fact === "genuine" ? 1 : 0, three[i].question);
+  });
 });
 
 const LINDENHOF = { name: "Lindenhof Homes", domain: "lindenhof.example" };
@@ -59,6 +78,31 @@ test("BH-284 an email address and a phone number in the question do not reach th
   for (const clean of [() => { throw new Error("broken"); }, (text) => text]) {
     const none = standInCard();
     const result = await askOwner(sample("kreuzberg"), question, { consent: none.consent, ask, clean });
+    assert.deepEqual([none.cards.length, got.length], [0, 1], "no card and no request");
+    assert.ok(result.sentence?.trim(), "the page says why");
+  }
+});
+
+test("BH-284 a reply to a question back is cleaned and waits for its own yes", async () => {
+  const { replyOwner } = await import("../js/ui/ask_owner.js");
+  const question = "How big is your dog?";
+  const reply = "He is small. Write to max@example.org or call 0170 1234567";
+  const got = [];
+  const ask = async (request) => (got.push(request), OWNER_ANSWER);
+  const no = standInCard([false]);
+  const refused = await replyOwner(sample("kreuzberg"), question, reply, { consent: no.consent, ask });
+  assert.deepEqual(no.cards, [{ to: LINDENHOF, sends: { domain: "lindenhof.example", ref: "WS-101", question, reply: no.cards[0]?.sends.reply } }]);
+  assert.match(no.cards[0].sends.reply, /He is small/);
+  assert.deepEqual(got, [], "nothing is sent before the yes");
+  assert.equal(refused.sent, false);
+  assert.match(refused.sentence, /Nothing was sent/);
+  const yes = standInCard();
+  await replyOwner(sample("kreuzberg"), question, reply, { consent: yes.consent, ask });
+  assert.deepEqual(got, [yes.cards[0].sends], "what is sent is what the card showed");
+  assert.doesNotMatch(JSON.stringify([yes.cards[0].sends, got]), /max@example\.org|0170 ?1234567/);
+  for (const clean of [() => { throw new Error("broken"); }, (text) => text]) {
+    const none = standInCard();
+    const result = await replyOwner(sample("kreuzberg"), question, reply, { consent: none.consent, ask, clean });
     assert.deepEqual([none.cards.length, got.length], [0, 1], "no card and no request");
     assert.ok(result.sentence?.trim(), "the page says why");
   }
@@ -105,6 +149,10 @@ test("BH-285 Clear this up stands only at a claim that differs, and then both st
   for (const other of [{ source: "your wish" }, { place: "about you" }]) {
     assert.equal(action(flatView(flatOf(state, "kreuzberg", { claims: [{ ...claim, ...other }] })), "clear-up").length, 0, JSON.stringify(other));
   }
+  const rent = { quote: "Kaltmiete: 1.080 €", kind: "rent", place: "flat", result: "differs", source: "Berliner Mietspiegel 2026", date: "2026-12-22" };
+  assert.equal(action(flatView(flatOf(state, "kreuzberg", { claims: [rent] })), "clear-up").length, 0, "a rent claim");
+  const noAgent = flatOf(open(createState(), "marzahn"), "marzahn", { claims: [claim] });
+  assert.equal(action(flatView(noAgent), "clear-up").length, 0, "an owner without an agent");
   const statement = "The house has district heating.";
   const data = "The city's register has district heating for this building.";
   const got = [];
@@ -168,8 +216,8 @@ test("BH-286 too early to ask shows each thing with its stage, file and page, an
   const early = {
     noPraise: true, note,
     lines: [
-      { thing: "id copy", quote: "eine Kopie Ihres Ausweises", answer: "not yet", from: "chosen", file: "invented_table.pdf", page: 3, says: "Not yet. It may be asked at the stage chosen." },
-      { thing: "smoking", quote: "Rauchen Sie?", answer: "not covered", from: "not covered", file: "invented_table.pdf", page: 4, says: "This is not covered by the two files." },
+      { thing: "id_copy", quote: "eine Kopie Ihres Ausweises", answer: "not at viewing", file: "invented_table.pdf", page: 3, says: "Not allowed at a viewing. The guidance names no later stage for it." },
+      { thing: "smoking", quote: "Rauchen Sie?", answer: "not covered", from: "not covered", file: "invented_table.pdf", page: 4, says: "This is not covered by the guidance." },
     ],
   };
   const start = createState();
@@ -180,9 +228,11 @@ test("BH-286 too early to ask shows each thing with its stage, file and page, an
   assert.match(words(html), /Too early to ask/);
   const lines = html.match(/<li data-early[\s\S]*?<\/li>/g) ?? [];
   assert.equal(lines.length, 2);
-  for (const part of ["eine Kopie Ihres Ausweises", "Not yet", "chosen", "invented_table.pdf", "3"]) assert.ok(words(lines[0]).includes(part), part);
-  for (const part of ["Rauchen Sie?", "not covered", "invented_table.pdf", "4"]) assert.ok(words(lines[1]).includes(part), part);
+  for (const part of ["eine Kopie Ihres Ausweises", early.lines[0].says, "invented_table.pdf", "3"]) assert.ok(words(lines[0]).includes(part), part);
+  for (const part of ["Rauchen Sie?", early.lines[1].says, "invented_table.pdf", "4"]) assert.ok(words(lines[1]).includes(part), part);
+  assert.doesNotMatch(words(html), /Not yet|no stage/);
   assert.doesNotMatch(words(lines[1]), /not allowed/i);
+  asText(flatView(flatOf(only, "kreuzberg", { early: { ...early, lines: [{ ...early.lines[0], quote: TAG }] } })), "the listing's words");
   assert.ok(words(html).includes(note));
   assert.doesNotMatch(words(html.match(/<h2>[\s\S]*?<\/h2>/)?.[0] ?? ""), /\bgood\b|\bgreat\b|go and see/i);
   assert.doesNotMatch(words(listView({ ...state, at: "list" })), /Go and see it/);
@@ -192,58 +242,135 @@ test("BH-286 too early to ask shows each thing with its stage, file and page, an
   assert.match(pageData({ ...state, at: "list" }), /do not praise/i, "All flats");
 });
 
-test("BH-287 can I register here shows the owner's part, then Ankommen's papers or that it did not answer", async () => {
-  const registerView = await view("register_here", "registerView");
-  const owner = { answer: "yes", rule: "We sign the Wohnungsgeberbestätigung.", by: "Lindenhof Homes", as_of: DAY };
-  // The result of canRegister (lane tasks): the owner's answer, then Ankommen's reply or null and what was said.
-  const guide = { documents: [{ en: "Passport or ID card", de: "Reisepass oder Ausweis" }], sources: [{ title: "service.berlin.de", url: "https://service.berlin.de/anmeldung" }], checked: "2026-12-30" };
-  const full = words(registerView({ owner, guide }));
-  const order = [owner.rule, "Passport or ID card", "service.berlin.de"].map((part) => full.indexOf(part));
-  assert.ok(order.every((at, i) => at >= 0 && at > (order[i - 1] ?? -1)), `owner first: ${full}`);
-  assert.ok(full.includes(owner.by) && full.includes(day(DAY)));
-  const alone = words(registerView({ owner, guide: null, said: "Ankommen did not answer." }));
-  assert.ok(alone.includes(owner.rule));
-  assert.match(alone, /Ankommen did not answer/);
-  assert.doesNotMatch(alone, /Passport/);
-  asText(registerView({ owner: { ...owner, rule: TAG }, guide }), "the rule");
-  asText(registerView({ owner, guide: { ...guide, documents: [{ en: TAG, de: TAG }] } }), "a paper");
+const SENTENCE = "Will the owner sign the Wohnungsgeberbestätigung? You need it to register.";
+const SIGNED = { ref: "WS-101", known: true, answer: "yes", rule: "We sign the Wohnungsgeberbestätigung.", by: "Lindenhof Homes", as_of: DAY };
+const headline = (html) => words(html.match(/<h2>[\s\S]*?<\/h2>/)?.[0] ?? "");
+/** The entry on the running page, up to what follows it. */
+const entryOf = (html) => {
+  const from = html.indexOf('id="register-here"'), to = html.indexOf('id="viewing-check"', from);
+  return from < 0 ? "" : html.slice(html.lastIndexOf("<", from), to < 0 ? html.length : html.lastIndexOf("<", to));
+};
+
+test("BH-287 step 1 shows its sentence and what the owner said, and a no stands in the headline", async (t) => {
+  const registerEntryView = await view("register_here", "registerEntryView");
+  const state = open(createState(), "kreuzberg");
+  const fresh = registerEntryView(state.flats.find((f) => f.id === "kreuzberg"), state);
+  assert.ok(words(fresh).includes(SENTENCE));
+  assert.match(words(fresh), /not asked yet/);
+  assert.equal(action(fresh, "register-owner").length, 1);
+  assert.equal(action(fresh, "register-group").length, 0);
+  const marzahn = open(createState(), "marzahn");
+  const hers = registerEntryView(marzahn.flats.find((f) => f.id === "marzahn"), marzahn);
+  assert.ok(words(hers).includes(SENTENCE));
+  assert.match(words(hers), /not asked yet/);
+  assert.equal(action(hers, "register-owner").length, 0);
+  assert.ok(words(flatView(marzahn).match(/<section[^>]*id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "").includes(SENTENCE));
+
+  const kept = state.flats.find((f) => f.id === "kreuzberg");
+  const signed = words(registerEntryView({ ...kept, signs: SIGNED }, state));
+  for (const part of ["signs it", SIGNED.rule, "Lindenhof", day(DAY)]) assert.ok(signed.includes(part), part);
+
+  // What the owner said, on the running page: the flat keeps it in flat.signs (contract "Can I register here?").
+  const asked = async (answer) => {
+    const page = await visit(t, { lanes: { askPeer: async () => answer } });
+    await page.press("open", "kreuzberg");
+    await page.click("register-owner");
+    await page.click("consent-yes");
+    const html = page.byId("pages").innerHTML;
+    return { html, entry: entryOf(html) };
+  };
+  const yes = await asked(SIGNED);
+  for (const part of ["signs it", SIGNED.rule, "Lindenhof", day(DAY)]) assert.ok(words(yes.entry).includes(part), part);
+  const no = await asked({ ...SIGNED, answer: "no", rule: "We do not sign it." });
+  assert.match(words(no.entry), /does not/);
+  for (const part of ["will not sign the Wohnungsgeberbestätigung", "Lindenhof", day(DAY)]) assert.ok(headline(no.html).includes(part), part);
+  const unknown = await asked({ ref: "WS-101", known: false });
+  assert.ok(words(unknown.entry).includes("The owner named in the listing does not know this flat."));
+  assert.doesNotMatch(words(unknown.entry), /not known/i);
+  const marked = await asked({ ...SIGNED, rule: TAG });
+  asText(marked.entry, "the rule");
+
+  const page = await visit(t, { lanes: {} });
+  await page.press("open", "kreuzberg");
+  page.byId("reply").value = "Nein, die Wohnungsgeberbestätigung unterschreibe ich nicht.";
+  await page.press("read");
+  await page.click("confirm");
+  for (const part of ["will not sign the Wohnungsgeberbestätigung", "from the owner's reply", day(new Date().toISOString().slice(0, 10))]) {
+    assert.ok(headline(page.byId("pages").innerHTML).includes(part), part);
+  }
 });
 
 test("BH-287 no site is asked before the visitor's yes", async () => {
-  const { askRegister } = await import("../js/ui/ask_register.js");
-  const choice = { group: "non_eu", activity: "employee" };
-  const run = async (answers) => {
-    const log = [], got = {};
-    const card = standInCard(answers, log);
-    const owner = { answer: "yes", rule: "We sign the Wohnungsgeberbestätigung.", by: "Lindenhof Homes", as_of: DAY };
-    const result = await askRegister(sample("kreuzberg"), choice, {
-      consent: card.consent,
-      askOwner: async (request) => (log.push("owner"), (got.owner = request), owner),
-      askGuide: async (request) => (log.push("guide"), (got.guide = request), { documents: [], sources: [] }),
-    });
-    return { log, got, result, cards: card.cards, owner };
-  };
+  const { askSigns } = await import("../js/ui/ask_register.js");
+  const got = [];
+  const ask = async (request) => (got.push(request), SIGNED);
+  const no = standInCard([false]);
+  const refused = await askSigns(sample("kreuzberg"), { consent: no.consent, ask });
+  const sends = { domain: "lindenhof.example", ref: "WS-101", question: "Will the owner sign the Wohnungsgeberbestätigung?" };
+  assert.deepEqual(no.cards, [{ to: LINDENHOF, sends }]);
+  assert.deepEqual(got, [], "nothing is sent before the yes");
+  assert.equal(refused.sent, false);
+  assert.match(refused.sentence, /Nothing was sent/);
+  const yes = standInCard();
+  await askSigns(sample("kreuzberg"), { consent: yes.consent, ask });
+  assert.deepEqual(got, [yes.cards[0].sends]);
+  assert.deepEqual(got[0], sends);
+});
 
-  const both = await run([]);
-  assert.deepEqual(both.log, ["card Lindenhof Homes", "owner", "card Ankommen registration guide", "guide"]);
-  assert.deepEqual(both.cards.map((c) => c.to), [LINDENHOF, ANKOMMEN]);
-  assert.deepEqual(Object.keys(both.got.owner).sort(), ["question", "ref"], "no group and no activity");
-  assert.equal(both.got.owner.ref, "WS-101");
-  assert.match(both.got.owner.question, /Wohnungsgeberbestätigung/);
-  assert.deepEqual(both.got.owner, both.cards[0].sends);
-  assert.deepEqual(both.got.guide, choice, "no reference of the flat");
-  assert.deepEqual(both.got.guide, both.cards[1].sends);
+const PAPERS = [{ en: "Passport or ID card", de: "Reisepass oder Ausweis" }, { en: "Registration form", de: "Anmeldeformular" }];
+const TOOL = { ok: true, applies: true, checked: "2026-12-30", deadline: { text: "Register within two weeks of moving in." }, documents: PAPERS, sources: [{ title: "service.berlin.de", url: "https://service.berlin.de/anmeldung" }] };
 
-  const first = await run([false]);
-  assert.deepEqual(first.log, ["card Lindenhof Homes"], "nothing is called and there is no second card");
-  assert.equal(first.result.sent, false);
-  assert.match(first.result.sentence, /Nothing was sent/);
+test("BH-324 Ankommen's time limit starts at the yes on its card", async () => {
+  const { askPapers } = await import("../js/ui/ask_register.js");
+  const consent = () => new Promise((done) => setTimeout(() => done(true), 60));
+  const result = await askPapers({ group: "non_eu" }, { consent, askTool: async () => TOOL, waitMs: 20 });
+  assert.deepEqual(result.fromYou.map((p) => p.en).filter((en) => PAPERS.some((p) => p.en === en)).length > 0, true, "the papers are there");
+  assert.equal(result.said, undefined);
+});
 
-  const second = await run([true, false]);
-  assert.deepEqual(second.log, ["card Lindenhof Homes", "owner", "card Ankommen registration guide"]);
-  assert.deepEqual([second.result.owner, second.result.guide], [second.owner, null]);
-  assert.match(second.result.said, /Ankommen/);
-  assert.match(second.result.said, /not asked/);
+test("BH-324 the card shows exactly the group and Job: other, and the checklist takes its papers from the tool", async () => {
+  const { askPapers } = await import("../js/ui/ask_register.js");
+  const consentCardView = await view("consent_card", "consentCardView");
+  const checklistView = await view("register_here", "checklistView");
+  const about = { group: "non_eu", moveIn: "2027-02-01" };
+  const got = [];
+  const askTool = async (request) => (got.push(request), TOOL);
+  const no = standInCard([false]);
+  const refused = await askPapers(about, { consent: no.consent, askTool });
+  assert.equal(no.cards[0].to.name, "Ankommen registration guide");
+  assert.deepEqual(no.cards[0].sends, { group: "non_eu", activity: "other" });
+  assert.deepEqual(got, [], "nothing is called");
+  assert.equal(refused.sent, false);
+  assert.match(refused.sentence, /Nothing was sent/);
+  const bare = standInCard([false]);
+  await askPapers({ group: "non_eu" }, { consent: bare.consent, askTool });
+  assert.deepEqual(bare.cards[0].sends, { group: "non_eu", activity: "other" }, "without a move-in date");
+
+  let calls = -1;
+  const yes = standInCard();
+  const result = await askPapers(about, { consent: async (card) => ((calls = got.length), yes.consent(card)), askTool });
+  assert.equal(calls, 0, "not before the yes");
+  assert.deepEqual(got, [{ step: "anmeldung", group: "non_eu", activity: "other" }]);
+  const box = words(consentCardView(yes.cards[0]).match(/class="[^"]*\bsent\b[\s\S]*?(?=<button|<details|$)/)?.[0] ?? "");
+  for (const part of ["Not an EU citizen", "Job: other (not asked)"]) assert.ok(box.includes(part), part);
+
+  const html = checklistView(result);
+  const text = words(html);
+  const order = ["From the owner", "From you", ...result.fromYou.map((p) => p.en), TOOL.deadline.text, "Last day to register: 15 February 2027", "service.berlin.de", day(TOOL.checked)].map((part) => text.indexOf(part));
+  assert.ok(result.fromYou.length, "papers");
+  assert.ok(order.every((at, i) => at >= 0 && at > (order[i - 1] ?? -1)), `in this order: ${text}`);
+  assert.doesNotMatch(words(checklistView({ ...result, deadline: { ...result.deadline, last_day: null } })), /Last day/);
+  const unknown = checklistView({ ...result, fromOwner: { ...result.fromOwner, signs: { state: "does not know this flat" } } });
+  assert.ok(words(unknown).includes("The owner named in the listing does not know this flat."));
+  const failed = await askPapers(about, { consent: standInCard().consent, askTool: async () => { throw new Error("down"); } });
+  const silent = words(checklistView(failed));
+  assert.match(silent, /Ankommen did not answer/);
+  for (const paper of PAPERS) assert.ok(!silent.includes(paper.en), paper.en);
+  asText(checklistView({ ...result, fromYou: [{ en: TAG, de: TAG }] }), "a paper");
+  asText(checklistView({ ...result, sources: [{ title: TAG, url: "https://service.berlin.de" }] }), "a source's title");
+  const script = checklistView({ ...result, sources: [{ title: "Invented", url: "javascript:alert(1)" }] });
+  assert.doesNotMatch(script, /<a\b[^>]*javascript:/i);
+  assert.ok(words(script).includes("javascript:alert(1)"), "shown as text");
 });
 
 test("BH-288 the rent bar stands between two marks with source and date, and a missing mark is not known", async () => {
@@ -263,4 +390,18 @@ test("BH-288 the rent bar stands between two marks with source and date, and a m
   assert.equal(one.match(/data-mark=/g)?.length, 1);
   assert.match(words(one), /not known/i);
   assert.ok(words(one).includes(why));
+  asText(rentMarksView({ bar, marks: [{ ...official, source: TAG }] }), "a mark's source");
+  asText(rentMarksView({ bar, marks: [{ name: "GUTHMANN asking rents", known: false, why: TAG }] }), "why a mark is not known");
+  for (const position of ["above", "inside", "below"]) {
+    const html = rentMarksView({ bar, marks: [{ ...official, position }] });
+    assert.ok(words(html).includes(`${position} the official range`), position);
+    assert.doesNotMatch(words(html), /\b(differs|fits)\b/i, position);
+  }
+  const inside = { bar, marks: [{ ...official, position: "inside" }] };
+  const year = words(rentMarksView(inside, { words: "depends on the year built" }));
+  assert.ok(year.includes("depends on the year built"));
+  assert.ok(!year.includes("inside the official range"));
+  const plain = rentMarksView(inside, { plain: true });
+  assert.doesNotMatch(plain, /data-tone="good"/);
+  assert.doesNotMatch(words(plain), /\b(good|fair|cheap|great)\b/i);
 });

@@ -100,6 +100,7 @@
         "sites/flatwing/tests/fixtures/rent/built.json",
         "sites/flatwing/tests/fixtures/rent/wohnlage.json",
         "sites/flatwing/tests/rent.test.mjs",
+        "sites/flatwing/tests/rent_bh_330.test.mjs",
         "sites/flatwing/tests/rent_first_use.test.mjs",
         "sites/flatwing/tests/rent_sources.test.mjs",
         "sites/flatwing/tests/rent_table.test.mjs",

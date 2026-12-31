@@ -412,10 +412,230 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's order of 31 December 2026, item 1: "Pause until 6 January: real streets and trees, sample furniture" (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md).
 - Affected lanes: world,plan-reader
 - Commit: c75ab654
-- Status: active
+- Status: superseded by D-102
 
 ## D-077 · 2026-12-31 · A floor plan in a PDF is covered whether its page has text or not. Quân: "we should cover this case, the plan can have or have no text." readPdf gives the picture of every page of a PDF that holds a drawing (a floor plan), with text on that page or without; a page with text only gives no picture (BH-300; lane plan-reader has BH-300 to BH-309). The row of a normal listing PDF can say "Address and floor plan found". The picture goes to today's step in Rooms, already filled in. That step reads walls and needs no OCR, so it does not wait for libtiff's licence file (D-071): only reading printed words from a picture waits.
 - Why: Quân's word of 31 December 2026, about 03:20 Berlin, after a side agent's note that readPdf gives a floor plan picture only for pages without text (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-2.md).
 - Affected lanes: plan-reader,integration
 - Commit: fa4bb15e
+- Status: active
+
+## D-078 · 2026-12-31 · The old flight comes back, only faster. Between two buildings: the path of main's flightThere (leave 250 m towards the next building, arrive from 310 m away, at least 430 m camera distance in between, pitch 0.42, so that the city passes below) in 2.2 s instead of 3.0 s; flight= in the address offers 1.8, 2.2 and 2.6. Haze may hide the change of building, but the picture is empty for 0.2 s at most (it was about 0.7 s). The first flight from the start page gets its old movement back, about 4 s, in place of the cross-fade of at most 0.8 s; a tap makes it faster; the listing is read during this flight. Kept: the sheet shows the new flat at once, the last tap wins, night stays night, reduced motion switches at once, a slow device cross-fades, a building that is not ready never leaves an empty or frozen picture, flats in one building keep their short flight, and frames are not slower than before. The numbers D-061 to D-077 belong to the contract pull request 84.
+- Why: Quân, 31 December 2026, after trying dev on his iPhone: "the flight between two houses is wrong: it moves a little and then switches to the next house." and "I want the old flight back, only faster. This replaces the movement of D-058." (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, part 1)
+- Supersedes: the movement of D-058 (its other rules stay) and, for these two flights, the 0.8 s limit of D-040
+- Affected lanes: world,integration
+- Status: active
+
+## D-079 · 2026-12-31 · F4 works without the model. The page's own reader knows a word list, and code sets the lines of F4 and "not praised" from it: Ausweiskopie, Personalausweis in Kopie, ID copy, Kopie des Personalausweises and Ausweis vorab stand for a copy of the ID; Selbstauskunft for a self-disclosure form; SCHUFA for a credit report; Gehaltsnachweis for a proof of income. Letter case does not matter, an entry may stand inside a longer word, and in the two entries of three words the middle word is free. The list runs in every call, also beside a model, and when MODEL_READS is false or the cleaning failed it runs alone and nothing is sent. A model of F4 gets only the cleaned text (BH-234, BH-313, BH-226).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part 2, the five open points, point 1 and point 3, with his five added words (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: tasks,integration
+- Commit: b6881498
+- Status: active
+
+## D-080 · 2026-12-31 · F5: Ankommen's time limit starts at the visitor's yes on the second consent card, not when F5 starts. canRegister takes the yes as beforeGuide and counts waitMs from the call of askGuide (BH-228, BH-287, BH-314).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part 2, the five open points, point 2 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: tasks,integration
+- Commit: b6881498
+- Status: active
+
+## D-081 · 2026-12-31 · The visitor's reply to an owner's question back has a call of its own, replyOwner in js/ui/ask_owner.js. The reply is cleaned like the question and waits for a yes on a consent card of its own, which shows the flat's reference, the question it answers and the cleaned reply (BH-284, BH-311). Markup tests are named for the register's source title and URL, GUTHMANN's reason and source, F4's quotes and the why of an offered question (BH-287, BH-288, BH-286, BH-283).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part 2, the five open points, points 4 and 5 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: integration,owner
+- Commit: b6881498
+- Status: active
+
+## D-082 · 2026-12-31 · Every function F1 to F6 must be visible on the three samples. Two invented lines are added to the sample texts, marked as invented as before: WS-102 also asks "Bitte schicken Sie vorab eine Kopie Ihres Personalausweises." (shows F4), and WS-101 says "Baujahr: 1925" while the city's map says before 1900 and Lindenhof says 1895 (shows F3 with both statements, and the data fits the owner). One behaviour holds the table sample x function, worked out by the real rules with stand-ins for the models only (BH-316).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part 2, A (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: read,check,owner,tasks,integration
+- Commit: b6881498
+- Status: active
+
+## D-083 · 2026-12-31 · The rent check keeps using the city's figure, never the listing's year, while the two differ: the range rests on the years of the city's block alone, the page says "So the range uses the city's years.", and the button to ask the owner for the year stays. This replaces "the range is for both" of the contract "Rent check". A listing's year that the block has counts as before, and a person's answer goes before both. F6 takes this rent check as it is (BH-330, BH-318, BH-230).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part 2, A (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: check,integration,tasks
+- Commit: b6881498
+- Status: active
+
+## D-084 · 2026-12-31 · A question about the heating goes onward: Lindenhof asks Spree Heat with the building code alone, and the answer carries "onward" as a statement of F3 does. Its yes or no comes from Spree Heat's answer, never from the model. "Heating works?" on a flat whose owner has an agent is a question to the owner and no longer "by message" (BH-212, BH-317).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part 2, A (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: owner,integration
+- Commit: b6881498
+- Status: active
+
+## D-085 · 2026-12-31 · A rent claim gets no "Clear this up" and has no evidence: the listing states its own rent, so there is nothing to contradict. F6 is the place for it (BH-187, BH-285).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part 2, B (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: check,integration
+- Commit: b6881498
+- Status: active
+
+## D-086 · 2026-12-31 · The page must not promise more than the code does. The line on the start page is exactly "An AI model reads the text of the listing. Contact details are taken out first." The cleaning also removes a name after Herr, Frau, Familie, Mr, Mrs or Ms inside a sentence. This makes D-061 exact, which said that code removes names: code removes the names it can find, and the line speaks of contact details only (BH-264, BH-171).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part 2, C, and his yes to choice 7 with that change (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: read,integration
+- Commit: b6881498
+- Status: active
+
+## D-087 · 2026-12-31 · "Too early" only where a later stage allows the thing. A row of the stage table has one of four classes: allowed from a stage on, with its condition; not allowed (the guidance calls it "unzulässig"); the copy of the ID, which is not allowed at a viewing and for which the guidance names no later stage; not covered. The page says exactly "The guidance does not allow this." and "Not allowed at a viewing. The guidance names no later stage for it.", and never "at no stage". mayAsk answers allowed, not yet, not allowed, not at viewing or not covered. A claim that asks for a thing gets "too early" only for "not yet", and a fifth result, "not allowed", for the other two. The things are keys in snake_case, one for each thing of his reading E; the rows are written by the builder of the table. This makes D-069 exact (BH-220, BH-223, BH-224, BH-185, BH-180, BH-286).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part 2, D and E, and his answers to choices 6 and 10 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: tasks,check,integration
+- Commit: b6881498
+- Status: active
+
+## D-088 · 2026-12-31 · A plan drawn as lines in a PDF is not read in this phase: the reader never draws a page of a file it does not trust. The row then says exactly "Address found. No floor plan picture found. A plan drawn as lines cannot be read: add a screenshot of the plan." (BH-267, BH-300).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, the 23 choices, 3 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: plan-reader,integration
+- Commit: b6881498
+- Status: active
+
+## D-089 · 2026-12-31 · Which picture of a PDF is the floor plan: the first picture in which the Rooms reader finds walls. If none or more than one fits, the row shows the pictures and asks. The row says "floor plan found" only after walls were found. The reader looks through at least 12 pictures of a file, one at a time, within the size and time limits; 12 stands until the lead sets the measured number (BH-250, BH-267, BH-256, BH-300).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, the 23 choices, 4 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: plan-reader,integration
+- Commit: b6881498
+- Status: superseded by D-111
+
+## D-090 · 2026-12-31 · A tap on the flight to the building makes it faster, and a tap between claims stops the camera (BH-193). The flight itself and its length are decided in D-078 and change in the flight's own pull request, so BH-002 keeps its words here.
+- Why: Quân's rulings of 31 December 2026 on pull request 84, the 23 choices, 17 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: world
+- Commit: b6881498
+- Status: active
+
+## D-091 · 2026-12-31 · One list, not two: what "Go and see it" says to check there is the list "Check at the viewing" of that flat, under that title. The line for coming back stays (BH-025, BH-275, BH-062).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, the 23 choices, 18 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: integration
+- Commit: b6881498
+- Status: active
+
+## D-092 · 2026-12-31 · The time limit for a model that does not answer (BH-178) comes from a measurement: the three sample texts go to the free model, ten calls in all, and the limit is set from the seconds to the first complete claim. It is 10 seconds at most. 6 seconds stands in the documents, marked LIMIT FROM MEASUREMENT, until the lead sets the number.
+- Why: Quân's rulings of 31 December 2026 on pull request 84, the 23 choices, 22 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: read
+- Commit: b6881498
+- Status: superseded by D-110
+
+## D-093 · 2026-12-31 · The other choices of the contract pull request stand as they were read: 1, 2, 5, 8, 9, 11 to 16, 19, 20, 21 and 23 (section 9 of contract-summary.md). For choice 9 the rule is now written: when a listing gives more than three questions, the ones from claims that differ come first, then the ones from claims to ask (BH-233).
+- Why: Quân's rulings of 31 December 2026 on pull request 84, the 23 choices: "Yes to all, except" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: tasks,integration
+- Commit: b6881498
+- Status: active
+
+## D-094 · 2026-12-31 · A flat whose owner has no agent is the normal case and has a view of its own, shown by the sample WS-103. The section "What only the owner knows" says once "This owner has no agent yet. Ask these yourself, then paste the reply here."; below it stand the open questions as "Check at the viewing" and the field for the pasted reply; no field "Ask the owner", no greyed-out button, no text to copy; the code field for an answer card is one closed fold at the end (BH-319). A pasted reply fills in what it answers, with "from the owner's reply" and the day, and F4 checks it (BH-320). F3 there shows the question itself in place of "Clear this up" (BH-321, BH-285). F1, F4, F5 and F6 need no agent; only the field of F2 does (BH-311, BH-314). An owner's agent that does not answer within 10 seconds falls back to exactly this view, with "Lindenhof did not answer." in place of the first sentence (BH-322). One test walks WS-103 and holds that no request goes to any owner (BH-323). His parts F, G and H have not arrived: "the card of F" is read as the consent card of "Ask the owner", and the line "Solid buttons show. Dashed ones look it up ..." is not removed.
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part I (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: integration,tasks,owner
+- Commit: 559afddd
+- Status: active
+
+## D-095 · 2026-12-31 · One way to register: one entry "Can I register here?" on every flat, inside "What only the owner knows", with two steps that work without each other. Step 1, the owner: "Will the owner sign the Wohnungsgeberbestätigung? You need it to register."; with an agent a tap opens the consent card and asks, without one the question stands in "Check at the viewing" and a pasted reply can answer it; it asks for no citizenship and no job; a no of the owner stands in the flat's headline as something against it. Step 2, "What papers do I need?", can be pressed without step 1. The row "After you have chosen ..." and the button "What do I need to register there?" go from the flat and from All flats; the moment "after you have chosen" comes back in "Found your flat" in a later prompt. If Ankommen does not answer, the page says so and step 1 stays. The two choices are not kept on the device; the probe found that they are not kept (state.after is in memory only). canRegister and askRegister go, and with them the form of D-080 (beforeGuide); its rule stays: Ankommen's time limit starts at the yes on Ankommen's card. This replaces the F5 line of part I and changes BH-021, BH-208, BH-227, BH-228, BH-287 and BH-314.
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part J (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: tasks,owner,integration,measure
+- Commit: 559afddd
+- Status: active
+
+## D-096 · 2026-12-31 · Step 2 of "Can I register here?" is a real agent conversation; it is the second half of F5 and no seventh function. One field, "Tell me about you in one sentence.", with the placeholder "I work here, I'm not from the EU, I move in on 1 February" and the line "An AI model reads this sentence. You see what goes to the Ankommen guide before it is sent." Flatwing's model gets the cleaned sentence and gives only the group, the activity, the move-in date if named, and one question; code checks group and activity against the guide's two lists, and what the sentence does not say is asked, one question at a time, never guessed (BH-238). The card shows exactly the group, the activity and the question; never the country, a name, a contact, the people moving in by name, or the flat; the sentence is not sent to Ankommen and not kept on the device (BH-239, BH-324). After the yes Ankommen's agent registration_desk is asked and may ask one question back; the list of papers comes from Ankommen's tool alone. The result is a checklist, "From the owner" and "From you", then the deadline with sources and the day they were checked; code works out the last day only when a move-in date is known and the deadline's words can be read safely (BH-240). "Choose instead" gives the two choices and a result without a model (BH-241). The probe of registration_desk answered 3 of 3 times in 5 to 9 seconds, with the tool's papers each time, and never asked back; so the agent is kept, and nothing on the page depends on its words. Lane tasks builds the reading and the checklist, lane integration the page.
+- Why: Quân's rulings of 31 December 2026 on pull request 84, part K (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
+- Affected lanes: tasks,integration
+- Commit: 559afddd
+- Status: superseded by D-099
+
+## D-097 · 2026-12-31 · F5, step 1: the open cells 4 and 5 of the expected table. On WS-101 Lindenhof's answer to step 1 is "yes", by its house rule "You get the signed Wohnungsgeberbestätigung on the day you move in."; lane owner writes that rule letter for letter into its house rules, and the fixture owner_answer.json holds the answer as the case "signs" (BH-208). So "From the owner" says that Lindenhof signs it, with the day. "From the owner" has four states: signs it (with the owner's name and the day), does not, not asked yet, and "The owner named in the listing does not know this flat." (WS-102). A fifth word, "not known", stays for the two cases that the four do not cover: a person must answer, and an owner's agent that did not answer (BH-227, BH-240, BH-287).
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, "The open cells", points 4 and 5 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Affected lanes: owner,tasks,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-098 · 2026-12-31 · Words for a rent: a rent never reads "differs" on the page, because the listing states its own rent. The claim keeps its result, and the contract's five result words stay. The page says "above the official range" (differs), "inside the official range" (fits) or "depends on the year built" (ask). One function of lane tasks gives the words, resultWords in js/tasks/claim_words.js (BH-242), and every place that shows a rent claim uses it: the claims on the flat (BH-281), the label on the building (BH-192) and the line beside the bar of F6 (BH-288). On WS-102 no green sign and no praise stands beside the rent; the rule is written for every flat with a hard warning sign and every flat that must not be praised (BH-226). Two phrases are the drafter's, because the three name the official range only: "above your rent limit" and "within your rent limit" for a claim held against the visitor's rent limit, and "below the official range" beside the bar of F6.
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, "Words" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Affected lanes: tasks,world,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-099 · 2026-12-31 · Step 2 of "Can I register here?" is made smaller: no model of Flatwing reads a sentence. The papers depend on the citizenship group alone (probe-k.md). "What papers do I need?" shows three buttons, "EU citizen", "Swiss citizen", "Not an EU citizen", with nothing chosen beforehand; a move-in date is optional and is never sent (BH-238). The job is not asked: Ankommen's tool needs a value, so it gets "other", and the card shows that (BH-239). After the yes the tool gives the checklist: "From the owner", "From you", the deadline and the sources; the last day only when the words "two weeks" can be read safely, else the words and no date (BH-240). Below the checklist stands one field, "Ask the guide something else" (for example "My landlord does not give me the paper"): it goes to registration_desk, Ankommen's agent, after its own consent card, as the assistant does it; the page says that it may take some seconds; the checklist never waits for it; its answer is shown whole up to 1,500 characters with its sources, not cut at 600 (BH-241, BH-328). readAboutYou, nextAsk, guideRequest, GUIDE_QUESTION and "Choose instead" go, and with them every word about a model's reading in BEHAVIORS.md, CONTRACTS.md and FUNCTIONS.md. Kept from D-096: step 2 is the second half of F5 and no seventh function; the list of papers comes from Ankommen's tool alone; nothing of step 2 is kept on the device; lane tasks builds the checklist, lane integration the page. BH-238, BH-239 and BH-241 are replaced and keep their ids; BH-240, BH-227, BH-228, BH-323 and BH-324 follow.
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, "K is made smaller, because of your measurement" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Supersedes: D-096
+- Affected lanes: tasks,integration,measure
+- Commit: 4a256db4
+- Status: active
+
+## D-100 · 2026-12-31 · Part F: the card that asks an owner is short. For F2, F3 and step 1 of F5 the open card shows only: the title "Ask Lindenhof Homes?" and one line "Demo company · lindenhof.example" (for a real company its name and domain); the request in one box, whole (for F2 the flat number and the question, for F3 the claim and its evidence); "Exactly this is sent."; "Send it" and "Do not send"; and one closed fold "Details" with the address that is really called, who checked the site and when. The card's own words, without the request, the buttons and the fold, are 20 at most, with a test (BH-325). The two cards of step 2 (Ankommen's tool and "Ask the guide something else") have the same parts. "Only the flat number WS-101 is sent" goes wherever a question is sent too, because it would be false; it stays on a card of check_unit, which sends the number alone: a link to an owner's flat (BH-268), "Ask the owner for the year built" (BH-318) and the open questions of a visitor who comes back (BH-062) (BH-329). For a flat whose owner has an agent, "A code from the chat?" and "make an answer card" do not stand on the card; the code field is the one closed fold at the end of the section. This closes the place that was marked OPEN: PART F (BH-287).
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, part F, "The card that asks an owner is short" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Affected lanes: integration
+- Commit: 4a256db4
+- Status: active
+
+## D-101 · 2026-12-31 · Part G: one place for questions to the owner. The row "What only the owner knows" with its five buttons (Really on offer?, Bedroom side, Pets allowed?, See it, Heating works?) becomes one section with the title "Only the owner knows", in this order: what is already answered, one line each, with who said it and the day; at most three offered questions, each with its why, and a tap opens the card of F; the field "Ask the owner", only where the owner has an agent; "Can I register here?"; every other open question, in "Check at the viewing" (BH-326). "Really on offer?" is among the offered questions while it is open, and always first on a flat with a hard warning sign (BH-243). "See it" becomes the last step, booking a viewing in the owner's own window (BH-327). The line "Solid buttons show. Dashed ones ..." goes. The row of nine buttons about the city's data stays. Nothing that can be asked before is lost: Really on offer? is an offered question; Bedroom side and Pets allowed? stand in "Check at the viewing" while open, or are offered when the listing gives a reason, and with an agent the visitor asks in "Ask the owner"; See it is the last step; Heating works? is an offered question where the listing's heating is open, as on WS-101, else it stands in "Check at the viewing". Chosen by the drafter where the ruling is silent: the tap on "Really on offer?" opens the page's own check of the listing (the warning, the signs, the missing floors), with the card of F in it; an answered line keeps the marks of the old answered button; a flat with only an address keeps its five buttons with "needs the listing" (D-015), without the line. The old behaviours BH-005, BH-009, BH-010 and BH-011 change their words; BH-275, BH-283, BH-317, BH-319 and BH-320 follow. This closes the place that was marked OPEN: PART G.
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, part G, "One place for questions to the owner" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Affected lanes: integration,tasks
+- Commit: 4a256db4
+- Status: active
+
+## D-102 · 2026-12-31 · Part H: real streets and trees (D-056) no longer wait for 6 January 2027. They come with the next prompt, in lane world, after the points on the building. Condition: the flight and the standing picture on an iPhone get no slower; else streets and trees are left out. Sample furniture (D-053, D-057) still comes last, and its pause until 6 January 2027 stays, because part H names streets and trees only. Nothing of this is built in pull request 84, and no behaviour changes for it.
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, part H, "Streets and trees" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Supersedes: D-076
+- Affected lanes: world,plan-reader
+- Commit: 4a256db4
+- Status: active
+
+## D-110 · 2026-12-31 · The time limit for a model that does not answer is 6 seconds (BH-178, MODEL_WAIT_MS 6000). It rests on the measurement of 31 December 2026: ten calls to the free model with the three sample texts gave the first complete claim after 0.77 seconds in the middle; nine of ten came within 1.5 seconds; one of ten took 36.6 seconds, so no limit up to 10 seconds would have saved it (.claude/worktrees/_preview-keep/phase/measure-22.md). The mark LIMIT FROM MEASUREMENT goes from the documents.
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md): "6 seconds stays."
+- Supersedes: D-092
+- Affected lanes: read
+- Commit: 4a256db4
+- Status: active
+
+## D-111 · 2026-12-31 · A PDF is searched for its floor plan through 16 pictures at most, one at a time, and the search stops at the first picture in which the walls check finds walls: that picture is the plan. So "more than one fits" cannot happen any more; when none fits, the row shows the pictures and asks. The row says "floor plan found" only after walls were found, as before. readPdf hands each picture on when it is made (onPicture) and keeps none of them; without onPicture it gives three pictures at most, as before. The walls check is the one of the measurement: a copy of the picture with a long side of 1100 pixels, toFlat(image, 60) and isPlan. The time limits are 60 seconds for the whole file and 5 seconds for one picture; at a limit the row shows the pictures and asks (.claude/worktrees/_preview-keep/phase/measure-4.md; BH-250, BH-256, BH-267, BH-300). The mark NUMBER FROM MEASUREMENT goes from the documents.
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md): "16 pictures, one at a time, and it stops at the plan it finds."
+- Supersedes: D-089
+- Affected lanes: plan-reader,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-112 · 2026-12-31 · A size claim is compared only when the plan's scale comes from printed dimensions or a scale bar, not when the plan is scaled from the listing's own size. Then up to 5 percent apart fits, more than 10 percent differs, between them ask; the difference is counted against the listing's figure, and the plan's area is the sum of its rooms. On the three samples the claim says ask. Lane check makes its plan itself (planForCheck): the number of rooms in the German sense, the unclear rooms, whether all rooms were read, the area, and where the scale comes from (BH-332, BH-335).
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md), "THE OPEN CELLS", point 1.
+- Affected lanes: check,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-113 · 2026-12-31 · The rooms of a listing are counted as German listings count Zimmer: every room of the plan except kitchen, bath, WC, hall, storage and balcony. A room gets its kind from its name, by a closed word list. A half room (the listing's number is not whole), an unclear room (no name, or a word of the list inside a longer word) and a plan not read whole say ask. On the samples the plans have 3, 3 and 4 such rooms: fits, with the source "the sample's plan" (BH-333, BH-335; BH-182 keeps its words).
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md), "THE OPEN CELLS", point 2.
+- Affected lanes: check
+- Commit: 4a256db4
+- Status: active
+
+## D-114 · 2026-12-31 · A kind of heating is held against the city's figure for the block, which is not about the house. The kind that the listing names at 95 percent or more fits. At 0 percent with the whole block known it differs; the whole block is known when the four shares add up to 99 percent or more. Everything between says ask. WS-102 and WS-103 fit (100 percent), and WS-101 says ask (76 percent gas). A heating claim to ask is always one of the offered questions, as the fixed question "Does the heating work?"; on WS-101 its tap asks Lindenhof, which asks Spree Heat onward (BH-334, BH-345; BH-233 names the exception; BH-212, BH-283 and BH-317 keep their words).
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md), "THE OPEN CELLS", point 3.
+- Affected lanes: check,tasks,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-115 · 2026-12-31 · The city's register was read once for the two other sample houses on 31 December 2026: WS-101 has 5 floors above ground and WS-103 has 20; WS-102 has 3, read on 22 December 2026. The samples hold each figure with the day it was read. The floor claims follow the real figure by BH-181: "Etage: 2. OG" against 5 floors and "Etage: 12. OG" against 20 floors fit. The point of WS-101 lies 0.2 m outside the wall of its house, so the page's own look-up at that point would find no house; the figure stands in the sample as data (.claude/worktrees/_preview-keep/phase/floors.md).
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md), "THE OPEN CELLS", point 6.
+- Affected lanes: check,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-116 · 2026-12-31 · The invented pasted reply on WS-103 is "Haustiere sind kein Problem. Bitte senden Sie mir vorab eine Ausweiskopie." Its first sentence answers the question "Pets allowed?", which then shows its answer with "from the owner's reply" and the day and leaves "Check at the viewing" (BH-320). Its second sentence gives the line of F4 for a copy of the ID (BH-235). The expected table holds both.
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md), "THE OPEN CELLS", point 7.
+- Affected lanes: tasks,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-117 · 2026-12-31 · The expected table is confirmed and has no open cell: 43 lines, 28 computed and 15 expected. Confirmed choices: "Erbaut: 1925" stays on WS-101; the rent claim of WS-102 is "fits" and its F6 position is "inside"; the source of the year claim is the city's count of the block; the dog answer takes the fixture's house rule; both differences of the stage table to his reading stand as the files say. The rule for a rent with no rent limit has a behaviour of its own (BH-336). The contract names the keys of data.city that lane check reads: house, ages, range and heat. The table holds the page's words for a rent as keys that begin with page_, and the lines of F5 follow his rulings on step 1 and on the smaller step 2 (the behaviours BH-208 and BH-238 to BH-241 are the other drafter's of this round).
+- Why: Quân's rulings of 31 December 2026, about 12:10, after he saw the expected table (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md): "The table is good. All filled cells are right, also your choices".
+- Affected lanes: read,check,owner,tasks,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-118 · 2026-12-31 · A source that comes out of the words of an agent or of a model is shown as text, with its full address, and is never a link that can be pressed. This holds for the sources of the Ankommen guide's agent under "Ask the guide something else": the shown answer holds no link, and a markdown link in it shows as its plain words. Only the sources of Ankommen's tool, which are structured (title and url) and stand in the checklist, may be links, by the page's own rule for links: https only, shown with the host. askGuide also cleans the question (an email address or a phone number is taken out) before the card is made and before anything is sent, and the card shows the cleaned text (BH-328, BH-241, BH-324, contract "Can I register here?").
+- Why: Round 3 of the lenses on pull request 84, security, high: the guide's sources are addresses and titles taken from a model's words, so a made-up or steered link could become pressable. The lead's ruling for the one fix round of 31 December 2026 (.claude/worktrees/_preview-keep/phase/round3-84.md).
+- Affected lanes: tasks,integration
+- Commit: a2d36ee3
+- Status: active
+
+## D-119 · 2026-12-31 · Who gets the three places of the offered questions. "Really on offer?" has its place first while it is open. A heating claim to ask that was held against the block's figure is always among the three. The places that are left go to the questions of BH-233, in its order. When both are there, the last of BH-233's own order yields: the three are then "Really on offer?", the heating question and the first question of BH-233's order. Where each stands does not change: "Really on offer?" is first on a flat with a hard warning sign and last on every other flat, and the heating question is the last of the questions that come from claims. BH-233 says the rule once; BH-243 and BH-345 point to it.
+- Why: Round 3 of the lenses on pull request 84, correctness, medium: BH-243 and BH-345 both claimed the third place on WS-101, and no test held both. The lead's ruling for the one fix round of 31 December 2026. Quân's ruling G (D-101) and his ruling on the open cells, point 3 (D-114), stay as they are.
+- Affected lanes: tasks,integration
+- Commit: a2d36ee3
+- Status: active
+
+## D-120 · 2026-12-31 · Changes to the flight of D-078, after the builder tried it on his phone. (1) The first flight from the start page takes about 3 s, not 4, and a flat whose house is not in the picture yet (a typed address, an added listing) gets it too: it shows on the city map while its house is found and built, then the camera flies down in about 3 s (it was at most 0.8 s). (2) Between two buildings two houses are never seen at the same time, and no still picture is used: the old house goes fully into the haze, the camera changes place inside the haze, then the new house comes out of it. The haze closes in about 0.45 s and opens in about 0.45 s, with soft ends, and the camera keeps moving the whole time. The houses may be hidden for up to 0.4 s (this replaces the 0.2 s of D-078 and BH-094). The haze has the colour of the sky of that moment; night stays night, no flash of light. (3) A building that is not ready: the old house stays visible and keeps moving slowly, and the haze closes only when the new building stands. (4) A slow device: no cross-fade of two houses either: the old picture fades out to the haze colour, then the new one fades in. (5) The flight's clock comes back to full speed over about 200 ms, so that a house that becomes ready during the leave gives no hitch. Everything else of D-078 stays: the path (250 m out, 310 m in, at least 430 m, pitch 0.42), 2.2 s between two buildings with 1.8 and 2.6 in the address, the sheet at once, the last tap wins, reduced motion at once. The numbers D-079 to D-119 belong to the contract pull request 84.
+- Why: Quân, 31 December 2026, about 17:50 and 18:00, while trying the preview on his phone: "should apply to both, reduce to 3 seconds, and have fading transition when switch between flats", then "The ghosting comes from the still of the old house: it dissolves over the new house for about 0.55 s. On this flight, never show two houses at the same time." and seven more points (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-4.md)
+- Supersedes: in D-078 the length of the first flight, the change of house by a still, and the limit of 0.2 s; in D-058 the cross-fade of two houses on a slow device
+- Affected lanes: world,integration
 - Status: active

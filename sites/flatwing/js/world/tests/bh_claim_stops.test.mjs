@@ -41,6 +41,11 @@ test("BH-192 the camera stops at a claim and shows its label", async () => {
   stops.add({ ...size, result: "differs" });
   assert.deepEqual(quotes(stops), [size.quote, roof.quote], "the same claim has one label");
   assert.equal(stops.labels()[0].result, "differs");
+  const rent = { quote: "Kaltmiete: 1.080 €", kind: "rent", place: "flat", result: "differs", source: "Berliner Mietspiegel 2026" };
+  stops.add(rent);
+  const label = JSON.stringify(stops.labels().find((l) => l.quote === rent.quote));
+  assert.ok(label.includes("above the official range"), label);
+  assert.ok(!label.includes("differs"), label);
 });
 
 test("BH-193 a tap stops the camera", async () => {

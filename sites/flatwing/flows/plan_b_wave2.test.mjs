@@ -13,7 +13,7 @@ import { LABELS } from "../js/ladder.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { partners } from "../js/ui/partners.js";
 import { cardSaid, createState, deskOffers, open, openAsk, ranking, replied, siteSaid, undo } from "../js/ui/store.js";
-import { GUIDE_SAYS, guideChoice, registerPanel } from "../js/ui/views/after.js";
+import { GUIDE_SAYS, guideChoice } from "../js/ui/views/after.js";
 import { DESK_SAYS, deskAnswer, deskLine, fitView, NOT_PUBLIC } from "../js/ui/views/fit.js";
 import { startView, trialForm } from "../js/ui/views/start.js";
 import { playCase, unfitKit } from "../tests/conversations/harness.mjs";
@@ -378,16 +378,17 @@ test("a guide that does not apply, fails or answers with a script: its reason, a
 });
 
 // BH-021
-test("the button's own consent card says whose site it is, and uses the same way", LIMIT, async (t) => {
+waiting("BH-324 the card says whose site it is, and uses the same way", LIMIT, async (t) => {
   const page = await visit(t, { replies: { get_requirements: REQUIREMENTS } });
-  await page.press("list");
-  await page.press("register");
-  const html = registerPanel({ after: CHOICE });
-  assert.match(words(html), /Ask the Ankommen registration guide\? Anmeldung \(register your address\)\. Not an EU citizen\. Employee\. Site: ankommen-registration\.pages\.dev\./);
+  await page.press("open", "kreuzberg");
+  assert.match(page.html(), /data-action="register-papers"/);
+  await page.press("register-papers");
+  await page.press("register-group", "non_eu");
+  for (const said of ["Ask the Ankommen registration guide?", "Not an EU citizen", "Job: other (not asked)", "ankommen-registration.pages.dev"]) assert.ok(page.shown().includes(said), `${said} in: ${page.shown()}`);
   assert.deepEqual(page.seen.asked, []);
-  await page.press("register-send");
+  await page.press("consent-yes");
   assert.equal(page.seen.asked.length, 1);
-  assert.equal(running.get().after.reply.deadline.text, REQUIREMENTS.deadline.text);
+  assert.ok(page.shown().includes(REQUIREMENTS.deadline.text), page.shown());
   assert.equal(GUIDE_SAYS, "says the Ankommen registration guide, a site by another team");
 });
 
