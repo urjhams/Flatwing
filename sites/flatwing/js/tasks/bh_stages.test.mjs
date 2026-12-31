@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "../../../../scripts/waiting.mjs";
 
 // The rows of the table are written from the two files of D-069. Here only what the behaviour itself says.
@@ -18,4 +19,33 @@ test("BH-220 the table answers for every stage and every thing, with the file an
   assert.equal(mayAsk("viewing", "contact").answer, "allowed");
   assert.notEqual(mayAsk("viewing", "id copy").answer, "allowed");
   assert.equal(mayAsk("viewing", "a thing that no file speaks of").answer, "not covered");
+});
+
+// The expected rows are read out of the contract, so a stage moved in stages.js alone is caught.
+const contract = () => {
+  const text = readFileSync(new URL("../../../../docs/agent/CONTRACTS.md", import.meta.url), "utf8");
+  return [...text.matchAll(/^\| `(\w+)` \|[^|]*\| (stage|not allowed|not at viewing|not covered) \| ([^|]*) \|[^|]*\| ([^|]*) \|/gm)]
+    .map(([, thing, cls, from, where]) => ({ thing, class: cls, from, where }));
+};
+
+test("INV-001 walks the whole table of what an owner may ask for", async () => {
+  const { STAGES, THINGS, ROWS, mayAsk } = await import("./stages.js");
+  const written = contract();
+  assert.deepEqual([...THINGS].sort(), written.map((row) => row.thing).sort());
+  assert.equal(new Set(THINGS).size, THINGS.length, "one row per thing");
+  for (const row of written) {
+    const own = ROWS.find((r) => r.thing === row.thing);
+    const also = own.also ? ` (also ${own.also.map((a) => `${a.file} p. ${a.page}`).join(", ")})` : "";
+    const where = own.file ? `${own.file} p. ${own.page}${also}` : "-";
+    assert.deepEqual([own.class, own.from ?? "-", where], [row.class, row.from, row.where], row.thing);
+    if (row.class !== "not covered") assert.ok(own.file && own.page, `${row.thing}: no file or page`);
+    for (const [at, stage] of STAGES.entries()) {
+      const expected = row.class !== "stage" ? row.class : at >= STAGES.indexOf(row.from) ? "allowed" : "not yet";
+      assert.equal(mayAsk(stage, row.thing).answer, expected, `${stage}, ${row.thing}`);
+    }
+  }
+  for (const stage of STAGES) {
+    assert.equal(mayAsk(stage, "smoking").answer, "not covered");
+    assert.equal(mayAsk(stage, "a thing that no file speaks of").answer, "not covered");
+  }
 });

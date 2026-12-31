@@ -167,6 +167,14 @@
       "file": "sites/flatwing/js/flats.js",
       "find": "Math.round(rent + size * SERVICE + (size * HEATING[heat]) / 12)",
       "replace": "Math.round(rent + size * SERVICE + size * HEATING[heat])"
+    },
+    {
+      "id": "M29",
+      "file": "sites/flatwing/js/tasks/stages.js",
+      "find": "thing: \"proof_of_income\", class: \"stage\", from: \"chosen\"",
+      "replace": "thing: \"proof_of_income\", class: \"stage\", from: \"wants the flat\"",
+      "invariant": "INV-001",
+      "test": "node --test --test-name-pattern INV-001 sites/flatwing/js/tasks/bh_stages.test.mjs"
     }
   ]
 }
