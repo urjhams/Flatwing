@@ -130,8 +130,8 @@ async function mouse(page, type, x, y, buttons = 1) {
   await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
 }
 /** A drag by dy pixels from the handle. Slow: it comes to rest before it is let go. Fast: let go while moving. */
-async function drag(page, dy, { fast = false, by = "touch", during } = {}) {
-  const h = await page.handle();
+async function drag(page, dy, { fast = false, by = "touch", during, from } = {}) {
+  const h = from ?? await page.handle();
   assert.ok(h.seen, "there is a handle to take hold of");
   const send = by === "touch" ? (type, y) => touch(page, { down: "touchStart", move: "touchMove", up: "touchEnd" }[type], h.x, y)
     : (type, y) => mouse(page, { down: "mousePressed", move: "mouseMoved", up: "mouseReleased" }[type], h.x, y, type === "up" ? 0 : 1);
@@ -300,9 +300,11 @@ test("the sheet is never closed: pulled or flicked to the bottom of the screen, 
     const page = await visit(t, { width, height });
     if (!page) return;
     const middle = await page.sheet(), mid = (await page.handle()).y, said = size([width, height]) + ": ";
+    const capsule = () => page.run(() => { const c = window.s.$("#capsule"), r = c.getBoundingClientRect(); return { seen: window.s.shown(c) && window.s.hit(c), x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const focused = () => page.run(() => document.activeElement?.id);
     const low = async (where) => {
-      const h = await page.handle();
-      assert.ok(h.seen && h.y > mid + 100 && h.y < height, said + where + ": the low stop, with its handle, at " + Math.round(h.y ?? -1) + " of " + height);
+      const h = await capsule();
+      assert.ok(!(await page.handle()).seen && h.seen && h.y > mid + 100 && h.y < height, said + where + ": the low stop, the capsule without the handle, at " + Math.round(h.y) + " of " + height);
       return h.y;
     };
     await tap(page);
@@ -310,16 +312,17 @@ test("the sheet is never closed: pulled or flicked to the bottom of the screen, 
     await drag(page, height);
     const at = await low("pulled from full to the bottom");
     for (const fast of [false, true]) {
-      await drag(page, height, { fast });
+      await drag(page, height, { fast, from: await capsule() });
       assert.ok(Math.abs((await low(fast ? "flicked down again" : "pulled down again")) - at) <= 3, said + "no lower than the low stop");
     }
-    await page.run(() => window.s.grab()?.focus());
+    assert.equal(await focused(), "capsule", said + "the focus is on the capsule");
     for (const name of ["ArrowDown", "ArrowDown", "Escape"]) await key(page, name);
-    assert.ok((await page.handle()).seen, said + "the handle is still there after the keys");
-    await page.run(() => window.s.grab()?.focus());
+    assert.ok((await page.handle()).seen || (await capsule()).seen, said + "the sheet is still there after the keys");
+    await page.run(() => window.s.$(window.s.$("#sheet").classList.contains("low") ? "#capsule" : "#grab").focus());
     await key(page, "ArrowDown");
     await key(page, "ArrowUp");
     isAt(await page.sheet(), middle, said + "one arrow up from the low stop");
+    assert.ok((await page.handle()).seen, said + "the handle is back");
   }
 });
 

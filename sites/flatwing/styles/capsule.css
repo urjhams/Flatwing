@@ -38,14 +38,13 @@ body.night .pan:has([data-action$="send"]){background:#111938}
 @media(prefers-reduced-motion:reduce){#dock,#dock *{transition-property:none!important}}
 #capsule{display:none}
 @media(orientation:portrait){
-#sheet{--gap:max(12px,env(safe-area-inset-bottom,0px) + 8px);--low:calc(116px + var(--gap))} /* 116: the handle and the capsule */
-/* the sheet is gone but for its handle, the capsule and the ask button: the picture behind it can be used */
+#sheet{--gap:max(12px,env(safe-area-inset-bottom,0px) + 8px);--low:calc(116px + var(--gap))} /* 116: the capsule and the room over it */
+/* the sheet is gone but for the capsule and the ask button: the picture behind it can be used */
 body #sheet.low{height:var(--low);background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
-#sheet.low>:is(#grab,#capsule,#askround){pointer-events:auto}
+#sheet.low>:is(#capsule,#askround){pointer-events:auto}
 #sheet.low>:is(#strip,#pages,#dock){visibility:hidden;pointer-events:none}
-#sheet.low>#grab:focus-visible{outline-offset:-3px} /* the sheet cuts an outline outside */
-#sheet.low>#grab i{opacity:1;box-shadow:0 1px 6px rgba(8,14,40,.4)}
-#sheet.low>#capsule{position:absolute;left:12px;right:92px;bottom:var(--gap);height:72px;border-radius:var(--r-pill);display:flex;align-items:center;gap:var(--s3);padding:0 16px;text-align:left;background:#fff;box-shadow:0 8px 24px rgba(8,14,40,.28)}
+#sheet.low>#grab{display:none} /* no bar, no target, no focus: the capsule raises the sheet */
+#sheet.low>#capsule{position:absolute;left:12px;right:92px;bottom:var(--gap);height:72px;border-radius:var(--r-pill);display:flex;align-items:center;gap:var(--s3);padding:0 16px;text-align:left;background:#fff;box-shadow:0 8px 24px rgba(8,14,40,.28);touch-action:none} /* a drag up that starts on it is the sheet's */
 body.night #sheet.low>#capsule{background:#1b2554}
 /* over the rules of a low screen, which hide the button while the box shows itself */
 #sheet.low>#askround{display:grid!important;place-items:center;position:absolute;right:12px;bottom:var(--gap);width:72px;height:72px;border-radius:var(--r-pill);background:#111318;color:#fff;box-shadow:0 8px 24px rgba(8,14,40,.28)}
