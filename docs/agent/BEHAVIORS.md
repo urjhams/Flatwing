@@ -1062,6 +1062,16 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: waiting
 - Source: Quân's order of 31 December 2026, item 4: "match the link against data/directory.json too. No other site is fetched"; answer 5 (D-072)
 
+## BH-178 F1: a model that hangs or fails
+
+- Given: a listing, a sample's too, and a model that does not do its work in another way than "used up": one that never gives a claim, one that cannot be reached (the call throws, with no HTTP status), one that fails with the HTTP status 500, and one that gives one claim and then nothing more
+- When: F1 runs
+- Then: the wait has a time limit of 6 seconds without a claim, counted from the start and again from each claim. When it is over, or when the call fails, the page's own reader does the work for the whole listing, as for "used up" (BH-176). The answer says `by: "page"`, and its `why` says that the AI model did not answer. The model is not waited for after that, and a claim that comes late is not used. 6 seconds is the lead's number
+- Observable: `MODEL_WAIT_MS` of `sites/flatwing/js/listing/read/read_listing.js` is 6000, and it is the default of the option `waitMs` of `readListing(text, { model, waitMs })`. With a short limit of the test's own (`waitMs: 20`) and the four stand-ins: `by` is "page"; `why` holds the words "AI model" and "did not answer"; there is at least one claim, and every quote stands in the listing. For the stand-in that never gives a claim the result is there within 1 second
+- Hero: no
+- Status: waiting
+- Source: Quân's answers of 31 December 2026, answer 7 (D-074); the time limit: ruling of the lead of 31 December 2026, after round 1 of pull request 84
+
 ## BH-180 F1: code gives every claim one of four results
 
 - Given: claims from the reader, and what the page holds for the flat: the city data, the plan and the visitor's wishes
@@ -1537,7 +1547,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: the drawn sheets and PDFs of the repository, never the builder's own listing, sheet, name or address
 - When: each is chosen on the page in real Chrome, also on a processor four times slower
 - Then: the facts show, the page says what it is doing and "Stop" works; about 2 MB are loaded for a PDF and about 4.5 MB more for reading a picture, all from our own host and none before a file was chosen. Once the picture path is published, the OCR runs with the policy of BH-253
-- Observable: a browser test that serves the staged site with its real headers
+- Observable: a browser test that serves the staged site with its real headers. Its browser test is written by lane integration together with the build: a lane may add a new BH test, it may not change one. The test will be in `sites/flatwing/flows/readers_cases_test.mjs`
 - Hero: no
 - Status: browser
 - Source: Quân's order of 31 December 2026, item 3; answer 3: "Prove in real Chrome that the OCR runs with it" (D-070)
@@ -1546,8 +1556,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the start page, with no flat kept in this browser
 - When: it is shown
-- Then: top to bottom, over today's night view of the city: Flatwing and its mark; the headline "Drop in the flats you saved."; the line "I fly to each building, check what the listing says, and ask what only the owner knows."; one box; the line about reading (BH-264); "No listing at hand? Try three samples" (phone: "Try three samples"); "More". Gone are "One of these windows is yours.", "Show me in 30 seconds" with the tour itself (`js/ui/tour.js`, `js/ui/views/tour.js` and `flows/tour.test.mjs`), the three sample tiles, "Try it as the owner", "Start over" and its two paragraphs. The file `data/baked/tour.json` stays: many browser tests use it as the recorded address (`sites/flatwing/scripts/check_view.mjs` and the capsule, flight, parts, scene_bugs and scene_smooth cases)
-- Observable: the HTML of `startView(state, { modelReads })` in `js/ui/views/start.js`: these texts in this order, and none of the texts that are gone, also after "Start over"; no module of the page loads a `tour.js`; the file `data/baked/tour.json` is still in the repository. The night view behind the page is not looked at by this test: only real Chrome shows it (BH-279)
+- Then: top to bottom, over today's night view of the city: Flatwing and its mark; the headline "Drop in the flats you saved."; the line "I fly to each building, check what the listing says, and ask what only the owner knows."; one box; the line about reading (BH-264); "No listing at hand? Try three samples" (phone: "Try three samples"); "More". Gone are "One of these windows is yours.", "Show me in 30 seconds" with tour.js, tour.json and their tests (`js/ui/tour.js`, `js/ui/views/tour.js`, `data/baked/tour.json` and `flows/tour.test.mjs`), the three sample tiles, "Try it as the owner", "Start over" and its two paragraphs. The recorded address that many tests use lives on as a test fixture, with the same content: `sites/flatwing/flows/fixtures/recorded_address.json`. `sites/flatwing/scripts/check_view.mjs`, `flows/tour_record.test.mjs` and the capsule, flight, parts, scene_bugs and scene_smooth cases read the fixture. No file of the page reads it
+- Observable: the HTML of `startView(state, { modelReads })` in `js/ui/views/start.js`: these texts in this order, and none of the texts that are gone, also after "Start over"; no module of the page loads a `tour.js`; the file `data/baked/tour.json` is not in the repository, the fixture `flows/fixtures/recorded_address.json` is, and no file under `js/` or `agents/`, and not `index.html`, names `tour.json` or `recorded_address`. The night view behind the page is not looked at by this test: only real Chrome shows it (BH-279)
 - Hero: no
 - Status: waiting
 - Source: Quân's order of 31 December 2026, item 4 (D-062)
@@ -1586,8 +1596,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a release in which lane read sends nothing to a model, and one in which it really sends the listing's text
 - When: the start page is shown
-- Then: in the first the line says "The listing is read in your browser." In the second it says "An AI model reads the text of the listing. Names, emails and phone numbers are taken out first.", and this line never shows while nothing is sent
-- Observable: the HTML of `startView(state, { modelReads })` with `modelReads` false and true. The value comes from a switch that lane read exports; which value a release has is not looked at by this test
+- Then: in the first the line says "The listing is read in your browser." In the second it says "An AI model reads the text of the listing. Names, emails and phone numbers are taken out first.", and this line never shows while nothing is sent. One switch decides both: `MODEL_READS`, a constant that `js/listing/read/read_listing.js` exports. The start page shows the second line exactly when it is true, and lane read sends the listing's text to a model exactly when it is true: with false the model is not called, and the page's own reader does the work. No other file sets it, so the page cannot say one thing and do the other
+- Observable: the HTML of `startView(state, { modelReads })` with `modelReads` false and true. Its default is `MODEL_READS`: `startView(state)` without the option shows the line that fits the constant. `readListing(text, { model, modelReads: false })` does not call the stand-in for the model and gives `by: "page"`; its default is the same constant. No file under `js/ui/` or `agents/`, and not `index.html`, sets a value by hand (none holds `modelReads:`). Which value a release has is not looked at by this test
 - Hero: no
 - Status: waiting
 - Source: Quân's order of 31 December 2026, item 4; "DECIDED BY ME TODAY", point 1 (D-061)
@@ -1727,7 +1737,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: the start page with none, one and five rows
 - When: its styles are checked
 - Then: it uses the existing colours, buttons and radii of `styles/parts.css` (D-054) and no new style of button. The checks `parts.test.mjs` and `parts_css.test.mjs` hold for this page too
-- Observable: `flows/parts_css.test.mjs` over the style sheets, and the parts cases in real Chrome with the start page among their screens
+- Observable: `flows/parts_css.test.mjs` over the style sheets, and the parts cases in real Chrome with the start page among their screens. Its browser test is written by lane integration together with the build: a lane may add a new BH test, it may not change one. The test will be in `sites/flatwing/flows/parts_cases_test.mjs`, as new cases beside the old ones
 - Hero: no
 - Status: browser
 - Source: Quân's order of 31 December 2026, item 4: "What must stay true" (D-054)
@@ -1737,7 +1747,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: the start page with none, one and five rows, at 390x844, 768x1024 and 1280x800
 - When: it is shown in real Chrome and walked by keyboard
 - Then: the page stands over today's night view of the city. Text is at least 14 px, targets are at least 44 px, everything works by keyboard, and no row, button or label overlaps another. A laptop shows the laptop label and "Choose files", a phone shows the phone label and "PDF or photo" ("PDF" until libtiff's licence file is there, BH-257)
-- Observable: a browser test at the three sizes with the three numbers of rows
+- Observable: a browser test at the three sizes with the three numbers of rows. Its browser test is written by lane integration together with the build: a lane may add a new BH test, it may not change one. The test will be in `sites/flatwing/flows/start_sizes_cases_test.mjs`
 - Hero: no
 - Status: browser
 - Source: Quân's order of 31 December 2026, item 4: "What must stay true"
@@ -1766,8 +1776,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a sample flat is opened by Search, with a free model that answers, and with one whose free amount is used up
 - When: F1 runs
-- Then: F1 reads the sample's own listing text (TEXTS in `js/ui/samples.js`) live, not a recording, and the flat stays marked as an invented sample. If the free amount is used up, the page says so and shows only the code's checks: it shows the sentence `why` of the reader's answer (BH-176)
-- Observable: the text that the stand-in for the reader gets is the sample's own; no file under `js/` or `data/` holds a claim of a sample; the HTML of `claimsView` for an answer with `by: "page"` holds its `why`; the flat's page says "invented"
+- Then: F1 reads the sample's own listing text (TEXTS in `js/ui/samples.js`) live, not a recording, and the flat stays marked as an invented sample. If the free amount is used up, the page says so and shows only the code's checks: it shows the sentence `why` of the reader's answer (BH-176). The same holds when the model hangs, cannot be reached or fails in another way (BH-178): after the time limit the page says that the AI model did not answer, and shows only the code's checks
+- Observable: the text that the stand-in for the reader gets is the sample's own; no file under `js/` or `data/` holds a claim of a sample; the HTML of `claimsView` for an answer with `by: "page"` holds its `why`, for the sentence of BH-176 and for the sentence of BH-178; the flat's page says "invented"
 - Hero: no
 - Status: waiting
 - Source: Quân's answers of 31 December 2026, answer 7 (D-074)
@@ -1891,3 +1901,63 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: waiting
 - Source: Quân, 31 December 2026: "we should cover this case, the plan can have or have no text." (D-077)
+
+## BH-310 F1 on the flat's page: "Read the listing" starts by itself
+
+- Given: the running page (`js/ui/dom.js` on a stand-in document, `visit` of `flows/bh_26_page.mjs`), with a listing in the box, and stand-ins in the place of lane read's `readListing`, lane check's `checkClaims` and lane world's `createClaimStops`
+- When: Search is pressed, and nothing else
+- Then: F1 starts by itself while the camera flies. No button starts it, and the page has none for it. The page calls `readListing` of `js/listing/read/read_listing.js` once, with the listing's text (for a file: the `text` of BH-250). Each claim that arrives goes to `checkClaims` of `js/listing/check/check_claims.js`, with what the page holds for the flat (the city data, the plan, the wishes, the things of F4 and `mayAsk`), and to the claim stops of `js/world/claim_stops.js` (`add`). What shows is said in BH-281. The claims stay on the flat: after "See this flat" the flat's page shows them with their result words
+- Observable: the calls that the three stand-ins got: `readListing` once, with the listing's text and an `onClaim`; `checkClaims` with the claim and with data that holds `wishes` and `mayAsk`; `add` of the claim stops with the claim. What the page shows holds the claim's exact words and its result word, before and after the press on "See this flat". No button of the page starts a reading: none has the action `read-listing`. The lane's modules are replaced through the loader hook of `flows/bh_26_page.mjs`, as the 3D is today. The test is in `sites/flatwing/flows/bh_310_page.test.mjs`, as are the tests of BH-311 to BH-315
+- Hero: no
+- Status: waiting
+- Source: Quân's answers of 31 December 2026, answer 1, F1: "Starts by itself while the camera flies, no button"; "Lane integration connects everything to the page" (D-068); finding of round 1 of pull request 84: nothing forced the page to show the six functions
+
+## BH-311 F2 on the flat's page: a field to "Ask the owner"
+
+- Given: the running page (`js/ui/dom.js` on a stand-in document, `visit` of `flows/bh_26_page.mjs`), with the sample WS-101 open, whose owner has an agent, and with the sample of Ms Weber open, whose owner has none; a stand-in for the owner's site
+- When: the flat is shown, a question is typed into the field and sent, and then "Send it" is pressed on the card
+- Then: the page of a flat whose owner has an agent (a line of the kind "landlord" in the directory) holds one field for the visitor's own question, with the label "Ask the owner" and a button "Ask". A flat whose owner has no agent has no such field: its open questions stand in "Check at the viewing" (BH-275). On "Ask" the page calls `askOwner` of `js/ui/ask_owner.js` (BH-284) with its consent card, and after the yes the question reaches the owner's site by the directory's line. The answer shows under the field, with `ownerAnswerView`. A reply to a question back goes the same way, with its own card
+- Observable: the HTML of `flatView` for both flats: `form#ask-owner` with the field `#owner-question` and the button "Ask" for WS-101, and none for the other. On the running page: after the form is sent, the card shows and the stand-in for the owner's site was not called; the card's buttons are "Send it" (`data-action="consent-yes"`) and "Do not send" (`data-action="consent-no"`); after "Send it" the stand-in got `{ domain, ref: "WS-101", question }`, and the page shows the answer's rule
+- Hero: no
+- Status: waiting
+- Source: Quân's answers of 31 December 2026, answer 1, F2: "The visitor asks in his own words" (D-068); finding of round 1 of pull request 84: nothing forced the page to show the six functions
+
+## BH-312 F3 on the flat's page: "Clear this up" asks with lane check's evidence
+
+- Given: the running page (`js/ui/dom.js` on a stand-in document, `visit` of `flows/bh_26_page.mjs`), with a flat open that has a claim that differs, and stand-ins in the place of lane check's `evidence` and `whichFits` and of the owner's site
+- When: "Clear this up" is pressed, and then "Send it" on the card
+- Then: where the button stands is said in BH-285: only at a claim with "differs" that may be sent. On the press the page calls `clearUp` of `js/ui/clear_up.js` with `evidence` and `whichFits` of `js/listing/check/which_fits.js`, and with its consent card. After the yes the owner's site gets the reference and the evidence, and the page shows both statements and the line that says which one the data fits
+- Observable: on the running page: one button with the action `clear-up` at that claim; after the press the stand-in for `evidence` was called with the claim, the card shows, and the owner's site was not called; after "Send it" the owner's site got `{ ref, claim }` with that evidence, the stand-in for `whichFits` was called, and the page shows the section `data-statements`
+- Hero: no
+- Status: waiting
+- Source: Quân's answers of 31 December 2026, answer 1, F3: "Appears only where F1 found "differs"" (D-068); finding of round 1 of pull request 84: nothing forced the page to show the six functions
+
+## BH-313 F4 on the flat's page: "Too early to ask" appears by itself
+
+- Given: the running page (`js/ui/dom.js` on a stand-in document, `visit` of `flows/bh_26_page.mjs`), with a stand-in in the place of lane tasks' `tooEarly`: a listing that asks for a copy of the ID, a pasted reply that asks for one, and a listing that asks for nothing
+- When: Search is pressed for each listing, and the reply is pasted into the place for a reply (BH-011)
+- Then: F4 appears by itself, with no button: for every listing that is read and for every pasted reply the page calls `tooEarly` of `js/tasks/too_early.js`. The text it hands on is the text after the cleaning of BH-171, with the model of F1; while `MODEL_READS` is false, or when the cleaning fails, the page does not call it and F4 does not appear. A result that is not null goes onto the flat (`flat.early`), and the flat shows "Too early to ask" as BH-286 says. Its lines give lane check the thing of each quote (BH-185). With null nothing shows, and no empty place
+- Observable: on the running page: the stand-in for `tooEarly` is called once for the listing and once for the pasted reply, with no further press. With its result the flat's page shows "Too early to ask" and the line's exact words; for the listing that asks for nothing the page holds neither the title nor a place for it. The data that `checkClaims` gets holds the thing of the quote under `things`
+- Hero: no
+- Status: waiting
+- Source: Quân's answers of 31 December 2026, answer 1, F4: "Appears when a listing or a pasted reply asks for papers or personal data" (D-068); finding of round 1 of pull request 84: nothing forced the page to show the six functions
+
+## BH-314 F5 on the flat's page: the button "Can I register here?"
+
+- Given: the running page (`js/ui/dom.js` on a stand-in document, `visit` of `flows/bh_26_page.mjs`), with the sample WS-101 open, whose owner has an agent, and with a flat open whose owner has none; a stand-in in the place of lane tasks' `canRegister`, and stand-ins for both sites
+- When: the flat is shown, the group and the activity are chosen, and "Can I register here?" is pressed
+- Then: the page of a flat whose owner has an agent holds the button "Can I register here?", with the two choices of today (the group and the activity, BH-021). A flat whose owner has no agent has no such button; "What do I need to register there?" stays as it is (BH-021). On the press the page calls `askRegister` of `js/ui/ask_register.js` (BH-287), which asks through `canRegister` of `js/tasks/register.js`: the owner after the yes on its card, then Ankommen after the yes on its own. The result shows with `registerView`
+- Observable: the HTML of `flatView` for both flats: one button with the action `register-here` and the text "Can I register here?" for WS-101, with the fields `#group` and `#activity`, and none for the other. On the running page: after the press the first card shows and no site was called; after two times "Send it" the stand-in for `canRegister` was called with `{ ref: "WS-101", group, activity }`, and the page shows the owner's rule and Ankommen's paper
+- Hero: no
+- Status: waiting
+- Source: Quân's answers of 31 December 2026, answer 1, F5 (D-068); finding of round 1 of pull request 84: nothing forced the page to show the six functions
+
+## BH-315 F6 on the flat's page: the button "Is this rent normal?"
+
+- Given: the running page (`js/ui/dom.js` on a stand-in document, `visit` of `flows/bh_26_page.mjs`), with a flat open whose listing names its rent, and one whose listing names none; a stand-in in the place of lane tasks' `rentMarks`
+- When: the flat is shown, and "Is this rent normal?" is pressed
+- Then: the page of a flat with an asked rent holds the button "Is this rent normal?". A flat without an asked rent has none. On the press the page calls `rentMarks` of `js/tasks/rent_marks.js` with the result of today's rent check and with GUTHMANN's asking rents as the page holds them: these are there only after the visitor's yes of BH-059, and without them that mark is "not known" (BH-232). The press itself asks no site and no model. The result shows with `rentMarksView` (BH-288)
+- Observable: the HTML of `flatView` for both flats: one button with the action `rent-normal` and the text "Is this rent normal?", or none. On the running page: after the press the stand-in for `rentMarks` was called once, with the rent check's result and with null for the asking rents; the page shows the bar and the words "not known"; the stand-in for fetch was not called by the press
+- Hero: no
+- Status: waiting
+- Source: Quân's answers of 31 December 2026, answer 1, F6 (D-068); finding of round 1 of pull request 84: nothing forced the page to show the six functions

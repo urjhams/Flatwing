@@ -58,17 +58,18 @@ The official range that is already there plus GUTHMANN's asking rents: the flat'
 
 ## BH ids of each lane
 
-A lane takes only its own ids off the waiting list. It changes no behaviour text and no BH test.
+A lane takes only its own ids off the waiting list. It changes no behaviour text and no BH test. A lane may add a new BH test for a behaviour of its own that has none yet (the three with the status "browser": BH-258, BH-278, BH-279).
 
 | Lane | Ids | What they hold |
 |---|---|---|
-| read | BH-170 to BH-179 | F1: the claims, the cleaning, the page's own reader, a link to an owner's site |
+| read | BH-170 to BH-179 | F1: the claims, the cleaning, the page's own reader, the time limit for the model (BH-178), a link to an owner's site |
 | check | BH-180 to BH-189 | F1: the four results. F3: the evidence, and which statement the data fits |
 | world | BH-190 to BH-199 | F1: the pin at its place, the camera stop and its label, the tap |
 | owner | BH-200 to BH-219 | F2, F3 and F5 at Lindenhof: the answers, the chain to Spree Heat, the link per flat, the viewing window |
 | tasks | BH-220 to BH-249 | F4, F5, F6, and the questions offered on a flat |
 | integration | BH-250 to BH-289 | item 3 of the order from BH-250 (the readers on the page); item 4 from BH-260 (the start page) and the six functions on the page |
 | measure | BH-290 to BH-299 | the 100 listings and questions |
+| integration | BH-310 to BH-329 | the six functions on the flat's page: what the visitor sees or presses first for each of F1 to F6, and that the page calls the lane's function (BH-310 to BH-315). Tests in `sites/flatwing/flows/bh_310_page.test.mjs` |
 | plan-reader | BH-300 to BH-309 | item 3 of the order: readPdf gives the floor plan picture of a PDF, with text on the page or without (D-077). Tests in `packages/plan-reader/tests/bh_*.test.mjs` |
 
 A behaviour that only real Chrome can show has the status "browser". Its test is a browser test, and it never stands on the waiting list.
