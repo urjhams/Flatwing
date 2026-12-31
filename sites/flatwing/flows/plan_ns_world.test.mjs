@@ -9,7 +9,6 @@ import { ADDRESS_FACTS } from "../agents/address_facts.js";
 import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { rank } from "../js/decide.js";
-import { write_message } from "../js/message.js";
 import { hintsNear, nightHints, streetIn, tramInFront } from "../js/night_hints.js";
 import { createState } from "../js/ui/store.js";
 import { heardFrom } from "../js/world/camera.js";

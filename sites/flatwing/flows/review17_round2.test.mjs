@@ -183,6 +183,7 @@ test("while an action runs the panel says in plain words what happens, for all n
   assert.equal(Object.keys(PHRASES).length, 19); // three that ask another site, four of the rent check: plans B and C of 2026-12-25
   assert.ok([...actions.keys()].every((name) => PHRASES[name]), "every action of this page has a phrase");
   for (const [name, phrase] of Object.entries(PHRASES)) {
+    if (name === "write_message" && !actions.has(name)) continue; // the tool goes (BH-274)
     page.status(`Running ${kitName(name.startsWith("check_unit") || name === "book_viewing" ? name : `website_${name}`)}…`);
     assert.equal(page.line(), phrase, name);
   }
@@ -247,22 +248,6 @@ test("while the kit's own card waits, the panel says that it waits for the visit
   await asked;
   assert.equal(page.line(), PHRASES.check_unit);
 });
-
-// ---- 4. a message the assistant wrote itself ----
-const LABEL = "Written by the assistant. Read it before you send it.";
-
-/** The blocks under an answer that runs, after write_message with this question. The answer quotes the German text. */
-async function written(t, question, meaning) {
-  pageIn(t, createState());
-  documentOf(t);
-  const host = new El(), answers = new Answers(() => undefined, () => "list", () => {});
-  answers.running = { host, messages: [] };
-  connect({ get: () => createState(), update() {}, wrote: (messages) => answers.write(messages) });
-  const out = await run("write_message", { flat: "marzahn", question, meaning });
-  host.append(Object.assign(new El("p"), { own: out.german }));
-  answers.finish(answers.running);
-  return { out, block: host.children.at(-1) };
-}
 
 // ---- 5. one line that asks for money or an ID ----
 // BH-035

@@ -18,7 +18,6 @@ import { registerActions as registerShared } from "../bridge/bridge-actions.js";
 import { MIETSPIEGEL } from "../data/baked/mietspiegel2026.js";
 import { addressOf, directory } from "../js/directory.js";
 import { climb } from "../js/ladder.js";
-import { write_message } from "../js/message.js";
 import { clean } from "../js/peer.js";
 import * as agent from "../js/rent_agent.js";
 import { isBuiltYear, isRentFact, RENT_ASK, rentReply, rentValue } from "../js/rent_questions.js";

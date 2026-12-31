@@ -6,6 +6,7 @@
 // Stand-ins as in agent_to_agent.test.mjs (a2a_stand_in.mjs). Nothing is contacted. Not proven here: a real model.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { registerActions } from "../agents/site-actions.js";
 import { readFileSync } from "node:fs";
 import { connect } from "../agents/page_link.js";
 import { checkedReply, turnLlm } from "../js/ui/turn.js";
@@ -268,7 +269,9 @@ test("the guide is not told to write messages to owners, and keeps the tool it h
   assert.doesNotMatch(guide.instructions, /website_write_message|German message/i);
   assert.doesNotMatch(guide.function.description, /write to (?:an|the) owner/i);
   assert.doesNotMatch(/"name": "flatwing_guide"[^]*?"instructions": """([^]*?)"""/.exec(read("flatwing.hocon"))[1], /website_write_message|German message/i);
-  assert.ok(guide.tools.includes("website_write_message"));
+  const tools = new Set();
+  registerActions({ register: (a) => tools.add(a.name) });
+  assert.equal(guide.tools.includes("website_write_message"), tools.has("write_message")); // the tool goes (BH-274)
 });
 
 // ---- the shape of an answer ----

@@ -10,6 +10,7 @@ import { partners } from "../js/ui/partners.js";
 import { listView } from "../js/ui/views/list.js";
 import { startView } from "../js/ui/views/start.js";
 import { openPage } from "../tests/conversations/harness.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 import { addText, createState, setWeight, siteSaid } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5_000 };
@@ -114,7 +115,6 @@ function panel(t, { refuses = false } = {}) {
   };
   return { answers, copied, end, shown: () => parts["ai-answer"] };
 }
-const GERMAN = "Guten Tag, ich habe eine Frage zur Wohnung WS-103: Sind Haustiere erlaubt? Bitte antworten Sie so: 1 = ja, 2 = nein. Viele Grüße";
 
 // ---- 3. a question for flats with and without a company ----
 /** The real page with a stand-in company that knows WS-101 only, or stays away; the visitor presses "Send it". */
@@ -131,25 +131,21 @@ async function asked(t, name, args) {
   return { out: await here.get(name).execute(args), wrote, opened };
 }
 
-// BH-009, BH-010
-test("ask_all names who was asked and for whom a message is ready, with its text", LIMIT, async (t) => {
+// BH-009, BH-274
+waiting("ask_all names who was asked, and its result holds no message_ready and no German text (BH-274)", LIMIT, async (t) => {
   const { out, wrote } = await asked(t, "ask_all", { fact: "pets" });
   assert.deepEqual(out.asked, [{ company: "Lindenhof Homes", flats: ["Kreuzberg", "Karlshorst"], question: "Flats WS-101, WS-102: Are pets allowed?" }]);
   assert.deepEqual(out.answers.map((a) => a.name), ["Kreuzberg"]);
-  assert.equal(out.message_ready, "A German message is ready for Karlshorst, Marzahn, to copy and send.");
-  assert.deepEqual(out.messages.map((m) => [m.flat, m.name, m.german.match(/WS-\d+/)[0]]), [["karlshorst", "Karlshorst", "WS-102"], ["marzahn", "Marzahn", "WS-103"]]);
-  assert.equal(out.messages[1].german, GERMAN);
-  assert.deepEqual(wrote, out.messages, "the page gets the same messages for the answer panel");
+  assert.doesNotMatch(JSON.stringify(out), /message_ready|Guten Tag/);
+  assert.deepEqual(wrote, []);
 });
 
-test("ask_owner for a flat without a company says that nobody was asked and gives its message, which the page's own panel shows", LIMIT, async (t) => {
-  const { out, wrote, opened } = await asked(t, "ask_owner", { flat: "marzahn", fact: "pets" });
+waiting("ask_owner for a flat without a company says that nobody was asked and gives no message (BH-274)", LIMIT, async (t) => {
+  const { out, wrote } = await asked(t, "ask_owner", { flat: "marzahn", fact: "pets" });
   assert.match(out.sent, /^Nothing was sent/);
   assert.deepEqual(out.asked, []);
-  assert.equal(out.message_ready, "A German message is ready for Marzahn, to copy and send.");
-  assert.deepEqual(out.messages.map((m) => m.german), [GERMAN]);
-  assert.equal(opened.running.get().card.fact, "pets", "the page opened its panel, with the message and its copy button");
-  assert.deepEqual(wrote, [], "so the answer panel right above does not show it a second time");
+  assert.doesNotMatch(JSON.stringify(out), /message_ready|Guten Tag/);
+  assert.deepEqual(wrote, []);
 });
 
 // ---- 5. and 6. two notes of the page ----
