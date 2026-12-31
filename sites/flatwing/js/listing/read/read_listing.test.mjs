@@ -44,9 +44,13 @@ test("BH-171 names, contacts, other flats and adverts are not sent to the model"
     "Ähnliche Angebote",
     "4 Zimmer in Beispielhausen, Kaltmiete: 1.999 €",
   ];
-  const asText = ["2 Zimmer in Musterstadt", ...about, ...private_].join("\n");
+  const named = [
+    "Herr Beispiel zeigt Ihnen die Wohnung.", "Bitte melden Sie sich bei Frau Dr. Muster-Mann.", "Familie Beispiel wohnt im Haus.",
+    "Mr Sample will show you the flat.", "Mrs. Sample has the keys.", "Ask Ms Sample.",
+  ];
+  const asText = ["2 Zimmer in Musterstadt", ...about, ...named, ...private_].join("\n");
   // The same page as the words of a PDF come out: two pages, the contact on the second.
-  const asPdf = [["Exposé", "2 Zimmer in Musterstadt", ...about].join("\n"), private_.join("\n")].join("\n\n");
+  const asPdf = [["Exposé", "2 Zimmer in Musterstadt", ...about, ...named].join("\n"), private_.join("\n")].join("\n\n");
   for (const text of [asText, asPdf]) {
     const sent = [];
     await readListing(text, { model: stand([], sent) });
@@ -55,6 +59,8 @@ test("BH-171 names, contacts, other flats and adverts are not sent to the model"
     for (const word of ["Erika", "Beispiel@", "erika.beispiel", "@", "00000012", "Mustermann", "Beispielstrom", "Beispielhausen", "1.999"]) {
       assert.ok(!sent[0].includes(word), `sent to the model: ${word}`);
     }
+    for (const name of ["Beispiel", "Muster-Mann", "Sample"]) assert.ok(!sent[0].includes(name), `sent to the model: ${name}`);
+    for (const rest of ["zeigt Ihnen die Wohnung", "will show you the flat"]) assert.ok(sent[0].includes(rest), `the sentence is gone: ${rest}`);
   }
   const sent = [];
   const wishes = { rent_limit: 987 };

@@ -17,6 +17,7 @@ test("BH-187 a claim that differs has its evidence, one that fits has none", asy
   // What the visitor wishes, and who he is, never stands in what would be sent.
   const rent = { ...claim("Kaltmiete: 1.080 €", "rent"), result: "differs", source: "your wish", date: null };
   assert.equal(evidence(rent, data({ wishes: { rent_limit: 900 } })), null);
+  assert.equal(evidence({ ...rent, source: "Berliner Mietspiegel 2026", date: "2025-09-01" }, register), null);
   assert.equal(evidence({ ...claim("Nur an Berufstätige", "pets", "about you"), result: "differs", source: REGISTER, date: "2026-12-22" }, register), null);
   const private_ = { group: "non_eu", activity: "student", phone: "0170 1234567", email: "max@example.org" };
   const sent = evidence(differs, data({ city: { house: house(3) }, wishes: { rent_limit: 987 }, visitor: private_ }));
