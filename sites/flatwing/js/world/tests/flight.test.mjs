@@ -7,7 +7,7 @@
 // picture of one flat has; "in the canvas" is the building the 3D draws live.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { T, openPage, openWorld } from "./stage.mjs";
+import { T, createLight, openPage, openWorld } from "./stage.mjs";
 import { SWAP, createCamera, eyeOf, screenOf, shot, towards } from "../camera.js";
 import { HOMES, houseFrom } from "../houses.js";
 import { fogAt, hexOf, skyAt, skyCss } from "../sky.js";
@@ -548,6 +548,46 @@ for (const after of [100, 200, 300]) for (const [what, tap] of [["another flat",
     }
   });
 }
+
+// BH-098, D-120: night stays night on a slow device
+test("on a slow device by night the fade out and in stays night: night sky and fog, no frame brighter than the standing night", async (t) => {
+  const stage = await at(t, "kreuzberg");
+  stage.world.setNight(true);
+  await stage.page.play(2000);
+  const lights = () => stage.page.last.scene.children.filter((o) => o.isLight).map((o) => o.intensity);
+  const night = lights();
+  for (let i = 0; i < 20; i++) await stage.page.frame(SLOW);
+  await stage.page.play(3000);
+  const seen = [see(stage, 0)];
+  stage.world.flyTo("marzahn");
+  for (let ms = FRAME; ms <= 3000; ms += FRAME) {
+    await stage.page.frame(FRAME);
+    seen.push(see(stage, ms));
+    lights().forEach((v, i) => assert.ok(v <= night[i] + 1e-6, `brighter than the standing night at ${ms} ms`));
+  }
+  fadedOutAndIn(seen, "kreuzberg", "marzahn", "slow by night");
+  for (const s of seen) assert.deepEqual([s.sky, s.fog, ...s.stills], [skyCss(0), fogOf(0), ...Array(s.stills.length).fill(skyCss(0))], "not night at " + s.t + " ms");
+});
+
+// BH-094, D-120
+for (const [what, to, state, back] of [["an added house by night", "added", 0, 150], ["a sample by night", "marzahn", 0, 310], ["an added house by day", "added", 1, 310], ["a sample by day", "marzahn", 1, 310]]) test(`${what}: the arrival begins ${back} m before it`, () => {
+  const view = (id) => shot("house", HOUSE[id], screenOf({ width: 390, height: 844 })), camera = createCamera({ state: { ...view("kreuzberg"), day: state } });
+  let swapped = false, far = null;
+  camera.fly({ from: HOUSE.kreuzberg, to: HOUSE[to], target: () => view(to), ms: FLIGHT, onHouse: () => { swapped = true; } });
+  for (let t = 0; far === null && t < FLIGHT; t++) { camera.tick(t); if (swapped) far = Math.hypot(camera.state.lx - view(to).lx, camera.state.lz - view(to).lz); }
+  assert.ok(Math.abs(far - back) <= 3, `${far.toFixed(0)} m before it`);
+});
+
+// BH-094, D-120: the far end of the fog comes in late, so below half haze the house is still seen (light.js)
+test("below half haze the house is still seen through the fog, also by night", () => {
+  const scene = new T.Scene(), light = createLight(scene), dist = 430;
+  for (const haze of [0.2, 0.35, 0.45]) {
+    light.update({ day: 0, dist, haze, flat: 0 }, new T.Vector3(), skyAt(0));
+    const k = Math.min(1, Math.max(0, (dist - scene.fog.near) / (scene.fog.far - scene.fog.near))), clear = 1 - k * k * (3 - 2 * k);
+    assert.ok(clear >= 0.7, `at haze ${haze} only ${clear.toFixed(2)} of the house is seen`);
+  }
+  light.dispose();
+});
 
 // BH-098
 test("one stall is not a slow device: after a few slow frames it is still a flight", async (t) => {
