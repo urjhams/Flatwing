@@ -55,11 +55,12 @@ Changed steps:
 
 ## Fallback
 
-- Triggers when: a partner site or the free model does not answer within 10 seconds
+- Triggers when: a partner site does not answer within 10 seconds. The free model has 6 seconds for each claim of a listing (BH-178): after that the page's own reader reads the listing, and this fallback is not needed for it
 - Fallback shown: who did not answer, and the question under "Check at the viewing" on that flat. When it is Lindenhof's agent, the flat shows the view of a flat whose owner has no agent, with "Lindenhof did not answer. Ask these yourself, then paste the reply here." (BH-322). When it is the free model in DS-08: "Choose instead" with the two choices (BH-241). When it is the Ankommen guide: the page says so, and the owner's step stays (BH-228)
 - Line spoken when switching: "That site is not answering, so I ask this at the viewing."
 - Changed: 31 December 2026, was: "who did not answer, and the message to send by hand", with the line "That site is not answering, so I send the same question myself."
 - Changed again: 31 December 2026, Quân's ruling I on pull request 84. Was: "who did not answer, and the question under "Check at the viewing" on that flat". The spoken line fits as it is.
+- Changed, the trigger: 31 December 2026, was: "a partner site or the free model does not answer within 10 seconds". The limit for the model is 6 seconds, set from ten measured calls (D-110).
 
 ## Real versus mocked
 

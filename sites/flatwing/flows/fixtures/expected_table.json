@@ -1,5 +1,5 @@
 {
-  "about": "The EXPECTED table: three samples by six functions (F1 to F6). Drafted 31 December 2026. The six functions have no code yet, so no function produced a result here. Tests compare the real result with this file, field by field.",
+  "about": "The EXPECTED table: three samples by six functions (F1 to F6). Drafted 31 December 2026; Quân checked it that day (\"The table is good. All filled cells are right, also your choices\") and ruled the open cells. No line is open. The six functions have no code yet, so no function produced a result here. Tests compare the real result with this file, field by field.",
   "rule": "No lane may change an expected cell to make its test pass. If the real result differs, the lane stops at that cell and says so, and Quân decides.",
   "how_to_read": {
     "status": {
@@ -7,18 +7,20 @@
       "expected": "read from the sample's text and the rules; no code produced it",
       "open": "cannot be backed with words, place and a BH id; not filled, and no test holds it"
     },
-    "expect": "the exact fields a test compares. A key that ends in _holds or _hold lists words the real value must hold. TODAY is the day of the run (year-month-day, UTC): Lindenhof's and Spree Heat's data files stamp each answer with the day they are asked.",
-    "where": "file:line in branch phase/table (559afddd). samples.js:8 and :10 are the lines that this pull request adds one sentence to (work list items D2 and D1). stages.js is of branch phase/stage, commit f0110662.",
+    "expect": "the exact fields a test compares. A key that ends in _holds or _hold lists words the real value must hold. TODAY is the day of the run (year-month-day, UTC): Lindenhof's and Spree Heat's data files stamp each answer with the day they are asked. A key that begins with page_ is held on the running page only (BH-316), not by the test of the lane.",
+    "where": "file:line in branch phase/table (4a256db4). samples.js:8 and :10 are the lines that this pull request adds one sentence to (work list items D2 and D1); item D3 replaces samples.js:13 by two lines, so the lines after it move down by one. stages.js is of branch phase/stage, commit f0110662.",
     "assumed": [
       "no rent limit is set",
       "nobody has answered a question yet",
       "the stage is the viewing",
-      "F5 step 2 is shown for one invented case: not from the EU, employee, no move-in date"
+      "F5 step 2 is shown for one invented case: the button \"not an EU citizen\" and no move-in date; the job is not asked and goes out as \"other\"",
+      "on WS-103 the invented reply is pasted after the other results were read"
     ]
   },
   "ankommen_tool_recorded": {
     "invented_case": true,
     "recorded": "2026-12-31, .claude/worktrees/_preview-keep/phase/scratch/probe_k.mjs",
+    "note": "Recorded with the activity \"employee\". Since Quân's ruling \"K is made smaller\" the page asks no job and sends \"other\". The papers depend on the group alone (.claude/worktrees/_preview-keep/phase/probe-k.md: \"For the papers, the activity changes nothing today\"), so a test hands this answer back for { group: \"non_eu\", activity: \"other\" }.",
     "asked_with": {
       "step": "anmeldung",
       "group": "non_eu",
@@ -133,7 +135,7 @@
         {
           "id": "WS-101.F1.rent",
           "title": "\"Kaltmiete: 1.080 €\"",
-          "result": "rent · differs · 1,080 € is 241 to 504 € a month above the top of the official range of 415 to 839 € · Berliner Mietspiegel 2026, data of 1 September 2025",
+          "result": "rent · differs · 1,080 € is 241 to 504 € a month above the top of the official range of 415 to 839 € · Berliner Mietspiegel 2026, data of 1 September 2025 · on the page: \"above the official range\"",
           "expect": {
             "quote": "Kaltmiete: 1.080 €",
             "kind": "rent",
@@ -141,7 +143,8 @@
             "result": "differs",
             "source": "Berliner Mietspiegel 2026",
             "date": "2025-09-01",
-            "pinned": true
+            "pinned": true,
+            "page_says": "above the official range"
           },
           "figure": {
             "asked": 1080,
@@ -159,83 +162,144 @@
             "sites/flatwing/js/flats.js:60",
             "sites/flatwing/data/baked/sample_rent.js:6"
           ],
-          "rule": "BH-180; the rule itself stands in docs/agent/CONTRACTS.md:310 and has no BH id of its own",
+          "rule": "BH-180; BH-336 (a rent with no rent limit, held against the official range); the page's words for a rent: BH-281, as the other drafter of this round (5a) writes them",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_rent.mjs -> table_rent.out"
         },
         {
           "id": "WS-101.F1.size",
           "title": "\"Wohnfläche: 72 m²\"",
-          "result": "open",
+          "result": "size · ask · the sample's plan has no scale from printed dimensions or from a scale bar, so the size is not compared",
           "expect": {
             "quote": "Wohnfläche: 72 m²",
             "kind": "size",
-            "place": "flat"
-          },
-          "rests_on": "\"Wohnfläche: 72 m²\" in the listing",
-          "where": [
-            "sites/flatwing/js/ui/samples.js:8"
-          ],
-          "rule": "none found",
-          "status": "open",
-          "open": "No behaviour says how a size claim is held against the plan. The plan that lane check gets is { rooms, all_rooms_read } and holds no area (CONTRACTS.md line 315).",
-          "seen_today": "the rooms of the sample's plan add up to 72.0 m² (rooms listed in table_city.out; the sum is by hand)"
-        },
-        {
-          "id": "WS-101.F1.rooms",
-          "title": "\"Zimmer: 3\"",
-          "result": "open",
-          "expect": {
-            "quote": "Zimmer: 3",
-            "kind": "rooms",
-            "place": "flat"
-          },
-          "rests_on": "\"Zimmer: 3\" in the listing",
-          "where": [
-            "sites/flatwing/js/ui/samples.js:8"
-          ],
-          "rule": "none found",
-          "status": "open",
-          "open": "BH-182 gives the rule, but nothing says how the page counts the rooms of a sample's plan, or whether a sample's plan counts as all rooms read. The plan lists kitchen, bath and halls as rooms too.",
-          "seen_today": "the sample's plan: Bedroom, Kitchen, Bath, Hall, Hall, Living room, Study (table_city.out)"
-        },
-        {
-          "id": "WS-101.F1.floor",
-          "title": "\"Etage: 2. OG\"",
-          "result": "floor · ask · the page holds no number of floors for this house",
-          "expect": {
-            "quote": "Etage: 2. OG",
-            "kind": "floor",
             "place": "flat",
             "result": "ask",
             "pinned": true
           },
-          "rests_on": "\"Etage: 2. OG\" in the listing; the page holds the register's floors for WS-102 only",
+          "figure": {
+            "listed": 72,
+            "plan_area": 72,
+            "plan_scale": null
+          },
+          "rests_on": "\"Wohnfläche: 72 m²\" in the listing; the sample's plan, whose reading names no scale (its rooms add up to 72.0 m²)",
           "where": [
             "sites/flatwing/js/ui/samples.js:8",
-            "sites/flatwing/js/ui/samples.js:13"
+            "sites/flatwing/js/ui/plan.js:26",
+            "sites/flatwing/js/world/sample_flat.js:7",
+            "packages/plan-reader/to_flat.js:26 (scale \"size\")",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:112 (his ruling)"
           ],
-          "rule": "BH-184 (nothing to hold against it means ask); BH-181 names the register as what a floor is held against",
+          "rule": "BH-332 (a size is compared only when the plan's scale comes from printed dimensions or a scale bar); BH-335 (the plan that lane check gets)",
           "status": "computed",
-          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_city.mjs -> table_city.out"
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out",
+          "note": "Quân's ruling of 31 December 2026: \"ask\" on all three samples. The claim was held against nothing, so it has no source and no date."
+        },
+        {
+          "id": "WS-101.F1.rooms",
+          "title": "\"Zimmer: 3\"",
+          "result": "rooms · fits · the sample's plan has 3 rooms in the German sense (Bedroom, Living room, Study); the kitchen, the bath and the two halls do not count · the sample's plan",
+          "expect": {
+            "quote": "Zimmer: 3",
+            "kind": "rooms",
+            "place": "flat",
+            "result": "fits",
+            "source": "the sample's plan",
+            "date": null,
+            "pinned": true
+          },
+          "figure": {
+            "listed": 3,
+            "plan": 3,
+            "counted": [
+              "Bedroom",
+              "Living room",
+              "Study"
+            ],
+            "not_counted": [
+              "Kitchen",
+              "Bath",
+              "Hall",
+              "Hall"
+            ],
+            "unclear": 0
+          },
+          "rests_on": "\"Zimmer: 3\" in the listing; the rooms of the sample's plan with their names",
+          "where": [
+            "sites/flatwing/js/ui/samples.js:8",
+            "sites/flatwing/js/ui/plan.js:26",
+            "sites/flatwing/js/world/sample_flat.js:7",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:113 (his ruling)"
+          ],
+          "rule": "BH-333 (the rooms in the German sense); BH-335 (the plan that lane check gets); BH-182",
+          "status": "computed",
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out",
+          "note": "A plan has no date: the date is null."
+        },
+        {
+          "id": "WS-101.F1.floor",
+          "title": "\"Etage: 2. OG\"",
+          "result": "floor · fits · 5 floors · the register (Berlin city register of buildings, ALKIS, field aog), read 2026-12-31",
+          "expect": {
+            "quote": "Etage: 2. OG",
+            "kind": "floor",
+            "place": "flat",
+            "result": "fits",
+            "source": "Berlin city register of buildings (ALKIS, field aog)",
+            "date": "2026-12-31",
+            "pinned": true
+          },
+          "figure": {
+            "listed": 2,
+            "register": 5
+          },
+          "rests_on": "\"Etage: 2. OG\" in the listing; the register's 5 floors above ground for this house, read on 31 December 2026",
+          "where": [
+            "sites/flatwing/js/ui/samples.js:8",
+            "sites/flatwing/js/ui/samples.js:13 (the line that work list item D3 replaces)",
+            ".claude/worktrees/_preview-keep/phase/floors.md:19",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:117 (his ruling)"
+          ],
+          "rule": "BH-181",
+          "status": "computed",
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/floors.mjs -> ws101.json (.claude/worktrees/_preview-keep/phase/floors.md); .claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out",
+          "note": "phase/floors.md: the sample's point lies 0.2 m outside the wall of this building, so no building holds the point. The house was found under the sample's own roof surfaces (2 of 3). The page's own look-up at exactly this point would find no house. The sample holds the figure as data (work list item D3)."
         },
         {
           "id": "WS-101.F1.heating",
           "title": "\"Gas-Etagenheizung\"",
-          "result": "open",
+          "result": "heating · ask · the block uses 76% gas, so the city's figure cannot say what heats this house · Berlin heat plan, share of the block's use, no date · one of the offered questions (see F2)",
           "expect": {
             "quote": "Gas-Etagenheizung",
             "kind": "heating",
-            "place": "building"
+            "place": "building",
+            "result": "ask",
+            "source": "Berlin heat plan, share of the block's use",
+            "date": null,
+            "pinned": true
           },
-          "rests_on": "\"Gas-Etagenheizung\" in the listing",
+          "figure": {
+            "named": "gas",
+            "share": 76,
+            "block": {
+              "gas": 76,
+              "district": 14,
+              "oil": 10,
+              "electric": 0
+            },
+            "whole_block_known": true
+          },
+          "rests_on": "\"Gas-Etagenheizung\" in the listing; the city's heat plan for the block: \"76% gas, 14% district, 10% oil\"",
           "where": [
-            "sites/flatwing/js/ui/samples.js:8"
+            "sites/flatwing/js/ui/samples.js:8",
+            "sites/flatwing/js/flats.js:60",
+            "sites/flatwing/js/flats.js:16 (the source, with no date)",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:114 (his ruling)"
           ],
-          "rule": "none found",
-          "status": "open",
-          "open": "No behaviour says how a heating claim is held against the city's heat figure. The contract says only: differs only in a clear case.",
-          "seen_today": "the city's heat plan for the block: \"76% gas, 14% district, 10% oil\" (sites/flatwing/js/flats.js:60)"
+          "rule": "BH-334 (between 0 and 95 percent: ask); BH-345 (this claim is one of the offered questions)",
+          "status": "computed",
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out",
+          "note": "The claim was held against a figure that cannot decide, so it keeps that figure's source; the source has no date."
         },
         {
           "id": "WS-101.F1.year",
@@ -316,9 +380,16 @@
         },
         {
           "id": "WS-101.F2.heating",
-          "title": "\"Does the heating work?\" (the chain to Spree Heat)",
-          "result": "yes · Lindenhof asked Spree Heat onward with { building: \"LH-1\" } and nothing else · the statement names Spree Heat, its day, gas, and that it is running",
+          "title": "\"Does the heating work?\" (offered from the claim \"Gas-Etagenheizung\"; the chain to Spree Heat)",
+          "result": "one of the offered questions, because the heating claim says \"ask\" · yes · Lindenhof asked Spree Heat onward with { building: \"LH-1\" } and nothing else · the statement names Spree Heat, its day, gas, and that it is running",
           "expect": {
+            "offered": {
+              "from_claim": "Gas-Etagenheizung",
+              "question": "Does the heating work?",
+              "why_holds": [
+                "Gas-Etagenheizung"
+              ]
+            },
             "asked_with": {
               "ref": "WS-101",
               "question": "Does the heating work?"
@@ -345,15 +416,17 @@
               "running"
             ]
           },
-          "rests_on": "Lindenhof's data: WS-101 is in building LH-1. Spree Heat's data: LH-1 is \"gas\", \"running\"",
+          "rests_on": "the heating claim of F1, \"Gas-Etagenheizung\", which says \"ask\" (76% gas in the block). Lindenhof's data: WS-101 is in building LH-1. Spree Heat's data: LH-1 is \"gas\", \"running\"",
           "where": [
+            "sites/flatwing/js/ui/samples.js:8",
             "sites/lindenhof/unit-data.js:6",
-            "sites/spree-heat/heat-data.js:6 and :20"
+            "sites/spree-heat/heat-data.js:6 and :20",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:114 (his ruling)"
           ],
-          "rule": "BH-212, BH-317",
+          "rule": "BH-345 (the heating claim to ask is one of the offered questions), BH-212, BH-317",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_owner.mjs -> table_owner.out",
-          "note": "The words of the house rule that sends heating questions onward are not written yet, so they are not held here."
+          "note": "The words of the house rule that sends heating questions onward are not written yet, so they are not held here. The offered question and its why are held by the test of BH-345 and by BH-316, not by the test of BH-213."
         }
       ],
       "F3": [
@@ -430,7 +503,7 @@
         {
           "id": "WS-101.F5.step1",
           "title": "Step 1, the owner: do they sign the Wohnungsgeberbestätigung?",
-          "result": "open: Lindenhof knows WS-101, but its data holds no answer about the Wohnungsgeberbestätigung",
+          "result": "yes · the house rule \"You get the signed Wohnungsgeberbestätigung on the day you move in.\" · Lindenhof Homes, the day of the answer · the owner gets the flat's reference and the question, and nothing else",
           "expect": {
             "sent_to_owner_keys": [
               "question",
@@ -442,26 +515,30 @@
             "owner": {
               "ref": "WS-101",
               "known": true,
-              "by": "Lindenhof Homes"
+              "answer": "yes",
+              "rule": "You get the signed Wohnungsgeberbestätigung on the day you move in.",
+              "by": "Lindenhof Homes",
+              "as_of": "TODAY"
             }
           },
-          "rests_on": "Lindenhof's data knows WS-101. No file of sites/lindenhof holds the word Wohnungsgeberbestätigung",
+          "rests_on": "Lindenhof's data knows WS-101; the house rule \"You get the signed Wohnungsgeberbestätigung on the day you move in.\", which Quân named on 31 December 2026",
           "where": [
-            "sites/lindenhof/unit-data.js:6"
+            "sites/lindenhof/unit-data.js:6",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:115 (his ruling)"
           ],
-          "rule": "BH-208; id pending (part J)",
-          "status": "open",
-          "open": "The answer word (yes, yes if, no, a person must answer) and its house rule cannot be backed: Lindenhof's house rules are not written, and its data files say nothing about the Wohnungsgeberbestätigung. Held today: the owner gets only the flat's reference and the question, and Lindenhof knows the flat (computed, table_owner.out).",
-          "seen_today": "known: true for WS-101 (table_owner.out)"
+          "rule": "BH-208 (Lindenhof's answer and its house rule), BH-227 (step 1)",
+          "status": "expected",
+          "note": "Lindenhof's house rules (sites/lindenhof/house-rules.js) are not written yet. Lane owner writes this rule letter for letter, or stops at the cell. That Lindenhof knows WS-101: computed (table_owner.out)."
         },
         {
           "id": "WS-101.F5.step2",
-          "title": "Step 2, \"What papers do I need?\" (invented case: not from the EU, employee, no move-in date)",
-          "result": "Ankommen gets { group: \"non_eu\", activity: \"employee\" } and nothing else · 3 papers · deadline in Ankommen's words, no date · sources, checked 2026-12-02",
+          "title": "Step 2, \"What papers do I need?\" (invented case: not an EU citizen, no move-in date)",
+          "result": "Ankommen gets { group: \"non_eu\", activity: \"other\" } and nothing else: the job is not asked, and the card shows \"other\" · 3 papers · \"From the owner\": Lindenhof Homes signs it, with the day (after step 1) · deadline in Ankommen's words, no date · sources, checked 2026-12-02",
           "expect": {
+            "button_pressed": "not an EU citizen",
             "sent_to_ankommen": {
               "group": "non_eu",
-              "activity": "employee"
+              "activity": "other"
             },
             "from_you": [
               "Completed and signed registration form (Meldeschein / Anmeldeformular)",
@@ -469,6 +546,11 @@
             ],
             "from_the_owner": [
               "Landlord's move-in confirmation (a rental contract does not replace it)"
+            ],
+            "owner_state": "signs it",
+            "owner_state_holds": [
+              "Lindenhof Homes",
+              "TODAY"
             ],
             "deadline_text": "Register within two weeks of moving in. Late or missing registration is an administrative offence with a fine of up to EUR 1,000.",
             "last_day": null,
@@ -478,24 +560,24 @@
               "https://service.berlin.de/dienstleistung/120686/"
             ]
           },
-          "rests_on": "the recorded answer of Ankommen's tool get_requirements for this case: \"Meldeschein (Anmeldeformular)\", \"Nationalpass oder Passersatzpapiere, ggf. zusammen mit dem eAT\", \"Wohnungsgeberbestätigung (Einzugsbestätigung des Wohnungsgebers)\"; deadline \"Register within two weeks of moving in.\" What \"From the owner\" says on WS-101 follows step 1, which is open",
+          "rests_on": "the recorded answer of Ankommen's tool get_requirements: \"Meldeschein (Anmeldeformular)\", \"Nationalpass oder Passersatzpapiere, ggf. zusammen mit dem eAT\", \"Wohnungsgeberbestätigung (Einzugsbestätigung des Wohnungsgebers)\"; deadline \"Register within two weeks of moving in.\" It was recorded with the activity \"employee\"; the papers depend on the group alone, so they are the same for \"other\". What \"From the owner\" says on WS-101 follows step 1: Lindenhof's answer is \"yes\", so the state is \"signs it\", with the owner's name and the day. Before step 1 is asked it is \"not asked yet\"",
           "where": [
             ".claude/worktrees/_preview-keep/phase/probe-k.md, lines 32, 41 and 51",
             ".claude/worktrees/_preview-keep/phase/scratch/probe_k.json (first entry, tool)",
-            "the repository holds no recorded fixture of this tool; the recorded answer stands in expected_table.json under ankommen_tool_recorded"
+            "the repository holds no recorded fixture of this tool; the recorded answer stands in expected_table.json under ankommen_tool_recorded",
+            ".claude/worktrees/_preview-keep/phase/probe-k.md:27 (the activity changes nothing for the papers)",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:123 (his ruling \"K is made smaller\")",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:115 (his ruling)"
           ],
-          "rule": "id pending (part K); id pending (part J); today's BH-227 for the two fields that go to Ankommen",
-          "status": "expected",
-          "open_field": {
-            "owner_state": "follows step 1, whose answer is open"
-          }
+          "rule": "BH-238 (three buttons, nothing chosen beforehand), BH-239 (what goes to Ankommen: the group, and \"other\" for the job), BH-240 (the checklist from Ankommen's tool, and what \"From the owner\" says), BH-228. The other drafter of this round (5a) rewrites these under the same ids",
+          "status": "expected"
         }
       ],
       "F6": [
         {
           "id": "WS-101.F6.bar",
           "title": "The bar and the official range",
-          "result": "bar 1080 € a month · official range 415 to 839 € · above · Berliner Mietspiegel 2026, data of 1 September 2025",
+          "result": "bar 1080 € a month · official range 415 to 839 € · above · Berliner Mietspiegel 2026, data of 1 September 2025 · on the page: \"above the official range\"",
           "expect": {
             "bar": {
               "eur_month": 1080
@@ -510,7 +592,8 @@
                 "date": "2025-09-01",
                 "position": "above"
               }
-            ]
+            ],
+            "page_says": "above the official range"
           },
           "figure": {
             "rent_check_says": "The asked rent is 241 to 504 € a month above the top of the official range."
@@ -521,7 +604,7 @@
             "sites/flatwing/data/baked/sample_rent.js:6",
             "sites/flatwing/js/rent_agent.js:99"
           ],
-          "rule": "BH-230 (bar and mark), BH-231 (position), BH-330 (the city's years)",
+          "rule": "BH-230 (bar and mark), BH-231 (position), BH-330 (the city's years); the page's words for a rent: BH-315, as the other drafter of this round (5a) writes them",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_rent.mjs -> table_rent.out"
         },
@@ -556,7 +639,7 @@
         {
           "id": "WS-102.F1.rent",
           "title": "\"Kaltmiete: 690 €\"",
-          "result": "rent · fits · 690 € is never above the official range of 437 to 1,271 € · Berliner Mietspiegel 2026, data of 1 September 2025",
+          "result": "rent · fits · 690 € is never above the official range of 437 to 1,271 € · Berliner Mietspiegel 2026, data of 1 September 2025 · on the page: \"inside the official range\", with no green sign and no praise beside it",
           "expect": {
             "quote": "Kaltmiete: 690 €",
             "kind": "rent",
@@ -564,7 +647,10 @@
             "result": "fits",
             "source": "Berliner Mietspiegel 2026",
             "date": "2025-09-01",
-            "pinned": true
+            "pinned": true,
+            "page_says": "inside the official range",
+            "page_no_green_sign": true,
+            "page_no_praise": true
           },
           "figure": {
             "asked": 690,
@@ -586,46 +672,80 @@
             "sites/flatwing/js/flats.js:61",
             "sites/flatwing/data/baked/sample_rent.js:7"
           ],
-          "rule": "BH-180; the rule itself stands in docs/agent/CONTRACTS.md:310 and has no BH id of its own",
+          "rule": "BH-180; BH-336 (a rent with no rent limit, held against the official range); the page's words for a rent: BH-281, as the other drafter of this round (5a) writes them",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_rent.mjs -> table_rent.out",
-          "note": "Today's rent check says \"depends\": the rent can be inside the range, or up to 29 € below its bottom, because the year built is not known. It is above in no case. See \"Where I chose\", point 2."
+          "note": "Today's rent check says \"depends\": the rent can be inside the range, or up to 29 € below its bottom, because the year built is not known. It is above in no case. Quân confirmed \"fits\" on 31 December 2026."
         },
         {
           "id": "WS-102.F1.size",
           "title": "\"Wohnfläche: 72 m²\"",
-          "result": "open",
+          "result": "size · ask · the sample's plan has no scale from printed dimensions or from a scale bar, so the size is not compared",
           "expect": {
             "quote": "Wohnfläche: 72 m²",
             "kind": "size",
-            "place": "flat"
+            "place": "flat",
+            "result": "ask",
+            "pinned": true
           },
-          "rests_on": "\"Wohnfläche: 72 m²\" in the listing",
+          "figure": {
+            "listed": 72,
+            "plan_area": 72,
+            "plan_scale": null
+          },
+          "rests_on": "\"Wohnfläche: 72 m²\" in the listing; the sample's plan, whose reading names no scale (its rooms add up to 72.0 m²)",
           "where": [
-            "sites/flatwing/js/ui/samples.js:10"
+            "sites/flatwing/js/ui/samples.js:10",
+            "sites/flatwing/js/ui/plan.js:26",
+            "sites/flatwing/js/world/sample_flat.js:7",
+            "packages/plan-reader/to_flat.js:26 (scale \"size\")",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:112 (his ruling)"
           ],
-          "rule": "none found",
-          "status": "open",
-          "open": "No behaviour says how a size claim is held against the plan. The plan that lane check gets is { rooms, all_rooms_read } and holds no area (CONTRACTS.md line 315).",
-          "seen_today": "the rooms of the sample's plan add up to 72.0 m² (rooms listed in table_city.out; the sum is by hand)"
+          "rule": "BH-332 (a size is compared only when the plan's scale comes from printed dimensions or a scale bar); BH-335 (the plan that lane check gets)",
+          "status": "computed",
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out",
+          "note": "Quân's ruling of 31 December 2026: \"ask\" on all three samples. The claim was held against nothing, so it has no source and no date."
         },
         {
           "id": "WS-102.F1.rooms",
           "title": "\"Zimmer: 3\"",
-          "result": "open",
+          "result": "rooms · fits · the sample's plan has 3 rooms in the German sense (Bedroom, Living room, Study); the kitchen, the bath and the two halls do not count · the sample's plan",
           "expect": {
             "quote": "Zimmer: 3",
             "kind": "rooms",
-            "place": "flat"
+            "place": "flat",
+            "result": "fits",
+            "source": "the sample's plan",
+            "date": null,
+            "pinned": true
           },
-          "rests_on": "\"Zimmer: 3\" in the listing",
+          "figure": {
+            "listed": 3,
+            "plan": 3,
+            "counted": [
+              "Bedroom",
+              "Living room",
+              "Study"
+            ],
+            "not_counted": [
+              "Kitchen",
+              "Bath",
+              "Hall",
+              "Hall"
+            ],
+            "unclear": 0
+          },
+          "rests_on": "\"Zimmer: 3\" in the listing; the rooms of the sample's plan with their names",
           "where": [
-            "sites/flatwing/js/ui/samples.js:10"
+            "sites/flatwing/js/ui/samples.js:10",
+            "sites/flatwing/js/ui/plan.js:26",
+            "sites/flatwing/js/world/sample_flat.js:7",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:113 (his ruling)"
           ],
-          "rule": "none found",
-          "status": "open",
-          "open": "BH-182 gives the rule, but nothing says how the page counts the rooms of a sample's plan, or whether a sample's plan counts as all rooms read. The plan lists kitchen, bath and halls as rooms too.",
-          "seen_today": "the sample's plan is the same drawing as Kreuzberg's (table_city.out)"
+          "rule": "BH-333 (the rooms in the German sense); BH-335 (the plan that lane check gets); BH-182",
+          "status": "computed",
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out",
+          "note": "A plan has no date: the date is null."
         },
         {
           "id": "WS-102.F1.floor",
@@ -658,20 +778,37 @@
         {
           "id": "WS-102.F1.heating",
           "title": "\"Gas-Zentralheizung\"",
-          "result": "open",
+          "result": "heating · fits · the block uses 100% gas · Berlin heat plan, share of the block's use, no date",
           "expect": {
             "quote": "Gas-Zentralheizung",
             "kind": "heating",
-            "place": "building"
+            "place": "building",
+            "result": "fits",
+            "source": "Berlin heat plan, share of the block's use",
+            "date": null,
+            "pinned": true
           },
-          "rests_on": "\"Gas-Zentralheizung\" in the listing",
+          "figure": {
+            "named": "gas",
+            "share": 100,
+            "block": {
+              "gas": 100,
+              "district": 0,
+              "oil": 0,
+              "electric": 0
+            },
+            "whole_block_known": true
+          },
+          "rests_on": "\"Gas-Zentralheizung\" in the listing; the city's heat plan for the block: \"100% gas\"",
           "where": [
-            "sites/flatwing/js/ui/samples.js:10"
+            "sites/flatwing/js/ui/samples.js:10",
+            "sites/flatwing/js/flats.js:61",
+            "sites/flatwing/js/flats.js:16 (the source, with no date)",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:114 (his ruling)"
           ],
-          "rule": "none found",
-          "status": "open",
-          "open": "No behaviour says how a heating claim is held against the city's heat figure. The contract says only: differs only in a clear case.",
-          "seen_today": "the city's heat plan for the block: \"100% gas\" (sites/flatwing/js/flats.js:61)"
+          "rule": "BH-334 (the named kind at 95 percent or more: fits)",
+          "status": "computed",
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out"
         },
         {
           "id": "WS-102.F1.id_copy",
@@ -854,18 +991,19 @@
             "sites/lindenhof/unit-data.js:5 to :7",
             "sites/lindenhof/tests/fixtures/owner_answer.json:34 to :37"
           ],
-          "rule": "BH-208, BH-204; id pending (part J)",
+          "rule": "BH-208, BH-204, BH-227 (step 1)",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_owner.mjs -> table_owner.out"
         },
         {
           "id": "WS-102.F5.step2",
-          "title": "Step 2, \"What papers do I need?\" (invented case: not from the EU, employee, no move-in date)",
-          "result": "Ankommen gets { group: \"non_eu\", activity: \"employee\" } and nothing else · 3 papers · deadline in Ankommen's words, no date · sources, checked 2026-12-02",
+          "title": "Step 2, \"What papers do I need?\" (invented case: not an EU citizen, no move-in date)",
+          "result": "Ankommen gets { group: \"non_eu\", activity: \"other\" } and nothing else: the job is not asked, and the card shows \"other\" · 3 papers · \"From the owner\": \"The owner named in the listing does not know this flat.\" (after step 1) · deadline in Ankommen's words, no date · sources, checked 2026-12-02",
           "expect": {
+            "button_pressed": "not an EU citizen",
             "sent_to_ankommen": {
               "group": "non_eu",
-              "activity": "employee"
+              "activity": "other"
             },
             "from_you": [
               "Completed and signed registration form (Meldeschein / Anmeldeformular)",
@@ -874,6 +1012,7 @@
             "from_the_owner": [
               "Landlord's move-in confirmation (a rental contract does not replace it)"
             ],
+            "owner_state": "The owner named in the listing does not know this flat.",
             "deadline_text": "Register within two weeks of moving in. Late or missing registration is an administrative offence with a fine of up to EUR 1,000.",
             "last_day": null,
             "checked": "2026-12-02",
@@ -882,24 +1021,24 @@
               "https://service.berlin.de/dienstleistung/120686/"
             ]
           },
-          "rests_on": "the recorded answer of Ankommen's tool get_requirements for this case: \"Meldeschein (Anmeldeformular)\", \"Nationalpass oder Passersatzpapiere, ggf. zusammen mit dem eAT\", \"Wohnungsgeberbestätigung (Einzugsbestätigung des Wohnungsgebers)\"; deadline \"Register within two weeks of moving in.\" What \"From the owner\" says on WS-102 is open: part K names three states (signs it, does not, not asked yet), and none is \"does not know this flat\"",
+          "rests_on": "the recorded answer of Ankommen's tool get_requirements: \"Meldeschein (Anmeldeformular)\", \"Nationalpass oder Passersatzpapiere, ggf. zusammen mit dem eAT\", \"Wohnungsgeberbestätigung (Einzugsbestätigung des Wohnungsgebers)\"; deadline \"Register within two weeks of moving in.\" It was recorded with the activity \"employee\"; the papers depend on the group alone, so they are the same for \"other\". What \"From the owner\" says on WS-102 is the fourth state, which Quân named on 31 December 2026: \"The owner named in the listing does not know this flat.\"",
           "where": [
             ".claude/worktrees/_preview-keep/phase/probe-k.md, lines 32, 41 and 51",
             ".claude/worktrees/_preview-keep/phase/scratch/probe_k.json (first entry, tool)",
-            "the repository holds no recorded fixture of this tool; the recorded answer stands in expected_table.json under ankommen_tool_recorded"
+            "the repository holds no recorded fixture of this tool; the recorded answer stands in expected_table.json under ankommen_tool_recorded",
+            ".claude/worktrees/_preview-keep/phase/probe-k.md:27 (the activity changes nothing for the papers)",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:123 (his ruling \"K is made smaller\")",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:116 (his ruling)"
           ],
-          "rule": "id pending (part K); id pending (part J); today's BH-227 for the two fields that go to Ankommen",
-          "status": "expected",
-          "open_field": {
-            "owner_state": "part K names three states (signs it, does not, not asked yet); none is \"does not know this flat\""
-          }
+          "rule": "BH-238 (three buttons, nothing chosen beforehand), BH-239 (what goes to Ankommen: the group, and \"other\" for the job), BH-240 (the checklist from Ankommen's tool, and what \"From the owner\" says), BH-228. The other drafter of this round (5a) rewrites these under the same ids",
+          "status": "expected"
         }
       ],
       "F6": [
         {
           "id": "WS-102.F6.bar",
           "title": "The bar and the official range",
-          "result": "bar 690 € a month · official range 437 to 1,271 € · inside · Berliner Mietspiegel 2026, data of 1 September 2025",
+          "result": "bar 690 € a month · official range 437 to 1,271 € · inside · Berliner Mietspiegel 2026, data of 1 September 2025 · on the page: \"inside the official range\", with no green sign and no praise beside it",
           "expect": {
             "bar": {
               "eur_month": 690
@@ -914,7 +1053,10 @@
                 "date": "2025-09-01",
                 "position": "inside"
               }
-            ]
+            ],
+            "page_says": "inside the official range",
+            "page_no_green_sign": true,
+            "page_no_praise": true
           },
           "figure": {
             "rent_check_says": "The asked rent can be inside the official range, or up to 29 € a month below its bottom. What is still unknown decides."
@@ -925,7 +1067,7 @@
             "sites/flatwing/data/baked/sample_rent.js:7",
             "sites/flatwing/js/rent_agent.js:99"
           ],
-          "rule": "BH-230 (bar and mark), BH-231 (position), BH-330 (the city's years)",
+          "rule": "BH-230 (bar and mark), BH-231 (position), BH-330 (the city's years); the page's words for a rent: BH-315, as the other drafter of this round (5a) writes them",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_rent.mjs -> table_rent.out"
         },
@@ -956,15 +1098,17 @@
         "Invented sample. This flat does not exist."
       ],
       "pasted_reply": {
-        "text": "Bitte senden Sie mir vor der Besichtigung eine Ausweiskopie.",
+        "text": "Haustiere sind kein Problem. Bitte senden Sie mir vorab eine Ausweiskopie.",
         "invented": true,
-        "marked": "Invented reply. Nobody wrote this."
+        "marked": "Invented reply. Nobody wrote this.",
+        "answers": "Pets allowed?",
+        "asks_for": "id_copy"
       },
       "F1": [
         {
           "id": "WS-103.F1.rent",
           "title": "\"Kaltmiete: 450 €\"",
-          "result": "rent · fits · 450 € is inside the official range of 374 to 458 € · Berliner Mietspiegel 2026, data of 1 September 2025",
+          "result": "rent · fits · 450 € is inside the official range of 374 to 458 € · Berliner Mietspiegel 2026, data of 1 September 2025 · on the page: \"inside the official range\"",
           "expect": {
             "quote": "Kaltmiete: 450 €",
             "kind": "rent",
@@ -972,7 +1116,8 @@
             "result": "fits",
             "source": "Berliner Mietspiegel 2026",
             "date": "2025-09-01",
-            "pinned": true
+            "pinned": true,
+            "page_says": "inside the official range"
           },
           "figure": {
             "asked": 450,
@@ -986,83 +1131,143 @@
             "sites/flatwing/js/flats.js:62",
             "sites/flatwing/data/baked/sample_rent.js:8"
           ],
-          "rule": "BH-180; the rule itself stands in docs/agent/CONTRACTS.md:310 and has no BH id of its own",
+          "rule": "BH-180; BH-336 (a rent with no rent limit, held against the official range); the page's words for a rent: BH-281, as the other drafter of this round (5a) writes them",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_rent.mjs -> table_rent.out"
         },
         {
           "id": "WS-103.F1.size",
           "title": "\"Wohnfläche: 72 m²\"",
-          "result": "open",
+          "result": "size · ask · the sample's plan has no scale from printed dimensions or from a scale bar, so the size is not compared",
           "expect": {
             "quote": "Wohnfläche: 72 m²",
             "kind": "size",
-            "place": "flat"
-          },
-          "rests_on": "\"Wohnfläche: 72 m²\" in the listing",
-          "where": [
-            "sites/flatwing/js/ui/samples.js:11"
-          ],
-          "rule": "none found",
-          "status": "open",
-          "open": "No behaviour says how a size claim is held against the plan. The plan that lane check gets is { rooms, all_rooms_read } and holds no area (CONTRACTS.md line 315).",
-          "seen_today": "the rooms of the sample's plan add up to 71.9 m² (rooms listed in table_city.out; the sum is by hand)"
-        },
-        {
-          "id": "WS-103.F1.rooms",
-          "title": "\"Zimmer: 4\"",
-          "result": "open",
-          "expect": {
-            "quote": "Zimmer: 4",
-            "kind": "rooms",
-            "place": "flat"
-          },
-          "rests_on": "\"Zimmer: 4\" in the listing",
-          "where": [
-            "sites/flatwing/js/ui/samples.js:11"
-          ],
-          "rule": "none found",
-          "status": "open",
-          "open": "BH-182 gives the rule, but nothing says how the page counts the rooms of a sample's plan, or whether a sample's plan counts as all rooms read. The plan lists kitchen, bath and halls as rooms too.",
-          "seen_today": "the sample's plan: Bedroom, Storage, Room 3, Living room, Bath, Hall, Room 2 (table_city.out)"
-        },
-        {
-          "id": "WS-103.F1.floor",
-          "title": "\"Etage: 12. OG\"",
-          "result": "floor · ask · the page holds no number of floors for this house",
-          "expect": {
-            "quote": "Etage: 12. OG",
-            "kind": "floor",
             "place": "flat",
             "result": "ask",
             "pinned": true
           },
-          "rests_on": "\"Etage: 12. OG\" in the listing; the page holds the register's floors for WS-102 only",
+          "figure": {
+            "listed": 72,
+            "plan_area": 71.9,
+            "plan_scale": null
+          },
+          "rests_on": "\"Wohnfläche: 72 m²\" in the listing; the sample's plan, whose reading names no scale (its rooms add up to 71.9 m²)",
           "where": [
             "sites/flatwing/js/ui/samples.js:11",
-            "sites/flatwing/js/ui/samples.js:13"
+            "sites/flatwing/js/ui/plan.js:26",
+            "sites/flatwing/js/marzahn_flat.js:13",
+            "packages/plan-reader/to_flat.js:26 (scale \"size\")",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:112 (his ruling)"
           ],
-          "rule": "BH-184 (nothing to hold against it means ask); BH-181 names the register as what a floor is held against",
+          "rule": "BH-332 (a size is compared only when the plan's scale comes from printed dimensions or a scale bar); BH-335 (the plan that lane check gets)",
           "status": "computed",
-          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_city.mjs -> table_city.out"
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out",
+          "note": "Quân's ruling of 31 December 2026: \"ask\" on all three samples. The claim was held against nothing, so it has no source and no date."
+        },
+        {
+          "id": "WS-103.F1.rooms",
+          "title": "\"Zimmer: 4\"",
+          "result": "rooms · fits · the sample's plan has 4 rooms in the German sense (Bedroom, Room 3, Living room, Room 2); the storage room, the bath and the hall do not count · the sample's plan",
+          "expect": {
+            "quote": "Zimmer: 4",
+            "kind": "rooms",
+            "place": "flat",
+            "result": "fits",
+            "source": "the sample's plan",
+            "date": null,
+            "pinned": true
+          },
+          "figure": {
+            "listed": 4,
+            "plan": 4,
+            "counted": [
+              "Bedroom",
+              "Room 3",
+              "Living room",
+              "Room 2"
+            ],
+            "not_counted": [
+              "Storage",
+              "Bath",
+              "Hall"
+            ],
+            "unclear": 0
+          },
+          "rests_on": "\"Zimmer: 4\" in the listing; the rooms of the sample's plan with their names",
+          "where": [
+            "sites/flatwing/js/ui/samples.js:11",
+            "sites/flatwing/js/ui/plan.js:26",
+            "sites/flatwing/js/marzahn_flat.js:13",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:113 (his ruling)"
+          ],
+          "rule": "BH-333 (the rooms in the German sense); BH-335 (the plan that lane check gets); BH-182",
+          "status": "computed",
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out",
+          "note": "A plan has no date: the date is null."
+        },
+        {
+          "id": "WS-103.F1.floor",
+          "title": "\"Etage: 12. OG\"",
+          "result": "floor · fits · 20 floors · the register (Berlin city register of buildings, ALKIS, field aog), read 2026-12-31",
+          "expect": {
+            "quote": "Etage: 12. OG",
+            "kind": "floor",
+            "place": "flat",
+            "result": "fits",
+            "source": "Berlin city register of buildings (ALKIS, field aog)",
+            "date": "2026-12-31",
+            "pinned": true
+          },
+          "figure": {
+            "listed": 12,
+            "register": 20
+          },
+          "rests_on": "\"Etage: 12. OG\" in the listing; the register's 20 floors above ground for this house, read on 31 December 2026",
+          "where": [
+            "sites/flatwing/js/ui/samples.js:11",
+            "sites/flatwing/js/ui/samples.js:13 (the line that work list item D3 replaces)",
+            ".claude/worktrees/_preview-keep/phase/floors.md:20",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:117 (his ruling)"
+          ],
+          "rule": "BH-181",
+          "status": "computed",
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/floors.mjs -> ws103.json (.claude/worktrees/_preview-keep/phase/floors.md); .claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out",
+          "note": "phase/floors.md: the building holds the sample's point and lies under 4 of its 4 roof surfaces. The sample holds the figure as data (work list item D3)."
         },
         {
           "id": "WS-103.F1.heating",
           "title": "\"Fernwärme\"",
-          "result": "open",
+          "result": "heating · fits · the block uses 100% district heating · Berlin heat plan, share of the block's use, no date",
           "expect": {
             "quote": "Fernwärme",
             "kind": "heating",
-            "place": "building"
+            "place": "building",
+            "result": "fits",
+            "source": "Berlin heat plan, share of the block's use",
+            "date": null,
+            "pinned": true
           },
-          "rests_on": "\"Fernwärme\" in the listing",
+          "figure": {
+            "named": "district",
+            "share": 100,
+            "block": {
+              "gas": 0,
+              "district": 100,
+              "oil": 0,
+              "electric": 0
+            },
+            "whole_block_known": true
+          },
+          "rests_on": "\"Fernwärme\" in the listing; the city's heat plan for the block: \"100% district heating\"",
           "where": [
-            "sites/flatwing/js/ui/samples.js:11"
+            "sites/flatwing/js/ui/samples.js:11",
+            "sites/flatwing/js/flats.js:62",
+            "sites/flatwing/js/flats.js:16 (the source, with no date)",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:114 (his ruling)"
           ],
-          "rule": "none found",
-          "status": "open",
-          "open": "No behaviour says how a heating claim is held against the city's heat figure. The contract says only: differs only in a clear case.",
-          "seen_today": "the city's heat plan for the block: \"100% district heating\" (sites/flatwing/js/flats.js:62)"
+          "rule": "BH-334 (the named kind at 95 percent or more: fits)",
+          "status": "computed",
+          "script": ".claude/worktrees/_preview-keep/phase/scratch/table_open.mjs -> table_open.out"
         }
       ],
       "F2": [
@@ -1089,10 +1294,41 @@
             "sites/flatwing/js/ui/views/owner.js:11 to :17 and :77",
             ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:60 (part I)"
           ],
-          "rule": "BH-275, BH-311; id pending (part I)",
+          "rule": "BH-275, BH-311, BH-319 (the view of a flat whose owner has no agent)",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_city.mjs -> table_city.out",
-          "note": "Computed: the four open questions (today's stillOpen). \"Bedroom side\" is not open: the sample's plan answers it. The sentence and the pasted-reply field are part I's words: expected."
+          "note": "Computed: the four open questions (today's stillOpen). \"Bedroom side\" is not open: the sample's plan answers it. The sentence and the pasted-reply field are the words of BH-319: expected."
+        },
+        {
+          "id": "WS-103.F2.reply",
+          "title": "The pasted reply (invented): \"Haustiere sind kein Problem. Bitte senden Sie mir vorab eine Ausweiskopie.\"",
+          "result": "the reply answers \"Pets allowed?\" · the answer stands at its question with \"from the owner's reply\" and the day of the paste · \"Pets allowed?\" leaves \"Check at the viewing\" · the other open questions stay · no request to any owner",
+          "expect": {
+            "text": "Haustiere sind kein Problem. Bitte senden Sie mir vorab eine Ausweiskopie.",
+            "answers": "Pets allowed?",
+            "answer_holds": [
+              "from the owner's reply",
+              "TODAY"
+            ],
+            "list_no_longer_holds": [
+              "Pets allowed?"
+            ],
+            "list_still_holds": [
+              "Really on offer?",
+              "Heating works?"
+            ],
+            "requests_to_an_owner": 0
+          },
+          "rests_on": "the invented reply (this file, pasted_reply): its first sentence, \"Haustiere sind kein Problem.\", answers the pets question, one of the open questions of this sample. Its second sentence is F4's (see F4)",
+          "where": [
+            "sites/flatwing/flows/fixtures/expected_table.json, samples.WS-103.pasted_reply",
+            "sites/flatwing/js/ui/views/owner.js:11 to :17 and :77",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:118 (his ruling)",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:60 (part I)"
+          ],
+          "rule": "BH-320 (a pasted reply fills in what it answers, and the question leaves the list), BH-275, BH-323",
+          "status": "expected",
+          "note": "After the visitor's yes to \"I read: ... Right?\" (BH-011). TODAY is the day of the paste. The word that the page writes for the answer is not held here: BH-320 names none. The question about the Wohnungsgeberbestätigung stays in the list too: this reply does not answer it."
         }
       ],
       "F3": [
@@ -1105,13 +1341,13 @@
             "claims_that_differ": 0,
             "requests_to_an_owner": 0
           },
-          "rests_on": "the rent claim fits and the floor claim says ask (F1 above). The three open lines of F1 are not held here",
+          "rests_on": "the rent, the rooms, the floor and the heating claim fit, and the size claim says \"ask\" (F1 above)",
           "where": [
             "sites/flatwing/js/ui/samples.js:11"
           ],
-          "rule": "BH-285 (only at a claim that differs); id pending (part I)",
+          "rule": "BH-285 (only at a claim that differs); BH-321 (on a flat whose owner has no agent the question itself stands in its place)",
           "status": "expected",
-          "note": "Part I says: at a claim that differs, the question itself stands in place of \"Clear this up\". No sample shows that: see the report."
+          "note": "BH-321 says: at a claim that differs, the question itself stands in place of \"Clear this up\". No sample shows that: its own test holds it."
         }
       ],
       "F4": [
@@ -1132,14 +1368,14 @@
         },
         {
           "id": "WS-103.F4.reply",
-          "title": "A pasted reply (invented): \"Bitte senden Sie mir vor der Besichtigung eine Ausweiskopie.\"",
+          "title": "A pasted reply (invented): \"Haustiere sind kein Problem. Bitte senden Sie mir vorab eine Ausweiskopie.\"",
           "result": "one line: a copy of the ID · \"Not allowed at a viewing. The guidance names no later stage for it.\" · the guidance (G), page 3 · the flat is not praised · the same with no model · no request to any owner",
           "expect": {
-            "text": "Bitte senden Sie mir vor der Besichtigung eine Ausweiskopie.",
+            "text": "Haustiere sind kein Problem. Bitte senden Sie mir vorab eine Ausweiskopie.",
             "lines": [
               {
                 "thing": "id_copy",
-                "quote": "Bitte senden Sie mir vor der Besichtigung eine Ausweiskopie.",
+                "quote": "Bitte senden Sie mir vorab eine Ausweiskopie.",
                 "answer": "not at viewing",
                 "file": "G",
                 "page": 3,
@@ -1152,16 +1388,17 @@
             "with_no_model": "the same",
             "requests_to_an_owner": 0
           },
-          "rests_on": "the invented reply \"Bitte senden Sie mir vor der Besichtigung eine Ausweiskopie.\" (this file, pasted_reply); the word list's entry \"Ausweiskopie\"; the stage table's row for a copy of the ID",
+          "rests_on": "the invented reply \"Haustiere sind kein Problem. Bitte senden Sie mir vorab eine Ausweiskopie.\" (this file, pasted_reply); its second sentence holds the word list's entry \"Ausweiskopie\"; the stage table's row for a copy of the ID. Its first sentence asks for nothing",
           "where": [
             "sites/flatwing/flows/fixtures/expected_table.json, samples.WS-103.pasted_reply",
             "sites/flatwing/js/tasks/stages.js:40 (branch phase/stage)",
-            "docs/agent/CONTRACTS.md:332 (the sentence)"
+            "docs/agent/CONTRACTS.md:332 (the sentence)",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:118 (his ruling)"
           ],
-          "rule": "BH-221 (a pasted reply), BH-223, BH-225, BH-226, BH-234, BH-313; id pending (part I)",
+          "rule": "BH-221 (a pasted reply), BH-223, BH-225, BH-226, BH-234 (the exact words are the sentence that holds the entry), BH-313, BH-320 (F4 checks every pasted reply)",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_stage.mjs -> table_stage.out",
-          "note": "Computed: the table's answer, file and page. The reply's sentence is invented for this table and marked so."
+          "note": "Computed: the table's answer, file and page. The reply is invented and marked so. Quân named its two sentences on 31 December 2026."
         }
       ],
       "F5": [
@@ -1182,17 +1419,18 @@
             "sites/flatwing/data/directory.json:2 (the one landlord is Lindenhof Homes)",
             ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:72 (part J)"
           ],
-          "rule": "id pending (part J); id pending (part I); it changes BH-314",
+          "rule": "BH-227 (step 1: with no agent the question stands in \"Check at the viewing\"), BH-319 (the entry stands in the section), BH-314",
           "status": "expected"
         },
         {
           "id": "WS-103.F5.step2",
-          "title": "Step 2, \"What papers do I need?\" (invented case: not from the EU, employee, no move-in date)",
-          "result": "Ankommen gets { group: \"non_eu\", activity: \"employee\" } and nothing else · 3 papers · deadline in Ankommen's words, no date · sources, checked 2026-12-02",
+          "title": "Step 2, \"What papers do I need?\" (invented case: not an EU citizen, no move-in date)",
+          "result": "Ankommen gets { group: \"non_eu\", activity: \"other\" } and nothing else: the job is not asked, and the card shows \"other\" · 3 papers · \"From the owner\": not asked yet · deadline in Ankommen's words, no date · sources, checked 2026-12-02",
           "expect": {
+            "button_pressed": "not an EU citizen",
             "sent_to_ankommen": {
               "group": "non_eu",
-              "activity": "employee"
+              "activity": "other"
             },
             "from_you": [
               "Completed and signed registration form (Meldeschein / Anmeldeformular)",
@@ -1210,13 +1448,15 @@
               "https://service.berlin.de/dienstleistung/120686/"
             ]
           },
-          "rests_on": "the recorded answer of Ankommen's tool get_requirements for this case: \"Meldeschein (Anmeldeformular)\", \"Nationalpass oder Passersatzpapiere, ggf. zusammen mit dem eAT\", \"Wohnungsgeberbestätigung (Einzugsbestätigung des Wohnungsgebers)\"; deadline \"Register within two weeks of moving in.\"",
+          "rests_on": "the recorded answer of Ankommen's tool get_requirements: \"Meldeschein (Anmeldeformular)\", \"Nationalpass oder Passersatzpapiere, ggf. zusammen mit dem eAT\", \"Wohnungsgeberbestätigung (Einzugsbestätigung des Wohnungsgebers)\"; deadline \"Register within two weeks of moving in.\" It was recorded with the activity \"employee\"; the papers depend on the group alone, so they are the same for \"other\". On WS-103 no owner can be asked, so \"From the owner\" says \"not asked yet\"",
           "where": [
             ".claude/worktrees/_preview-keep/phase/probe-k.md, lines 32, 41 and 51",
             ".claude/worktrees/_preview-keep/phase/scratch/probe_k.json (first entry, tool)",
-            "the repository holds no recorded fixture of this tool; the recorded answer stands in expected_table.json under ankommen_tool_recorded"
+            "the repository holds no recorded fixture of this tool; the recorded answer stands in expected_table.json under ankommen_tool_recorded",
+            ".claude/worktrees/_preview-keep/phase/probe-k.md:27 (the activity changes nothing for the papers)",
+            ".claude/worktrees/_preview-keep/phase/ANSWERS-3.md:123 (his ruling \"K is made smaller\")"
           ],
-          "rule": "id pending (part K); id pending (part J); today's BH-227 for the two fields that go to Ankommen",
+          "rule": "BH-238 (three buttons, nothing chosen beforehand), BH-239 (what goes to Ankommen: the group, and \"other\" for the job), BH-240 (the checklist from Ankommen's tool, and what \"From the owner\" says), BH-228. The other drafter of this round (5a) rewrites these under the same ids",
           "status": "expected"
         }
       ],
@@ -1224,7 +1464,7 @@
         {
           "id": "WS-103.F6.bar",
           "title": "The bar and the official range",
-          "result": "bar 450 € a month · official range 374 to 458 € · inside · Berliner Mietspiegel 2026, data of 1 September 2025",
+          "result": "bar 450 € a month · official range 374 to 458 € · inside · Berliner Mietspiegel 2026, data of 1 September 2025 · on the page: \"inside the official range\"",
           "expect": {
             "bar": {
               "eur_month": 450
@@ -1239,7 +1479,8 @@
                 "date": "2025-09-01",
                 "position": "inside"
               }
-            ]
+            ],
+            "page_says": "inside the official range"
           },
           "figure": {
             "rent_check_says": "The asked rent is inside the official range."
@@ -1250,7 +1491,7 @@
             "sites/flatwing/data/baked/sample_rent.js:8",
             "sites/flatwing/js/rent_agent.js:99"
           ],
-          "rule": "BH-230 (bar and mark), BH-231 (position), BH-330 (the city's years)",
+          "rule": "BH-230 (bar and mark), BH-231 (position), BH-330 (the city's years); the page's words for a rent: BH-315, as the other drafter of this round (5a) writes them",
           "status": "computed",
           "script": ".claude/worktrees/_preview-keep/phase/scratch/table_rent.mjs -> table_rent.out"
         },
