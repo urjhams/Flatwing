@@ -52,7 +52,7 @@ The official range that is already there plus GUTHMANN's asking rents: the flat'
 
 ## Where the rest is written
 
-- Shapes: `docs/agent/CONTRACTS.md`, "Claim from a listing", "What an owner may ask for, by stage" (with INV-001) and "Owner agent's answer".
+- Shapes: `docs/agent/CONTRACTS.md`, "Claim from a listing", "What an owner may ask for, by stage" (with INV-001) and "Owner agent's answer". Each of the three has lines "Calls" with the modules and functions that the lanes build.
 - Behaviours: `docs/agent/BEHAVIORS.md`, the ids below. A behaviour that is not built stands in `docs/agent/waiting-tests.txt`.
 - Decisions of 31 December 2026: D-061 to D-077 in `docs/agent/DECISIONS.md`.
 
