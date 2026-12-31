@@ -145,7 +145,9 @@ const OCR_WORKER = "/js/vendor/ocr/worker.min.js";
 
 test("BH-253 'wasm-unsafe-eval' stands only in the policy of the OCR worker's own response", () => {
   const all = policies();
-  assert.ok(all[OCR_WORKER]?.["script-src"].includes("'wasm-unsafe-eval'"), `a policy for ${OCR_WORKER}`);
+  assert.deepEqual(all[OCR_WORKER], { "default-src": ["'none'"], "script-src": ["'self'", "'wasm-unsafe-eval'"], "connect-src": ["'self'"], "worker-src": ["'self'"] }, `the whole policy of ${OCR_WORKER}`);
+  const block = read("_headers").split(/^(?=\/)/m).filter((b) => b.split("\n")[0].trim() === OCR_WORKER);
+  assert.equal(block.join("").match(/^\s+Content-Security-Policy:/gm)?.length, 1, "one policy line");
   for (const path of ["/", "/index.html"]) {
     assert.equal(all[path]["script-src"].length, 2);
     assert.equal(all[path]["script-src"][0], "'self'");

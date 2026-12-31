@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createState, listed, found } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
 import { flatView } from "../js/ui/views/flat.js";
-import { action, buttons, LISTING, PORTAL_LINK, words } from "./bh_26_page.mjs";
+import { action, asText, buttons, LISTING, PORTAL_LINK, TAG, words } from "./bh_26_page.mjs";
 
 const rows = () => import("../js/ui/rows.js");
 const rowHtml = async () => (await import("../js/ui/views/rows.js")).rowView;
@@ -38,6 +38,15 @@ test("BH-266 each thing is a row in the box with one line and a remove button th
     assert.deepEqual(after.rows, state.rows.filter((r) => r.id !== gone));
     assert.deepEqual(after.flats, state.flats);
   }
+});
+
+test("BH-266 a row shows a file's name, a link and a street as text, never as markup", async () => {
+  const { putInBox, fileRow } = await rows();
+  const rowView = await rowHtml();
+  const result = { facts: {}, unsure: {}, streets: [], plan: null, why: null };
+  asText(rowView(fileRow(createState(), `${TAG}.pdf`, result).rows[0]), "a file's name");
+  asText(rowView(putInBox(createState(), `${PORTAL_LINK}/${TAG}`, { directory }).rows[0]), "a pasted link");
+  asText(rowView(fileRow(createState(), "file.pdf", { ...result, streets: [TAG] }).rows[0]), "a street");
 });
 
 test("BH-267 a PDF row says what was found, what is missing, or asks which street, and never guesses it", async () => {

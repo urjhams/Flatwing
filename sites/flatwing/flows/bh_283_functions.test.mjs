@@ -6,7 +6,7 @@ import { pageData } from "../agents/site-actions.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { day } from "../js/ui/views/html.js";
-import { action, words } from "./bh_26_page.mjs";
+import { action, asText, standInCard, TAG, words } from "./bh_26_page.mjs";
 
 const view = async (name, fn) => (await import(`../js/ui/views/${name}.js`))[fn];
 const DAY = "2026-12-31";
@@ -26,18 +26,51 @@ test("BH-283 a flat shows its three offered questions with their why, and none s
   assert.doesNotMatch(flatView(state, { questions: () => [] }), /id="offered"|data-offered/);
 });
 
+const LINDENHOF = { name: "Lindenhof Homes", domain: "lindenhof.example" };
+const ANKOMMEN = { name: "Ankommen registration guide", domain: "ankommen-registration.pages.dev" };
+const sample = (id) => createState().flats.find((f) => f.id === id);
+const OWNER_ANSWER = { ref: "WS-101", known: true, answer: "yes if", condition: "you ask us before you bring it", rule: "Ask us before you bring a dog.", by: "Lindenhof Homes", as_of: DAY };
+
 test("BH-284 the owner gets the visitor's own words after his yes", async () => {
   const { askOwner } = await import("../js/ui/ask_owner.js");
-  const flat = createState().flats.find((f) => f.id === "kreuzberg");
   const question = "I have a dog, do they accept it?";
   const got = [];
-  const answer = { ref: "WS-101", known: true, answer: "yes if", condition: "you ask us before you bring it", rule: "Ask us before you bring a dog.", by: "Lindenhof Homes", as_of: DAY };
-  const ask = async (request) => (got.push(request), answer);
-  const card = await askOwner(flat, question, { consent: false, ask });
+  const ask = async (request) => (got.push(request), OWNER_ANSWER);
+  const no = standInCard([false]);
+  const refused = await askOwner(sample("kreuzberg"), question, { consent: no.consent, ask });
+  assert.deepEqual(no.cards, [{ to: LINDENHOF, sends: { domain: "lindenhof.example", ref: "WS-101", question } }]);
   assert.deepEqual(got, [], "nothing is sent before the yes");
-  assert.ok(card.sentence.includes(question));
-  assert.deepEqual(await askOwner(flat, question, { consent: true, ask }), answer);
-  assert.deepEqual(got, [{ domain: "lindenhof.example", ref: "WS-101", question }]);
+  assert.equal(refused.sent, false);
+  assert.match(refused.sentence, /Nothing was sent/);
+  const yes = standInCard();
+  assert.deepEqual(await askOwner(sample("kreuzberg"), question, { consent: yes.consent, ask }), OWNER_ANSWER);
+  assert.deepEqual(got, [yes.cards[0].sends], "what is sent is what the card showed");
+});
+
+test("BH-284 an email address and a phone number in the question do not reach the owner", async () => {
+  const { askOwner } = await import("../js/ui/ask_owner.js");
+  const question = "I have a dog. Write to max@example.org or call 0170 1234567";
+  const got = [];
+  const ask = async (request) => (got.push(request), OWNER_ANSWER);
+  const card = standInCard();
+  await askOwner(sample("kreuzberg"), question, { consent: card.consent, ask });
+  assert.equal(got.length, 1);
+  for (const sent of [card.cards[0].sends.question, JSON.stringify(got)]) assert.doesNotMatch(sent, /max@example\.org|0170 ?1234567/);
+  for (const clean of [() => { throw new Error("broken"); }, (text) => text]) {
+    const none = standInCard();
+    const result = await askOwner(sample("kreuzberg"), question, { consent: none.consent, ask, clean });
+    assert.deepEqual([none.cards.length, got.length], [0, 1], "no card and no request");
+    assert.ok(result.sentence?.trim(), "the page says why");
+  }
+});
+
+test("BH-284 the consent card shows who is asked and exactly what is sent", async () => {
+  const consentCardView = await view("consent_card", "consentCardView");
+  const sends = { domain: "lindenhof.example", ref: "WS-101", question: "Is there a lift?" };
+  const html = consentCardView({ to: LINDENHOF, sends });
+  for (const part of [LINDENHOF.name, LINDENHOF.domain, ...Object.values(sends)]) assert.ok(words(html).includes(part), part);
+  assert.deepEqual([action(html, "consent-yes"), action(html, "consent-no")].map((found) => found.map((b) => b.text)), [["Send it"], ["Do not send"]]);
+  asText(consentCardView({ to: LINDENHOF, sends: { ...sends, question: TAG } }), "a value of sends");
 });
 
 test("BH-284 each kind of owner's answer shows with its rule, name and day", async () => {
@@ -58,6 +91,7 @@ test("BH-284 each kind of owner's answer shows with its rule, name and day", asy
   assert.ok(words(back).includes("How big is your dog?"));
   assert.match(back, /<(input|textarea)\b[^>]*id="owner-reply"/);
   assert.ok(words(ownerAnswerView({ ref: "WS-102", known: false })).includes("Lindenhof does not know this flat"));
+  for (const part of ["rule", "condition", "question", "by"]) asText(ownerAnswerView({ ...base, answer: "yes if", condition: "you ask us first", [part]: TAG }), part);
 });
 
 test("BH-285 Clear this up stands only at a claim that differs, and then both statements stand side by side", async () => {
@@ -68,6 +102,9 @@ test("BH-285 Clear this up stands only at a claim that differs, and then both st
   const fits = flatOf(state, "kreuzberg", { claims: [{ ...claim, result: "fits" }] });
   assert.deepEqual(action(flatView(differs), "clear-up").map((b) => b.text), ["Clear this up"]);
   assert.equal(action(flatView(fits), "clear-up").length, 0);
+  for (const other of [{ source: "your wish" }, { place: "about you" }]) {
+    assert.equal(action(flatView(flatOf(state, "kreuzberg", { claims: [{ ...claim, ...other }] })), "clear-up").length, 0, JSON.stringify(other));
+  }
   const statement = "The house has district heating.";
   const data = "The city's register has district heating for this building.";
   const got = [];
@@ -76,12 +113,38 @@ test("BH-285 Clear this up stands only at a claim that differs, and then both st
     evidenceFor: (c) => ({ quote: c.quote, kind: c.kind, data, source: c.source, date: c.date }),
     whichFits: () => "the owner",
   };
-  const done = await clearUp(differs, "kreuzberg", claim.quote, deps);
-  assert.equal(got[0].ref, "WS-101");
-  assert.deepEqual(got[0].claim, { quote: claim.quote, kind: claim.kind, data, source: claim.source, date: claim.date }, "the owner gets the claim with its evidence");
+  const no = standInCard([false]);
+  const refused = flatView(await clearUp(differs, "kreuzberg", claim.quote, { ...deps, consent: no.consent }));
+  const sends = { ref: "WS-101", claim: { quote: claim.quote, kind: claim.kind, data, source: claim.source, date: claim.date } };
+  assert.deepEqual(no.cards, [{ to: LINDENHOF, sends }], "the card shows the claim with its evidence");
+  assert.deepEqual(got, [], "nothing is sent before the yes");
+  assert.match(words(refused), /Nothing was sent/);
+  assert.equal(action(refused, "clear-up").length, 1, "the button stays at the claim");
+  const yes = standInCard();
+  const done = await clearUp(differs, "kreuzberg", claim.quote, { ...deps, consent: yes.consent });
+  assert.deepEqual(got, [yes.cards[0].sends], "the owner gets what the card showed");
+  assert.deepEqual(got[0], sends);
   const html = flatView(done).match(/<section[^>]*data-statements[\s\S]*?<\/section>/)?.[0] ?? "";
   for (const part of [claim.quote, claim.source, day(claim.date), statement, "Lindenhof Homes", day(DAY)]) assert.ok(words(html).includes(part), part);
   assert.match(words(html.match(/<p class="fits"[\s\S]*?<\/p>/)?.[0] ?? ""), /\bowner\b/i, "one line says which one the data fits");
+  const marked = await clearUp(differs, "kreuzberg", claim.quote, { ...deps, consent: standInCard().consent, ask: async () => ({ ref: "WS-101", known: true, statement: TAG, kind: "heating", by: "Lindenhof Homes", as_of: DAY }) });
+  asText(flatView(marked), "the owner's statement");
+});
+
+test("BH-285 nothing is sent for a claim without evidence, and a phone number in a quote is not sent", async () => {
+  const { clearUp } = await import("../js/ui/clear_up.js");
+  const claim = { quote: "Gas-Etagenheizung, Tel. 0170 1234567", kind: "heating", place: "building", result: "differs", source: "Berlin city register", date: "2026-12-22" };
+  const state = flatOf(createState(), "kreuzberg", { claims: [claim] });
+  const got = [];
+  const ask = async (request) => (got.push(request), { ref: "WS-101", known: false });
+  const none = standInCard();
+  await clearUp(state, "kreuzberg", claim.quote, { consent: none.consent, ask, evidenceFor: () => null, whichFits: () => "not known" });
+  assert.deepEqual([none.cards, got], [[], []]);
+  const card = standInCard();
+  await clearUp(state, "kreuzberg", claim.quote, { consent: card.consent, ask, evidenceFor: (c) => ({ quote: c.quote, kind: c.kind, data: "The city's register has district heating.", source: c.source, date: c.date }), whichFits: () => "not known" });
+  assert.match(card.cards[0].sends.claim.quote, /Gas-Etagenheizung/);
+  assert.doesNotMatch(JSON.stringify([card.cards[0].sends, got]), /0170 ?1234567/);
+  assert.deepEqual(got, [card.cards[0].sends]);
 });
 
 test("BH-285 for WS-102 the result is that Lindenhof does not know this flat, with no contradiction", async () => {
@@ -89,6 +152,7 @@ test("BH-285 for WS-102 the result is that Lindenhof does not know this flat, wi
   const claim = { quote: "Etage: 5. OG", kind: "floor", place: "flat", result: "differs", source: "Berlin city register", date: "2026-12-22" };
   const state = flatOf(createState(), "karlshorst", { claims: [claim] });
   const done = await clearUp(state, "karlshorst", claim.quote, {
+    consent: standInCard().consent,
     ask: async () => ({ ref: "WS-102", known: false }),
     evidenceFor: (c) => ({ quote: c.quote, kind: c.kind, data: "The city's register has 3 floors for this building.", source: c.source, date: c.date }),
     whichFits: () => assert.fail("nothing is compared"),
@@ -141,22 +205,45 @@ test("BH-287 can I register here shows the owner's part, then Ankommen's papers 
   assert.ok(alone.includes(owner.rule));
   assert.match(alone, /Ankommen did not answer/);
   assert.doesNotMatch(alone, /Passport/);
+  asText(registerView({ owner: { ...owner, rule: TAG }, guide }), "the rule");
+  asText(registerView({ owner, guide: { ...guide, documents: [{ en: TAG, de: TAG }] } }), "a paper");
 });
 
 test("BH-287 no site is asked before the visitor's yes", async () => {
   const { askRegister } = await import("../js/ui/ask_register.js");
-  const flat = createState().flats.find((f) => f.id === "kreuzberg");
-  const asked = [];
-  const sites = {
-    askOwner: async ({ ref }) => (asked.push(`owner ${ref}`), { answer: "yes", rule: "We sign the Wohnungsgeberbestätigung.", by: "Lindenhof Homes", as_of: DAY }),
-    askGuide: async () => (asked.push("guide"), { documents: [], sources: [] }),
-  };
   const choice = { group: "non_eu", activity: "employee" };
-  const card = await askRegister(flat, { ...choice, consent: false }, sites);
-  assert.deepEqual(asked, [], "nothing is sent before the yes");
-  assert.ok(card.sentence, "the card says what will be asked");
-  await askRegister(flat, { ...choice, consent: true }, sites);
-  assert.deepEqual(asked, ["owner WS-101", "guide"]);
+  const run = async (answers) => {
+    const log = [], got = {};
+    const card = standInCard(answers, log);
+    const owner = { answer: "yes", rule: "We sign the Wohnungsgeberbestätigung.", by: "Lindenhof Homes", as_of: DAY };
+    const result = await askRegister(sample("kreuzberg"), choice, {
+      consent: card.consent,
+      askOwner: async (request) => (log.push("owner"), (got.owner = request), owner),
+      askGuide: async (request) => (log.push("guide"), (got.guide = request), { documents: [], sources: [] }),
+    });
+    return { log, got, result, cards: card.cards, owner };
+  };
+
+  const both = await run([]);
+  assert.deepEqual(both.log, ["card Lindenhof Homes", "owner", "card Ankommen registration guide", "guide"]);
+  assert.deepEqual(both.cards.map((c) => c.to), [LINDENHOF, ANKOMMEN]);
+  assert.deepEqual(Object.keys(both.got.owner).sort(), ["question", "ref"], "no group and no activity");
+  assert.equal(both.got.owner.ref, "WS-101");
+  assert.match(both.got.owner.question, /Wohnungsgeberbestätigung/);
+  assert.deepEqual(both.got.owner, both.cards[0].sends);
+  assert.deepEqual(both.got.guide, choice, "no reference of the flat");
+  assert.deepEqual(both.got.guide, both.cards[1].sends);
+
+  const first = await run([false]);
+  assert.deepEqual(first.log, ["card Lindenhof Homes"], "nothing is called and there is no second card");
+  assert.equal(first.result.sent, false);
+  assert.match(first.result.sentence, /Nothing was sent/);
+
+  const second = await run([true, false]);
+  assert.deepEqual(second.log, ["card Lindenhof Homes", "owner", "card Ankommen registration guide"]);
+  assert.deepEqual([second.result.owner, second.result.guide], [second.owner, null]);
+  assert.match(second.result.said, /Ankommen/);
+  assert.match(second.result.said, /not asked/);
 });
 
 test("BH-288 the rent bar stands between two marks with source and date, and a missing mark is not known", async () => {
