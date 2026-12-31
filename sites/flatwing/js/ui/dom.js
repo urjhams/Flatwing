@@ -1105,7 +1105,6 @@ document.addEventListener("scroll", (event) => {
   const { target } = event;
   answers.touched({ type: "scroll", target });
   if (target.classList?.contains("page")) moreBelow();
-  if (target.id === "land") placeTip();
   if (target.classList?.contains("run")) fadeRun();
   if (target.classList?.contains("qrow")) fadeAbout();
   if (target.getAttribute?.("aria-label") === QUESTIONS) fadeAsks();

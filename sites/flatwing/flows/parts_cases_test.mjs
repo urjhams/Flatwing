@@ -307,7 +307,7 @@ function outside(title, where, set) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
       await page.load();
       await sleep(500);
-      if (where === "#land") await page.run(() => document.querySelectorAll("#land details").forEach((d) => { d.open = d.id === "key-line" || Boolean(d.querySelector("#key-line")); }));
+      if (where === "#land") await page.run(() => document.querySelectorAll("#land details").forEach((d) => { d.open = d.id === "more"; }));
       if (set) {
         await page.run(set, await page.run(ADD, LISTING, false));
         await sleep(600);
@@ -460,4 +460,45 @@ test("1280 x 800, Night noise, the second wall card pressed: each dB has the col
   assert.equal(seen.cards, 2, "two wall cards");
   assert.deepEqual(page.errors, [], "no script errors");
   assert.deepEqual(seen.off, []);
+});
+
+/** The start page with its rows: three are the samples, five add a portal link and a typed address. */
+const ROWS = (count) => Promise.all([import("/agents/page_link.js"), import("/js/ui/rows.js")]).then(([{ page }, rows]) => {
+  let state = count >= 3 ? rows.addSamples(page.get()) : page.get();
+  if (count === 5) state = rows.putInBox(state, "https://www.immowelt.de/expose/2ab3c4d");
+  if (count === 1 || count === 5) state = rows.putInBox(state, "Karl-Marx-Allee 90, 10243 Berlin");
+  page.update(state);
+});
+/** What the audit of a part outside a panel does not look at: the size of the text. */
+const TEXT = () => {
+  const wrong = [], walk = document.createTreeWalker(document.querySelector("#land"), NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const e = n.parentElement;
+    if (n.data.trim() && !e.closest("svg, .vh") && e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) < 14) wrong.push("text of " + getComputedStyle(e).fontSize + ": " + n.data.trim().slice(0, 30));
+  }
+  for (const e of document.querySelectorAll("#land textarea, #land input:not([type=file])")) if (e.checkVisibility() && getComputedStyle(e).fontSize !== "17px") wrong.push("a field with " + getComputedStyle(e).fontSize + " text: #" + e.id);
+  return wrong;
+};
+
+// BH-278
+for (const [width, height] of SIZES) atSize(width === 320, () => {
+  for (const rows of [0, 1, 5]) {
+    test(width + " x " + height + ", the start page with " + rows + " rows: the page's own parts", LIMIT, async (t) => {
+      if (!chrome) return void t.skip(cannot);
+      const page = await openPage(chrome, ROOT, { size: width < 860 ? "390" : "1280", less: true });
+      t.after(() => page.close());
+      await page.send("Emulation.setTouchEmulationEnabled", { enabled: width < 860 });
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
+      await page.load();
+      await sleep(500);
+      await page.run(ROWS, rows);
+      await sleep(400);
+      assert.equal(await page.run(() => document.querySelectorAll("#land .row").length), rows);
+      const faults = [...await page.run(AUDIT, "#land"), ...await page.run(TEXT)];
+      await page.run(() => { document.querySelector("#more").open = true; });
+      faults.push(...[...await page.run(AUDIT, "#land"), ...await page.run(TEXT)].map((f) => "More open: " + f));
+      assert.deepEqual(page.errors, [], "no script errors");
+      assert.equal(faults.length, 0, faults.length + " faults:\n" + faults.join("\n"));
+    });
+  }
 });

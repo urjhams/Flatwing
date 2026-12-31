@@ -437,6 +437,7 @@ export const SCENES = {
     report("All flats > Forget everything", await page.run(brand));
     await page.run(SETUP, null, 50);
     await page.run(SHOW, null, null);
+    await page.press("#more > summary");
     await page.press('#land [data-action="keep-forget"]');
     await page.press('#land [data-action="keep-forget-yes"]', { wait: 900 });
     report("the start > Forget everything", await page.run(brand));
