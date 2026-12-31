@@ -80,7 +80,7 @@ test("a graphics card that never says it is ready gets 3 seconds, then the pictu
 });
 
 // BH-002
-// changed by the order of 31 December 2026 (D-078): the first flight takes about 4 s, the one between two buildings 2.2 s.
+// changed by the order of 31 December 2026 (D-078, D-120): the first flight takes about 3 s, the one between two buildings 2.2 s.
 test("the first flight from the night city to the house by day, then a flight between two flats, each in its time", async () => {
   const { page, world, heard } = await openWorld(flats(), { cross: true }); await page.play(3000);
   assert.deepEqual([heard.labels, world.busy], [[], false], "the start page has no names, and stands still");
@@ -99,9 +99,9 @@ test("a name stands over its place on the screen", async () => {
   assert.ok(label.left > 100 && label.left < 290 && label.top > 0 && label.top < 422, "over the house, in the middle of the phone");
 });
 
-// changed by the order of 31 December 2026 (D-078): the haze may hide the change of building, for 0.2 s at most.
+// changed by the order of 31 December 2026 (D-120): the house changes inside the haze, hidden for 0.4 s at most.
 // BH-094
-test("the first picture comes out of the haze, and on a flight to another building the haze hides the house for 0.2 s at most", async () => {
+test("the first picture comes out of the haze, and on a flight to another building the house changes inside the haze, hidden for 0.4 s at most", async () => {
   const { page, world } = await openWorld(flats(), { cross: true }), far = () => page.scene.fog.far, dist = shot("land", A, screenOf({ width: 390, height: 844 })).dist;
   near(far(), fogAt(0, dist, 1).far, "in the haze"); await page.play(2500); near(far(), fogAt(0, dist, 0).far, "out of it");
   world.flyTo("a"); await page.play(3000);
@@ -110,7 +110,7 @@ test("the first picture comes out of the haze, and on a flight to another buildi
   let hidden = 0;
   for (let i = 0; i < 200; i++) { await page.frame(16); if (!world.shows("a") && !world.shows("b")) hidden += 16; }
   assert.equal(world.shows("b"), true, "and then the new one");
-  assert.ok(hidden <= 200, `the haze hides the house for ${hidden} ms`);
+  assert.ok(hidden > 100 && hidden <= 400, `the haze hides the house for ${hidden} ms`);
 });
 
 test("another flight takes over: the first one answers false", async () => {

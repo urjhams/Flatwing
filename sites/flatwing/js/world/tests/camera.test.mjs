@@ -41,10 +41,10 @@ test("every layer has its view", () => {
   assert.deepEqual(LAYER_VIEW, { night: "house", sun: "sun", rooms: "flat", work: "work", food: "near", kids: "near", green: "near", safety: "area", money: "stack", ghost: "stack" });
 });
 
-// changed by the order of 31 December 2026 (D-078): between two buildings about 2.2 s, the first flight about 4 s; all else as D-040.
+// changed by the order of 31 December 2026 (D-078, D-120): between two buildings about 2.2 s, the first flight about 3 s; all else as D-040.
 // BH-002, BH-023, BH-095
-test("a change of screen takes about 0.4 s, a long flight at most 0.8 s, between two buildings 2.2 s, the first flight about 4 s", () => {
-  for (const key of ["arriveHere", "arriveThere"]) assert.ok(TIMES[key] >= 3600 && TIMES[key] <= 4400, `${key}, the first flight: ${TIMES[key]}`);
+test("a change of screen takes about 0.4 s, a long flight at most 0.8 s, between two buildings 2.2 s, the first flight about 3 s", () => {
+  for (const key of ["arriveHere", "arriveThere"]) assert.ok(TIMES[key] >= 2700 && TIMES[key] <= 3300, `${key}, the first flight: ${TIMES[key]}`);
   assert.ok(TIMES.land >= 300 && TIMES.land <= 800, `land: ${TIMES.land}`);
   assert.equal(TIMES.between, 2200);
   for (const key of ["look", "layer", "city", "close", "settle", "plan", "sheet", "sky"]) assert.ok(TIMES[key] >= 300 && TIMES[key] <= 500, `${key}: ${TIMES[key]}`);
@@ -106,9 +106,9 @@ test("a tap makes the flight faster, together with the turn to day", async () =>
   assert.equal(end.day, 1);
 });
 
-// changed by the order of 31 December 2026 (D-078): the old flight's path, about 2.2 s, haze may hide the change of house.
+// changed by the orders of 31 December 2026 (D-078, D-120): the old flight's path, about 2.2 s, the house changes inside the haze.
 // BH-094, BH-095
-test("a flight between two buildings takes 2.2 s, the next house comes under way, and the haze covers it for 0.2 s at most, also at 1.8 and 2.6 s", async () => {
+test("a flight between two buildings takes 2.2 s, the next house comes under way, inside a haze that closes and opens in about 0.45 s and hides it for 0.4 s at most, also at 1.8 and 2.6 s", async () => {
   for (const [from, to] of [["kreuzberg", "marzahn"], ["marzahn", "karlshorst"], ["karlshorst", "kreuzberg"]]) for (const ms of [undefined, 1800, 2600]) {
     const start = phone("house", from), end = phone("house", to), camera = createCamera({ state: { ...start, day: 1 } }), swaps = [], takes = ms ?? 2200, what = `${from} to ${to} in ${takes}`;
     camera.tick(0);
@@ -121,7 +121,17 @@ test("a flight between two buildings takes 2.2 s, the next house comes under way
     assert.deepEqual(swaps.map(([id]) => id), [to]);
     assert.ok(swaps[0][1] >= takes * 0.27 && swaps[0][1] <= takes * 0.6, `${what}: the change at ${swaps[0][1]} ms`);
     const hidden = seen.reduce((sum, s, i) => sum + (i && s.haze >= 0.5 ? s.t - seen[i - 1].t : 0), 0);
-    assert.ok(hidden <= 200, `${what}: the haze hides the house for ${hidden} ms`);
+    assert.ok(hidden <= 400, `${what}: the haze hides the house for ${hidden} ms`);
+    // the haze of the first picture with the new house
+    const full = seen.findIndex((s) => s.t >= swaps[0][1]);
+    assert.ok(seen[full].haze >= 0.99, `${what}: the house changes at haze ${seen[full].haze}`);
+    /** When the haze crosses this value, between two frames. */
+    const crosses = (value, up) => { for (let i = 1; i < seen.length; i++) { const [a, b] = [seen[i - 1], seen[i]]; if (up ? a.haze < value && b.haze >= value : a.haze > value && b.haze <= value) return a.t + (b.t - a.t) * (value - a.haze) / (b.haze - a.haze); } return NaN; };
+    const closes = crosses(0.95, true) - crosses(0.05, true), opens = crosses(0.05, false) - crosses(0.95, false);
+    assert.ok(closes >= 350 && closes <= 550, `${what}: the haze closes in ${Math.round(closes)} ms`);
+    assert.ok(opens >= 350 && opens <= 550, `${what}: the haze opens in ${Math.round(opens)} ms`);
+    // no step: a smootherstep over 0.45 s is at its steepest 1.875 / 450 a millisecond
+    for (let i = 1; i < seen.length; i++) assert.ok(Math.abs(seen[i].haze - seen[i - 1].haze) <= (1.875 * (seen[i].t - seen[i - 1].t)) / 450 + 0.008, `${what}: the haze steps at ${seen[i].t} ms`);
   }
 });
 
@@ -131,6 +141,8 @@ test("the path between two buildings: leave 250 m towards the next one, rise to 
     const a = { ...phone("house", from), haze: 0 }, b = { ...phone("house", to), haze: 0 }, [east, north] = towards(HOMES[from], HOMES[to]);
     const at = (k) => flightThere(k, a, b, [east, north]), top = Math.max(430, a.dist * 1.05), what = from + " to " + to;
     const left = at(SWAP - 1e-6), comes = at(SWAP);
+    assert.ok(left.haze >= 0.99 && comes.haze >= 0.99, `${what}: full haze where the house changes, ${left.haze} and ${comes.haze}`);
+    assert.deepEqual([at(0).haze, at(1).haze], [0, 0], what + ": clear at both ends");
     near(left.lx, a.lx + east * 250, what + ": leave, east", 3); near(left.lz, a.lz - north * 250, what + ": leave, south", 3);
     near(comes.lx, b.lx - east * 310, what + ": arrive, east", 3); near(comes.lz, b.lz + north * 310, what + ": arrive, south", 3);
     for (const s of [left, comes]) { assert.ok(s.dist >= top - 3, `${what}: ${s.dist} m at the highest point, at least ${top}`); near(s.pitch, 0.42, what + ": pitch", 0.01); }
@@ -179,7 +191,7 @@ test("only the last view asked for counts, and a new flight forgets it", async (
   near(camera.state.dist, phone("house", "kreuzberg").dist, "the new flight's own end");
 });
 
-// changed by the orders of 28 and 31 December 2026 (D-058, D-078): it does not wait inside a haze, the old picture moves on.
+// changed by the orders of 28 and 31 December 2026 (D-058, D-078, D-120): it does not wait inside a haze, the old picture moves on.
 // BH-097
 test("a house that is not built yet: no haze, the camera moves on very slowly, and goes on when it stands", async () => {
   const start = phone("house", "kreuzberg"), end = phone("house", "marzahn"), camera = createCamera({ state: { ...start, day: 1 } }), shown = [];
@@ -188,15 +200,17 @@ test("a house that is not built yet: no haze, the camera moves on very slowly, a
   const landed = camera.fly({ from: HOMES.kreuzberg, to: HOMES.marzahn, target: end, ready: () => built, onHouse: (h) => shown.push(h.id) });
   const wait = play(camera, 4000);
   assert.deepEqual([shown, camera.flying], [[], true]);
-  assert.ok(wait.every((s) => s.haze === 0), "haze while it waits");
+  assert.ok(wait.every((s) => s.haze < 0.05), "haze while it waits");
   const moved = (a, b) => ["dist", "lx", "lz", "yaw", "pitch"].reduce((sum, key) => sum + gap(a, b, key), 0);
   const at = (ms) => wait.find((s) => s.t >= ms);
   for (let ms = 500; ms < 3800; ms += 200) assert.ok(moved(at(ms), at(ms + 200)) > 0.001, `frozen at ${ms} ms`);
   assert.ok(moved(at(2000), at(3000)) < moved(at(300), at(900)) / 3, "very slowly");
   built = true;
-  play(camera, 2200, { from: 4020 });
+  let changed = null; // the haze of the first picture with the new house
+  play(camera, 2200, { from: 4020, each: (t, c) => { if (shown.length) changed ??= c.state.haze; } });
   assert.equal(await landed, true);
   assert.deepEqual(shown, ["marzahn"]);
+  assert.ok(changed >= 0.99, "the house changes at haze " + changed);
   near(camera.state.dist, end.dist, "end");
 });
 

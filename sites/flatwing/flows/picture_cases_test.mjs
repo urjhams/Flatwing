@@ -453,8 +453,8 @@ test("pressed by hand: the light button darkens the flat and lights it again, an
 /* ---------- how long a change takes, in the real 3D world ---------- */
 
 /** About 0.4 s for a change of screen, and up to 0.8 s for a long camera flight. A frame of the stand is 20 ms.
- * The first flight from the start page takes about 4 s (BH-002, D-078). */
-const CHANGE = 500, FLIGHT = 850, FIRST = [3600, 4450];
+ * The first flight from the start page takes about 3 s (BH-002, D-078, D-120). */
+const CHANGE = 500, FLIGHT = 850, FIRST = [2700, 3350];
 const square = (x, y, r) => [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
 /** An invented house, 5 floors high, with two others beside it. */
 const invent = (id, east) => houseFrom({ id, centre: [east, 0], outline: [[east - 10, -6], [east + 10, -6], [east + 10, 6], [east - 10, 6]], floors: 5, floor: 2, street: [0, -1],
@@ -492,15 +492,15 @@ async function change(page, act, ms) {
 }
 
 // BH-002, BH-023
-test("the first flight from the night city takes about 4 s, to the house that stands there and to another one", LIMIT, async (t) => {
+test("the first flight from the night city takes about 3 s, to the house that stands there and to another one", LIMIT, async (t) => {
   for (const id of ["a", "b"]) {
     const { page, world, heard } = await stage(t);
     let landed = null;
     world.flyTo(id).then((yes) => (landed = yes));
     await page.play(FIRST[0], 20);
-    assert.equal(landed, null, "to " + id + ": still on its way after 3.6 s");
+    assert.equal(landed, null, "to " + id + ": still on its way after 2.7 s");
     await page.play(FIRST[1] - FIRST[0], 20);
-    assert.equal(landed, true, "to " + id + ": landed after about 4 s");
+    assert.equal(landed, true, "to " + id + ": landed after about 3 s");
     assert.equal(heard.sky.at(-1).night, false, "and the day is there");
   }
 });
@@ -567,14 +567,30 @@ test("back to the start page the camera is there after at most 0.8 s, and it is 
   assert.equal(sky.night, true);
 });
 
+/** A flight from the flat map to "b": when the house is drawn, and when it lands. */
+async function fromMap(page, world) {
+  const got = { told: false, landed: null };
+  world.flyTo("b", { map: () => ({ at: [0, 0], scale: 2, x: 195, y: 250 }), onHouse: () => (got.told = true) }).then((yes) => (got.landed = yes));
+  await page.until(() => got.told, 600, 20);
+  return got;
+}
+
 // BH-023
-test("the flight from the flat map down to the house takes at most 0.8 s, after the map's fade of 0.4 s", LIMIT, async (t) => {
-  const { page, world } = await stage(t);
-  let told = false, landed = null;
-  world.flyTo("b", { map: () => ({ at: [0, 0], scale: 2, x: 195, y: 250 }), onHouse: () => (told = true) }).then((yes) => (landed = yes));
-  await page.until(() => told, 600, 20);
+test("at any other time than out of the start page, the flight from the flat map down to the house takes at most 0.8 s, after the map's fade of 0.4 s", LIMIT, async (t) => {
+  const { page, world } = await atHouse(t);
+  const got = await fromMap(page, world);
   await page.play(400 + FLIGHT, 20); // the camera stands while the page fades its map out, then goes down
-  assert.equal(landed, true);
+  assert.equal(got.landed, true);
+});
+
+// BH-002
+test("out of the start page, the flight from the flat map down to the house takes about 3 s, after the map's fade of 0.4 s", LIMIT, async (t) => {
+  const { page, world } = await stage(t);
+  const got = await fromMap(page, world);
+  await page.play(400 + FIRST[0], 20);
+  assert.equal(got.landed, null, "still on its way after 2.7 s");
+  await page.play(FIRST[1] - FIRST[0], 20);
+  assert.equal(got.landed, true, "landed after about 3 s");
 });
 
 // BH-023

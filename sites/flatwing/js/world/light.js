@@ -15,8 +15,11 @@ export function createLight(scene) {
   return {
     /** sunAt: the sun of a chosen hour, as solar() gives it. Returns how far the shadows reach. */
     update(s, spot, now, sunAt) {
-      const haze = fogAt(s.day, s.dist, s.haze);
-      scene.fog.color.setRGB(...now.fog); scene.fog.near = haze.near; scene.fog.far = haze.far;
+      const haze = fogAt(s.day, s.dist, s.haze), h = clamp(s.haze);
+      // The far end comes in late (k * k * k): a house then goes about as the haze says, and not already at 0.3 of it,
+      // which by night hid it for 0.6 s of a change of house (D-120: 0.4 s at most).
+      const far = mix(fogAt(s.day, s.dist).far, fogAt(s.day, s.dist, 1).far, (h * h * (3 - 2 * h)) ** 3);
+      scene.fog.color.setRGB(...now.fog); scene.fog.near = haze.near; scene.fog.far = far;
       above.color.setRGB(...now.hemi); above.groundColor.setRGB(...now.ground); above.intensity = now.hemiI;
       sun.color.setRGB(...now.sun); sun.intensity = now.sunI;
       let [around, up] = sunAngle(s.day);

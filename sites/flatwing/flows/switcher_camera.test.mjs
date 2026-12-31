@@ -4,7 +4,7 @@
 //
 // What a visitor sees is the canvas of the 3D over the flat map (#c over #sky). "A cut" is a canvas that goes while
 // nothing fades it. A house is built while the machine is idle. To a house elsewhere it is a flight of about 2.2 s on
-// the old path, where haze may hide the change of house for 0.2 s at most (the order of 31 December, D-078; see flight_cases_test.mjs). Where
+// the old path: the house changes inside the haze, hidden 0.4 s at most, with no still picture (D-078, D-120; see flight_cases_test.mjs). Where
 // there is no house, or it takes too long, the canvas fades out over the new flat's map (canvas.animate, see
 // fading_canvas.mjs) and only then goes. The first tests use the real world on the stage, later ones a stand-in world.
 import test from "node:test";
@@ -67,10 +67,10 @@ async function onStage(t, { first = createState(), reduced = false, prepare, onL
     },
   };
 }
-/** How long the haze hid the picture, in frames of 16 ms (BH-094: 200 ms at most). */
+/** How long the haze hid the picture, in frames of 16 ms (BH-094: 400 ms at most). */
 const hazed = (seen) => seen.filter((s) => s.clear < 0.15 || (s.now.nothing ?? 0) > 0.5).length * 16;
-const assertShort = (seen, what) => assert.ok(hazed(seen) <= 200, `${what}: the haze hides the picture for ${hazed(seen)} ms`);
-/** From what is on the screen to this flat: a full picture except for 0.2 s of haze, no fade of the canvas, a camera
+const assertShort = (seen, what) => assert.ok(hazed(seen) <= 400, `${what}: the haze hides the picture for ${hazed(seen)} ms`);
+/** From what is on the screen to this flat: a full picture except for 0.4 s of haze, no still, no fade of the canvas, a camera
  * that moves while the new building shows, and only that flat at the end. */
 async function assertFlies(stage, id, within = 2800) {
   const before = stage.weights();
@@ -79,6 +79,7 @@ async function assertFlies(stage, id, within = 2800) {
   assert.ok(only(seen.at(-1).now, id), `${id} is whole after ${within} ms: ${JSON.stringify(seen.at(-1).now)}`);
   assertShort(seen, id);
   moved(seen, id);
+  assert.ok(seen.every((s) => !s.stills), `${id}: a still picture over the flight`);
   assert.deepEqual([stage.page.canvas.hidden, stage.stills.length, stage.fade.made.length], [false, 0, 0]);
 }
 /** The new building comes down into its place: the camera takes many positions while it is seen. */
@@ -215,7 +216,7 @@ function showing({ scene, lens }) {
 }
 
 // BH-002
-test("a flight to a house that stands is one plain colour for 0.2 s at most, by day and by night", LIMIT, async (t) => {
+test("a flight to a house that stands is one plain colour for 0.4 s at most, by day and by night", LIMIT, async (t) => {
   const stage = await onStage(t, { first: open(stored(2), "kreuzberg") });
   await stage.play(10_000);
   for (const [id, night] of [["added-1"], ["added-2"], ["added-1"], ["marzahn"], ["karlshorst"], ["kreuzberg"], ["added-2", true], ["marzahn"], ["added-1"]]) {
@@ -227,7 +228,7 @@ test("a flight to a house that stands is one plain colour for 0.2 s at most, by 
       if (showing(stage.page.last) < 0.15) plain += 16;
     }
     assert.equal(stage.world.shows(id), true, `premise: ${id} is there`);
-    assert.ok(plain <= 200, `to ${id}: one plain colour for ${plain} ms`);
+    assert.ok(plain <= 400, `to ${id}: one plain colour for ${plain} ms`);
   }
   assert.equal(stage.fade.made.length, 0, "premise: flights, no cross-fades");
 });
@@ -485,8 +486,8 @@ test("as today: a browser that cannot animate shows the flat map at once", LIMIT
   assert.equal(page.canvas.hidden, true);
 });
 
-/* Between two flats of one house the camera flies (0.4 to 0.8 s); between two buildings it flies about 2.2 s, and haze
- * may hide the change of house for 0.2 s (D-078). */
+/* Between two flats of one house the camera flies (0.4 to 0.8 s); between two buildings it flies about 2.2 s, and the
+ * house changes inside the haze, hidden 0.4 s at most (D-078, D-120). */
 
 /** The stage with a canvas that can take still layers. weights(): how much of the screen each picture has right now. */
 async function withStills(t, more = {}) {
@@ -531,16 +532,16 @@ async function watchFade(stage, ms, last = stage.weights()) {
       const step = Math.abs((now[of] ?? 0) - (last[of] ?? 0));
       assert.ok(step <= 0.08, `at ${passed} ms ${of} jumps by ${step.toFixed(2)}: ${JSON.stringify(last)} to ${JSON.stringify(now)}`);
     }
-    seen.push({ at: passed, now, pose: stage.page.last.lens.position.toArray().join(), clear: showing(stage.page.last) });
+    seen.push({ at: passed, now, stills: stage.stills.length, pose: stage.page.last.lens.position.toArray().join(), clear: showing(stage.page.last) });
     last = now;
   }
   return seen;
 }
 const only = (weights, id) => Math.abs((weights[id] ?? 0) - 1) < 0.001;
 
-// changed by the order of 31 December 2026 (D-078): the old flight's path; haze may hide the change of house.
+// changed by the orders of 31 December 2026 (D-078, D-120): the old flight's path; the house changes inside the haze.
 // BH-094
-test("between two neighbourhoods the old picture gives way to the new one while the new camera comes down", LIMIT, async (t) => {
+test("between two neighbourhoods the old house goes into the haze and the new one comes out of it while the camera comes down, with no still picture", LIMIT, async (t) => {
   const stage = await withStills(t, { first: open(stored(2), "kreuzberg") });
   await stage.play(10_000);
   for (const [from, to] of [["kreuzberg", "marzahn"], ["marzahn", "added-1"], ["added-1", "added-2"], ["added-2", "karlshorst"]]) {
@@ -549,16 +550,17 @@ test("between two neighbourhoods the old picture gives way to the new one while 
     stage.go((s) => open(s, to));
     const seen = await watchFade(stage, 2800, before);
     const done = seen.find((s) => only(s.now, to));
-    assert.ok(done && done.at >= 700 && done.at <= 1600, `${to}: the old picture is gone after ${done?.at} ms`);
+    assert.ok(done && done.at >= 700 && done.at <= 1600, `${to}: the new house is there after ${done?.at} ms`);
+    assert.ok(seen.some((s) => s.now.nothing > 0.5), `${to}: through the haze`);
+    assert.ok(seen.every((s) => !s.stills), `${to}: a still picture over the flight`);
     moved(seen, to);
     assertShort(seen, to);
-    assert.equal(stage.stills.length, 0, "the still layer is taken away");
   }
   assert.equal(stage.fade.made.length, 0, "the canvas itself does not fade");
 });
 
 // BH-097
-test("to a house that is not built yet the old picture moves on until the new one stands, then the flight goes on", LIMIT, async (t) => {
+test("to a house that is not built yet the old house moves on until the new one stands, then the haze closes and the flight goes on, with no still picture", LIMIT, async (t) => {
   const stage = await withStills(t, { first: open(stored(8), "kreuzberg") });
   await stage.play(20_000);
   for (const to of ["added-8", "added-1", "added-5"]) {
@@ -568,7 +570,8 @@ test("to a house that is not built yet the old picture moves on until the new on
     assert.ok(only(seen.at(-1).now, to), `${to} arrives: ${JSON.stringify(seen.at(-1).now)}`);
     assertShort(seen, to);
     const comes = seen.findIndex((s) => (s.now[to] ?? 0) > 0);
-    assert.ok(seen.slice(0, Math.max(0, comes - 19)).every((s) => s.clear > 0.9 && !s.now.nothing), `${to}: no haze while it waits`);
+    assert.ok(seen.slice(0, Math.max(0, comes - 45)).every((s) => s.clear > 0.9 && !s.now.nothing), `${to}: no haze while it waits`);
+    assert.ok(seen.every((s) => !s.stills), `${to}: a still picture over the flight`);
     assert.ok(new Set(seen.slice(0, 18).map((s) => s.pose)).size > 10, `${to}: the old picture moves from the first moment`);
     moved(seen, to);
     assert.deepEqual([stage.page.canvas.hidden, stage.stills.length], [false, 0]);
