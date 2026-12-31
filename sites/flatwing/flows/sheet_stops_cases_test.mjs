@@ -116,9 +116,9 @@ const settle = () => sleep(800);
 async function touch(page, type, x, y, timestamp) {
   await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }], ...(timestamp && { timestamp }) });
 }
-/** A flick by dy from the handle, in two moves "gap" ms apart, let go "rest" ms later. The events carry these times, whatever the machine does. */
-async function flick(page, dy, { gap = 24, rest = 10 } = {}) {
-  const h = await page.handle();
+/** A flick by dy from the handle (or from start), in two moves "gap" ms apart, let go "rest" ms later. The events carry these times, whatever the machine does. */
+async function flick(page, dy, { gap = 24, rest = 10, start } = {}) {
+  const h = start ?? await page.handle();
   assert.ok(h.seen, "there is a handle to take hold of");
   let at = Date.now() / 1000;
   await touch(page, "touchStart", h.x, h.y, at);
@@ -130,8 +130,8 @@ async function mouse(page, type, x, y, buttons = 1) {
   await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
 }
 /** A drag by dy pixels from the handle. Slow: it comes to rest before it is let go. Fast: let go while moving. */
-async function drag(page, dy, { fast = false, by = "touch", during } = {}) {
-  const h = await page.handle();
+async function drag(page, dy, { fast = false, by = "touch", during, from } = {}) {
+  const h = from ?? await page.handle();
   assert.ok(h.seen, "there is a handle to take hold of");
   const send = by === "touch" ? (type, y) => touch(page, { down: "touchStart", move: "touchMove", up: "touchEnd" }[type], h.x, y)
     : (type, y) => mouse(page, { down: "mousePressed", move: "mouseMoved", up: "mouseReleased" }[type], h.x, y, type === "up" ? 0 : 1);
@@ -300,9 +300,11 @@ test("the sheet is never closed: pulled or flicked to the bottom of the screen, 
     const page = await visit(t, { width, height });
     if (!page) return;
     const middle = await page.sheet(), mid = (await page.handle()).y, said = size([width, height]) + ": ";
+    const capsule = () => page.run(() => { const c = window.s.$("#capsule"), r = c.getBoundingClientRect(); return { seen: window.s.shown(c) && window.s.hit(c), x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const focused = () => page.run(() => document.activeElement?.id);
     const low = async (where) => {
-      const h = await page.handle();
-      assert.ok(h.seen && h.y > mid + 100 && h.y < height, said + where + ": the low stop, with its handle, at " + Math.round(h.y ?? -1) + " of " + height);
+      const h = await capsule();
+      assert.ok(!(await page.handle()).seen && h.seen && h.y > mid + 100 && h.y < height, said + where + ": the low stop, the capsule without the handle, at " + Math.round(h.y) + " of " + height);
       return h.y;
     };
     await tap(page);
@@ -310,16 +312,17 @@ test("the sheet is never closed: pulled or flicked to the bottom of the screen, 
     await drag(page, height);
     const at = await low("pulled from full to the bottom");
     for (const fast of [false, true]) {
-      await drag(page, height, { fast });
+      await drag(page, height, { fast, from: await capsule() });
       assert.ok(Math.abs((await low(fast ? "flicked down again" : "pulled down again")) - at) <= 3, said + "no lower than the low stop");
     }
-    await page.run(() => window.s.grab()?.focus());
+    assert.equal(await focused(), "capsule", said + "the focus is on the capsule");
     for (const name of ["ArrowDown", "ArrowDown", "Escape"]) await key(page, name);
-    assert.ok((await page.handle()).seen, said + "the handle is still there after the keys");
-    await page.run(() => window.s.grab()?.focus());
+    assert.ok((await page.handle()).seen || (await capsule()).seen, said + "the sheet is still there after the keys");
+    await page.run(() => window.s.$(window.s.$("#sheet").classList.contains("low") ? "#capsule" : "#grab").focus());
     await key(page, "ArrowDown");
     await key(page, "ArrowUp");
     isAt(await page.sheet(), middle, said + "one arrow up from the low stop");
+    assert.ok((await page.handle()).seen, said + "the handle is back");
   }
 });
 
@@ -916,6 +919,7 @@ test("a flick after the finger has gone past a stop rests at that stop, not at t
   await flick(page, 600); // down to the low stop
   const low = await page.sheet();
   assert.ok(low.height < 200, "premise: the low stop");
-  await flick(page, -(low.top - middle.top + 40));
+  const start = await page.run(() => { const c = document.querySelector("#capsule"), r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, seen: c.contains(document.elementFromPoint(x, y)) }; });
+  await flick(page, -(low.top - middle.top + 40), { start }); // the handle is not shown at the capsule
   isAt(await page.sheet(), middle, "flicked on past the middle");
 });

@@ -80,7 +80,7 @@ test("a graphics card that never says it is ready gets 3 seconds, then the pictu
 });
 
 // BH-002
-// changed by the order of 28 December 2026 (D-058): the first flight takes at most 0.8 s, the one between two buildings 1.2 s.
+// changed by the order of 31 December 2026 (D-078, D-120): the first flight takes about 3 s, the one between two buildings 2.2 s.
 test("the first flight from the night city to the house by day, then a flight between two flats, each in its time", async () => {
   const { page, world, heard } = await openWorld(flats(), { cross: true }); await page.play(3000);
   assert.deepEqual([heard.labels, world.busy], [[], false], "the start page has no names, and stands still");
@@ -88,7 +88,7 @@ test("the first flight from the night city to the house by day, then a flight be
   await page.play(TIMES.arriveHere - 150); assert.deepEqual([landed, heard.labels], [[], []]); await page.play(200); assert.deepEqual(landed, [true]);
   standsAt(page, "house", A); assert.deepEqual(heard.sky.at(-1), DAY);
   assert.deepEqual(heard.labels.map((l) => [l.id, l.title]), [["house", "Flat A"]]);
-  world.flyTo("b").then((yes) => landed.push(yes)); await page.play(1100); assert.equal(landed.length, 1); await page.play(200); assert.deepEqual(landed, [true, true]);
+  world.flyTo("b").then((yes) => landed.push(yes)); await page.play(2100); assert.equal(landed.length, 1); await page.play(200); assert.deepEqual(landed, [true, true]);
   standsAt(page, "house", B); assert.equal(heard.labels[0].title, "Flat B"); assert.equal(world.busy, false);
   assert.equal(page.scene.children.filter((o) => o.isGroup && o.visible).length, 1, "one house in the picture");
 });
@@ -99,16 +99,18 @@ test("a name stands over its place on the screen", async () => {
   assert.ok(label.left > 100 && label.left < 290 && label.top > 0 && label.top < 422, "over the house, in the middle of the phone");
 });
 
-// changed by the order of 28 December 2026 (D-058): no haze on the way to another building.
+// changed by the order of 31 December 2026 (D-120): the house changes inside the haze, hidden for 0.4 s at most.
 // BH-094
-test("the first picture comes out of the haze, and a flight to another building has none", async () => {
+test("the first picture comes out of the haze, and on a flight to another building the house changes inside the haze, hidden for 0.4 s at most", async () => {
   const { page, world } = await openWorld(flats(), { cross: true }), far = () => page.scene.fog.far, dist = shot("land", A, screenOf({ width: 390, height: 844 })).dist;
   near(far(), fogAt(0, dist, 1).far, "in the haze"); await page.play(2500); near(far(), fogAt(0, dist, 0).far, "out of it");
   world.flyTo("a"); await page.play(3000);
-  const clear = () => (page.lens.far - 13000 - page.scene.fog.near) / (far() - page.scene.fog.near);
   world.flyTo("b"); await page.play(150, 16);
   assert.equal(world.shows("a"), true, "the old building first");
-  for (let i = 0; i < 100; i++) { await page.frame(16); assert.ok(clear() < 0.4, "haze"); }
+  let hidden = 0;
+  for (let i = 0; i < 200; i++) { await page.frame(16); if (!world.shows("a") && !world.shows("b")) hidden += 16; }
+  assert.equal(world.shows("b"), true, "and then the new one");
+  assert.ok(hidden > 100 && hidden <= 400, `the haze hides the house for ${hidden} ms`);
 });
 
 test("another flight takes over: the first one answers false", async () => {
