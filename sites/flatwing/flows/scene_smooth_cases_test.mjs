@@ -70,7 +70,7 @@ async function look(key, size, night, only = false) { // only: by night nothing 
     await page.load();
     await page.run(EYE);
     if (key === "added") await page.run(ADD);
-    else await page.press('#land [data-action="open"][data-id="' + key + '"]', { wait: 500 });
+    else await page.sample(key, 500);
     await sleep(9000); // the first flight
     if (await page.run(() => document.body.classList.contains("night")) !== night) await page.press('[data-action="sky"]', { scroll: null, wait: 2500 });
     await page.until(() => window.eye.last && window.eye.last.into === 0 && !document.querySelector("#c").hidden);
@@ -167,7 +167,7 @@ for (const size of ["390", "1280"]) test("from the building to Safety and back a
   try {
     await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
     await page.load();
-    await page.press('#land [data-action="open"][data-id="marzahn"]', { wait: 500 });
+    await page.sample("marzahn", 500);
     await sleep(9000);
     for (const control of ['#pages [data-action="panel"][data-id="safety"]', '#pages .pan button.x[data-action="open"]']) {
       await page.run(() => window.__stop());
@@ -208,7 +208,7 @@ for (const size of ["390", "1280", "1440"]) atSize(size === "1440", () => { for 
     await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
     await page.load();
     if (flat === "added") await page.run(ADD);
-    else await page.press('#land [data-action="open"][data-id="' + flat + '"]', { wait: 500 });
+    else await page.sample(flat, 500);
     await sleep(9000);
     const row = (id) => '#pages [data-action="panel"][data-id="' + id + '"]', shut = '#pages .pan button.x[data-action="open"]';
     if (await page.run((x) => Boolean(document.querySelector(x)), shut)) await page.press(shut, { wait: 1500 });
