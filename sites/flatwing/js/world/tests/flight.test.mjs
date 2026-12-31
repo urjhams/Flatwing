@@ -1,6 +1,6 @@
-// Quân's order of 31 December 2026 on the flight between two buildings (D-078): the old flight's path in about 2.2 s;
-// haze may hide the change of house, the picture is empty for 0.2 s at most (empty: the house on screen is hidden, as
-// world.shows() says it, and no old picture that showed a house covers half of the screen). The fake stage (stage.mjs), with the page's still layers. The same promises with
+// Quân's orders of 31 December 2026 on the flight between two buildings (D-078, D-120): the old flight's path in about
+// 2.2 s; the old house goes fully into the haze, the house changes inside it, the new one comes out. Never two houses,
+// no still picture. The house is hidden for 0.4 s at most (hidden: haze 0.5 or more, as world.shows() says it). The fake stage (stage.mjs), with the page's still layers. The same promises with
 // pictures of the real page: ../../../flows/flight_cases_test.mjs.
 //
 // What is on the screen is the canvas with the old pictures (stills) over it. "share" is how much of the screen the
@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { T, openPage, openWorld } from "./stage.mjs";
 import { SWAP, createCamera, eyeOf, screenOf, shot, towards } from "../camera.js";
 import { HOMES, houseFrom } from "../houses.js";
-import { skyCss } from "../sky.js";
+import { fogAt, hexOf, skyAt, skyCss } from "../sky.js";
 
 const square = (x, y, r) => [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
 /** An invented house, 5 floors high. ring: so many houses beside it that building it takes a while. */
@@ -58,6 +58,12 @@ async function at(t, id, more) {
 }
 
 const opacity = ({ style }) => Number(style.opacity === undefined || style.opacity === "" ? 1 : style.opacity);
+/** The camera's haze, 0 to 1, read back from where the fog starts (fogAt in sky.js). */
+function hazeOf(fog, dist, day) {
+  const clear = fogAt(day, dist).near, k = Math.min(1, Math.max(0, (clear - fog.near) / (clear - dist * 0.05)));
+  return 0.5 - Math.sin(Math.asin(1 - 2 * k) / 3);
+}
+const fogOf = (day) => hexOf(skyAt(day).fog);
 /** One frame of the screen. Who is in it is read when asked: a house that is new under the haze gets its name later. */
 function see({ page, stills, inCanvas, group, known, heard }, t) {
   const { lens, scene, shadows } = page.last, eye = lens.position.clone(), dist = lens.far - 13000, g = group(), shown = inCanvas();
@@ -69,8 +75,18 @@ function see({ page, stills, inCanvas, group, known, heard }, t) {
   take(g, opacity(page.canvas), shown !== null);
   // how much shows through the linear fog, 1 all, 0 one plain colour
   const k = Math.min(1, Math.max(0, (dist - scene.fog.near) / (scene.fog.far - scene.fog.near)));
+  const haze = hazeOf(scene.fog, dist, page.canvas.style.background === skyCss(0) ? 0 : 1), canvas = opacity(page.canvas);
+  const stillParts = stills.map((s) => [s.of, opacity(s), s.seen]);
   return {
-    t, empty: visible < 0.5, clear: 1 - k * k * (3 - 2 * k), eye: eye.toArray(), target: lens.getWorldDirection(new T.Vector3()).multiplyScalar(dist).add(eye).toArray(), dist,
+    t, empty: visible < 0.5, haze, fog: "#" + scene.fog.color.getHexString(), group: g,
+    /** How much of each house is to be seen: its share of the screen, less the haze over the canvas. */
+    get seenOf() {
+      const got = {};
+      let left = 1;
+      for (const [of, share, ok] of [...stillParts].reverse()) { const name = known.get(of); if (name && ok) got[name] = (got[name] ?? 0) + left * share; left *= 1 - share; }
+      if (known.get(g)) got[known.get(g)] = (got[known.get(g)] ?? 0) + left * canvas * (1 - haze);
+      return got;
+    }, clear: 1 - k * k * (3 - 2 * k), eye: eye.toArray(), target: lens.getWorldDirection(new T.Vector3()).multiplyScalar(dist).add(eye).toArray(), dist,
     get id() { return known.get(g) ?? null; },
     get shares() { const got = {}; for (const [of, share] of parts) { const name = known.get(of) ?? "?"; got[name] = (got[name] ?? 0) + share; } return got; },
     get height() { return this.id ? eye.y - HOUSE[this.id].z : null; },
@@ -103,16 +119,45 @@ function noJump(seen, what) {
     assert.ok(step <= 0.12, `${what}: at ${seen[i].t} ms the picture of ${id} jumps by ${step.toFixed(2)}`);
   }
 }
-/** A whole picture in every frame, and empty for 0.2 s at most in all. */
-function neverEmpty(seen, what, tapped = false) {
+/** A whole picture in every frame, and hidden for 0.4 s at most in all. */
+function hiddenAtMost(seen, what, tapped = false) {
   for (const s of seen) {
     const whole = Object.values(s.shares).reduce((a, b) => a + b, 0);
     assert.ok(whole > 0.99, `${what}: at ${s.t} ms only ${whole.toFixed(2)} of the screen is a picture`);
   }
   // over one flight: all empty frames count. After a tap in mid flight: each stretch for itself (the old haze clears, the new one comes).
   let hidden = 0;
-  for (const s of seen) if (s.empty) hidden += FRAME; else if (tapped && hidden <= 200) hidden = 0;
-  assert.ok(hidden <= 200, `${what}: the picture is empty for ${hidden} ms, at most 200`);
+  for (const s of seen) if (s.empty) hidden += FRAME; else if (tapped && hidden <= 400) hidden = 0;
+  assert.ok(hidden <= 400, `${what}: the picture is empty for ${hidden} ms, at most 400`);
+}
+// a smootherstep over 0.45 s is at its steepest 1.875 / 450 a millisecond
+const STEP = 1.875 * FRAME / 450 + 0.008;
+/** The haze never steps: not in one frame further than STEP. */
+function softHaze(seen, what) {
+  for (let i = 1; i < seen.length; i++) {
+    const step = Math.abs(seen[i].haze - seen[i - 1].haze);
+    assert.ok(step <= STEP, `${what}: at ${seen[i].t} ms the haze steps by ${step.toFixed(3)}, at most ${STEP.toFixed(3)}`);
+  }
+}
+/** When the haze crosses this value, between two frames: the first time from index `from`, going up or down. */
+function crosses(seen, value, up, from = 0) {
+  for (let i = Math.max(1, from); i < seen.length; i++) {
+    const a = seen[i - 1], b = seen[i];
+    if (up ? a.haze < value && b.haze >= value : a.haze > value && b.haze <= value) return a.t + (b.t - a.t) * (value - a.haze) / (b.haze - a.haze);
+  }
+  return NaN;
+}
+/** The change of house (D-120): haze in about 0.45 s, the other house only under full haze, haze out, no still. */
+function throughHaze(seen, what) {
+  assert.ok(seen.every((s) => !s.stills.length), what + ": a still picture is on the screen");
+  softHaze(seen, what);
+  const changes = seen.filter((s, i) => i && s.group !== seen[i - 1].group);
+  assert.equal(changes.length, 1, what + ": the house changes once");
+  assert.ok(changes[0].haze >= 0.99, `${what}: the house changes at haze ${changes[0].haze.toFixed(2)}, not inside the haze`);
+  const closes = crosses(seen, 0.95, true) - crosses(seen, 0.05, true), opens = crosses(seen, 0.05, false) - crosses(seen, 0.95, false);
+  assert.ok(closes >= 350 && closes <= 550, `${what}: the haze closes in ${Math.round(closes)} ms, about 450`);
+  assert.ok(opens >= 350 && opens <= 550, `${what}: the haze opens in ${Math.round(opens)} ms, about 450`);
+  assert.ok(seen[0].haze < 0.05 && seen.at(-1).haze < 0.05, what + ": clear before and after");
 }
 
 /* ---------- the three steps ---------- */
@@ -162,12 +207,14 @@ for (const [from, to] of PAIRS) {
   });
 
   // BH-094
-  test(way + ": empty for 0.2 s at most, and the picture moves until it lands", async (t) => {
-    const stage = await at(t, from), { seen } = await fly(stage, to);
-    neverEmpty(seen, way);
+  test(way + ": through the haze, never two houses, hidden 0.4 s at most, and the look point moves until it lands", async (t) => {
+    const stage = await at(t, from), { seen } = await fly(stage, to), haze = fogOf(1);
+    throughHaze(seen, way);
+    hiddenAtMost(seen, way);
+    for (const s of seen) assert.equal(s.fog, haze, "the haze has the colour of the day sky, " + s.t + " ms");
     for (let ms = 0; ms <= 1700; ms += 100) {
       const span = between(seen, ms, ms + 120);
-      assert.ok(span.some((s) => apart(s.eye, span[0].eye) > 0.3), "it stands still from " + ms + " ms");
+      assert.ok(span.some((s) => apart(s.target, span[0].target) > 0.3), "the look point stands still from " + ms + " ms");
     }
   });
 }
@@ -199,13 +246,12 @@ for (const [from, to] of PAIRS) test(from + " to " + to + ": the camera never ju
 });
 
 // BH-094
-for (const [from, to] of PAIRS) test(from + " to " + to + ": the old picture that dissolves is the one on the screen, not the one from before the flight", async (t) => {
+for (const [from, to] of PAIRS) test(from + " to " + to + ": no still picture, the house changes only where the haze hides it, after the camera has left", async (t) => {
   const stage = await at(t, from), { seen } = await fly(stage, to);
-  const swap = seen.findIndex((s) => s.id === to), shown = seen[swap - 1];
-  assert.ok(apart(seen[0].eye, shown.eye) > 10, "premise: the camera has left");
-  if (!seen[swap].eyes.length) return assert.ok(seen[swap].empty, "no old picture: then the house changes only where the haze hides it");
-  const off = apart(seen[swap].eyes[0], shown.eye), step = apart(shown.eye, seen[swap - 2].eye);
-  assert.ok(off <= 2 * step + 0.5, `the still is taken ${off.toFixed(1)} m from the last picture, a frame takes ${step.toFixed(1)} m`);
+  const swap = seen.findIndex((s) => s.id === to);
+  assert.ok(apart(seen[0].eye, seen[swap - 1].eye) > 10, "premise: the camera has left");
+  assert.ok(seen.every((s) => !s.stills.length), "a still picture is on the screen");
+  assert.ok(seen[swap].haze >= 0.99, "the house changes at haze " + seen[swap].haze.toFixed(2));
 });
 
 /* ---------- the length, from the page's address ---------- */
@@ -213,13 +259,14 @@ for (const [from, to] of PAIRS) test(from + " to " + to + ": the old picture tha
 // BH-095
 for (const [search, ms] of [["", 2200], ["?flight=2.2", 2200], ["?flight=1.8", 1800], ["?flight=2.6", 2600], ["?ratio=flight&flight=2.6", 2600],
   ["?flight=0.8", 2200], ["?flight=1.2", 2200], ["?flight=1.6", 2200], ["?flight=2", 2200], ["?flight=1800", 2200], ["?flight=abc", 2200], ["?flight=", 2200], ["?flights=1.8", 2200]]) {
-  test(`with the address "${search}" the flight to another building takes about ${ms / 1000} s, in one movement, empty for 0.2 s at most`, async (t) => {
+  test(`with the address "${search}" the flight to another building takes about ${ms / 1000} s, in one movement, through the haze, hidden 0.4 s at most`, async (t) => {
     const stage = await at(t, "kreuzberg", { search }), { seen, landed } = await fly(stage, "marzahn", 3600);
     assert.equal(landed[0], true);
     assert.ok(Math.abs(landed[1] - ms) <= 150, "landed after " + landed[1] + " ms");
     assert.ok(stands(seen) >= ms - 400 && stands(seen) <= ms + 150, "stands after " + stands(seen) + " ms");
     noJump(seen, search);
-    neverEmpty(seen, search);
+    hiddenAtMost(seen, search);
+    throughHaze(seen, search);
   });
 }
 
@@ -245,24 +292,36 @@ for (const [from, to] of PAIRS) {
     const seen = await watch(stage, 3400);
     assert.equal(await landed, true);
     assert.ok(apart(seen[0].eye, between(seen, 180, 220)[0].eye) > 1 && between(seen, 0, 200).every((s) => s.id === from), "it is a flight, from the old building");
-    for (const s of seen) assert.deepEqual([s.sky, ...s.stills], Array(1 + s.stills.length).fill(night), "day at " + s.t + " ms");
+    for (const s of seen) assert.deepEqual([s.sky, s.fog, ...s.stills], [night, fogOf(0), ...Array(s.stills.length).fill(night)], "day at " + s.t + " ms");
+    assert.ok(seen.some((s) => s.haze >= 0.99), "it goes through a haze of the night sky's colour");
     assert.ok(stage.heard.sky.slice(told).every((sky) => sky.night), "and the page hears of no day");
   });
 }
 
+// "change": the tap is inside the haze, at the first hidden frame
+const STEPS = [["leave", 300], ["change", null], ["land", 1650]];
+/** The frames up to the tap: after so many ms, or up to the first frame with the house hidden. */
+async function upTo(stage, after) {
+  if (after !== null) return watch(stage, after);
+  const seen = [see(stage, 0)];
+  while (seen.at(-1).haze < 0.5 && seen.at(-1).t < 2200) { await stage.page.frame(FRAME); seen.push(see(stage, seen.at(-1).t + FRAME)); }
+  assert.ok(seen.at(-1).haze >= 0.5, "premise: the house is in the haze at the tap");
+  return seen;
+}
+
 // BH-094, BH-096
-for (const [step, after] of [["leave", 300], ["change", 1150], ["land", 1650]]) for (const last of ["karlshorst", "kreuzberg", "added"]) {
+for (const [step, after] of STEPS) for (const last of ["karlshorst", "kreuzberg", "added"]) {
   test(`a second tap by night, during step "${step}" on ${last}: not one frame of daylight`, async (t) => {
     const stage = await at(t, "kreuzberg"), night = skyCss(0);
     stage.world.setNight(true); stage.world.showLayer("night");
     await stage.page.play(2000);
     const told = stage.heard.sky.length;
     stage.world.flyTo("marzahn"); stage.world.showLayer("night"); // the page: the open question stays
-    const seen = await watch(stage, after), landed = stage.world.flyTo(last);
+    const seen = await upTo(stage, after), landed = stage.world.flyTo(last);
     stage.world.showLayer("night");
-    seen.push(...await watch(stage, 3400, after));
+    seen.push(...await watch(stage, 3400, seen.at(-1).t));
     assert.equal(await landed, true);
-    for (const s of seen) assert.deepEqual([s.sky, ...s.stills], Array(1 + s.stills.length).fill(night), "day at " + s.t + " ms");
+    for (const s of seen) assert.deepEqual([s.sky, s.fog, ...s.stills], [night, fogOf(0), ...Array(s.stills.length).fill(night)], "day at " + s.t + " ms");
     assert.ok(stage.heard.sky.slice(told).every((sky) => sky.night), "and the page hears of no day");
   });
 }
@@ -275,19 +334,20 @@ test("as today, by day the sky stays day on the way to another building", async 
 /* ---------- the last tap wins ---------- */
 
 // BH-096
-for (const [step, after] of [["leave", 300], ["change", 1150], ["land", 1650]]) for (const last of ["karlshorst", "kreuzberg", "added"]) {
+for (const [step, after] of STEPS) for (const last of ["karlshorst", "kreuzberg", "added"]) {
   test(`a tap during step "${step}" on ${last} starts from what is on the screen, and only that flight runs`, async (t) => {
     const stage = await at(t, "kreuzberg");
     let first = null;
     stage.world.flyTo("marzahn").then((yes) => { first = yes; });
-    const before = await watch(stage, after);
-    if (step === "change") assert.ok(before.at(-1).stills.length > 0, "premise: the old picture still dissolves at the tap");
+    const before = await upTo(stage, after);
     const { seen, landed } = await fly(stage, last);
     noJump([...before.slice(-2), ...seen], step);
+    softHaze([before.at(-1), ...seen.slice(1)], step);
+    assert.ok([...before, ...seen].every((s) => !s.stills.length), "no still picture");
     const then = before.at(-1), now = seen[1];
     if (now.id === then.id) assert.ok(apart(now.eye, then.eye) <= 2 * apart(then.eye, before.at(-2).eye) + 15, `the camera jumps ${apart(now.eye, then.eye).toFixed(0)} m at the tap`);
-    else assert.ok((now.shares[then.id] ?? 0) > 0.5, "the new picture comes over what was there, it does not cut");
-    neverEmpty(seen, step, true);
+    else assert.ok(now.haze >= 0.99, "the house changes only inside the haze");
+    hiddenAtMost(seen, step, true);
     assert.deepEqual([first, landed[0]], [false, true]);
     assert.ok(landed[1] <= 2400, "nothing queues: there " + landed[1] + " ms after the last tap");
     assert.equal(stage.inCanvas(), last);
@@ -304,7 +364,7 @@ test("three taps in a row: the last one wins after the time of one flight", asyn
   assert.equal(landed[0], true);
   assert.ok(landed[1] >= 2000 && landed[1] <= 2400, "one flight: " + landed[1] + " ms");
   assert.ok(seen.every((s) => !s.shares.marzahn && !s.shares.karlshorst), "the flats tapped past are never shown");
-  neverEmpty(seen, "three taps");
+  hiddenAtMost(seen, "three taps");
 });
 
 /* ---------- the building that is not ready ---------- */
@@ -321,19 +381,25 @@ async function slowBuilding(t, more) {
 
 for (const night of [false, true]) {
   // BH-097
-  test("a building that is still being built, by " + (night ? "night" : "day") + ": the camera leaves, the old picture moves on very slowly without haze, and the flight goes on when it stands", async (t) => {
+  test("a building that is still being built, by " + (night ? "night" : "day") + ": the camera leaves, the old house moves on very slowly without haze, and the haze closes only when the new one stands", async (t) => {
     const stage = await slowBuilding(t), landed = [];
     if (night) { stage.world.setNight(true); await stage.page.play(2000); }
     const tap = stage.page.now, seen = [see(stage, 0)];
     stage.world.flyTo(stage.flat).then((yes) => landed.push(yes, stage.page.now - tap));
-    for (let i = 0; i < 600 && !(landed.length && i > 100); i++) { await stage.page.frame(FRAME); seen.push(see(stage, stage.page.now - tap)); }
+    let built = null; // when the house of the new building stands
+    for (let i = 0; i < 600 && !(landed.length && i > 100); i++) {
+      await stage.page.frame(FRAME); seen.push(see(stage, stage.page.now - tap));
+      if (built === null && stage.world.flies(stage.flat)) built = seen.at(-1).t;
+    }
     const stood = seen.find((s) => s.id === "late");
-    assert.ok(stood && stood.t > 2500, "premise: it takes a while to build, " + stood?.t + " ms");
-    const waiting = seen.filter((s) => s.t < stood.t);
-    neverEmpty(seen, "waiting");
+    assert.ok(stood && built > 2500, "premise: it takes a while to build, " + built + " ms");
+    const waiting = seen.filter((s) => s.t < built);
+    hiddenAtMost(seen, "waiting");
     noJump(seen, "waiting");
-    for (const s of waiting) if (s.t < stood.t - 300) assert.ok(!s.empty && s.clear >= 0.9, "haze while it waits, " + s.t + " ms");
-    for (const s of waiting) assert.deepEqual([s.id, s.shares.kreuzberg], ["kreuzberg", 1], "the old picture stays, " + s.t + " ms");
+    throughHaze(seen, "waiting");
+    for (const s of waiting) assert.ok(s.haze < 0.05, "haze while it waits, " + s.t + " ms: " + s.haze.toFixed(2));
+    for (const s of waiting) assert.deepEqual([s.id, s.shares.kreuzberg], ["kreuzberg", 1], "the old house stays, " + s.t + " ms");
+    assert.ok(landed[1] - built <= 2200, "and then it goes on at once: landed " + Math.round(landed[1] - built) + " ms after it stood");
     for (let ms = 0; ms + 250 < stood.t; ms += 100) {
       const span = between(waiting, ms, ms + 250);
       assert.ok(span.some((s) => apart(s.eye, span[0].eye) > 0.02), "a frozen picture from " + ms + " ms");
@@ -360,7 +426,7 @@ test("a tap while a building is waited for: the last tap wins, from what is on t
   assert.ok(apart(seen[1].eye, before.at(-1).eye) < 15, "from where the camera is");
   assert.deepEqual([first, landed[0]], [false, true]);
   assert.ok(seen.every((s) => !s.shares.late), "the building tapped past does not come");
-  neverEmpty(seen, "tap while waiting");
+  hiddenAtMost(seen, "tap while waiting");
   noJump(seen, "tap while waiting");
 });
 
@@ -395,14 +461,51 @@ test("a house that was waited for: the camera goes no further out, and the arriv
   assert.ok(after.every((d, i) => !i || d <= after[i - 1] + 0.5), "and from then on it only comes down");
 });
 
-/* ---------- a slow device: the cross-fade ---------- */
+/** How far the look point has left, in the leave, at full speed: [[ms, metres], ...] a millisecond apart. */
+function leaveAtFullSpeed(ms) {
+  const view = (id) => shot("house", HOUSE[id], screenOf({ width: 390, height: 844 })), camera = createCamera({ state: view("kreuzberg") });
+  const start = { ...camera.state }, got = [];
+  let swapped = false;
+  camera.fly({ from: HOUSE.kreuzberg, to: HOUSE.marzahn, target: () => view("marzahn"), ms, onHouse: () => { swapped = true; } });
+  for (let t = 0; !swapped && t < ms; t++) { camera.tick(t); if (!swapped) got.push([t, Math.hypot(camera.state.lx - start.lx, camera.state.lz - start.lz)]); }
+  return { got, view, start };
+}
+
+// BH-097 (D-120): no hitch
+for (const ready of [600, 900, 1200]) test(`a house that stands ${ready} ms into the flight: the flight's clock comes back to full speed over about 200 ms, not in one frame`, () => {
+  const { got, view, start } = leaveAtFullSpeed(FLIGHT), camera = createCamera({ state: view("kreuzberg") });
+  /** The time of the flight at which the look point is this far out. */
+  const flightTime = (out) => { const i = got.findIndex(([, o]) => o >= out); assert.ok(i > 0, "premise: still in the leave, " + out.toFixed(0) + " m out"); const [[a, p], [b, q]] = [got[i - 1], got[i]]; return a + (b - a) * (out - p) / (q - p); };
+  let t = 0, last = null, swapped = false; // after the change of house the look point is measured from the new one
+  camera.fly({ from: HOUSE.kreuzberg, to: HOUSE.marzahn, target: () => view("marzahn"), ms: FLIGHT, ready: () => t >= ready, onHouse: () => { swapped = true; } });
+  const rates = []; // [ms after the house stood, share of full speed]
+  for (; t <= ready + 320; t += FRAME) {
+    camera.tick(t);
+    if (swapped) break;
+    if (t < ready - 100) continue;
+    const now = flightTime(Math.hypot(camera.state.lx - start.lx, camera.state.lz - start.lz));
+    if (last !== null) rates.push([t - ready, (now - last) / FRAME]);
+    last = now;
+  }
+  const before = rates.filter(([ms]) => ms < 0).at(-1)[1];
+  assert.ok(before < 0.6, "premise: the clock is slowed, at " + before.toFixed(2));
+  for (let i = 1; i < rates.length; i++) assert.ok(rates[i][1] - rates[i - 1][1] <= 0.2, `${rates[i][0]} ms: the clock jumps from ${rates[i - 1][1].toFixed(2)} to ${rates[i][1].toFixed(2)} in one frame`);
+  const full = rates.find(([ms, rate]) => ms >= 0 && rate >= 0.95)?.[0];
+  assert.ok(full >= 150 && full <= 300, "full speed again after " + full + " ms");
+});
+
+/* ---------- a slow device: the fade out and in ---------- */
 
 const SLOW = 150; // ms a frame: what the give-up list calls slow is more than 100, for 10 frames
-/** The old picture stays as a still over the new one, which stands at its end from its first frame. */
-function crossFaded(seen, from, to, what) {
-  const next = seen.filter((s) => s.id === to);
-  assert.ok(next.length && next.every((s) => apart(s.eye, endOf(to)) < 0.1), what + ": the camera of the new picture stands at its end, a cross-fade");
-  assert.ok(seen.some((s) => s.shares[from] > 0.05 && s.shares[from] < 0.95), what + ": the old picture fades");
+/** The old house fades out, then the new one fades in, its camera at its end from its first frame. Never both (D-120). */
+function fadedOutAndIn(seen, from, to, what) {
+  const next = seen.filter((s) => s.id === to), of = (id) => seen.map((s) => s.seenOf[id] ?? 0);
+  assert.ok(next.length && next.every((s) => apart(s.eye, endOf(to)) < 0.1), what + ": the camera of the new picture stands at its end");
+  const old = of(from), young = of(to), partly = (v) => v > 0.05 && v < 0.95;
+  seen.forEach((s, i) => assert.ok(!(old[i] > 0.05 && young[i] > 0.05), `${what}: at ${s.t} ms two houses, ${old[i].toFixed(2)} old and ${young[i].toFixed(2)} new`));
+  assert.ok(old.some(partly), what + ": the old picture fades out");
+  assert.ok(young.some(partly), what + ": the new picture fades in");
+  assert.ok(young.at(-1) > 0.95, what + ": and is there");
 }
 function flew(seen, to, what) {
   const next = seen.filter((s) => s.id === to);
@@ -411,11 +514,11 @@ function flew(seen, to, what) {
 }
 
 // BH-098
-test("on a slow device the cross-fade is used, it stays until the next flat, and the one after that flies again", async (t) => {
+test("on a slow device the old picture fades out and the new one in, it stays until the next flat, and the one after that flies again", async (t) => {
   const stage = await at(t, "kreuzberg");
   for (let i = 0; i < 20; i++) await stage.page.frame(SLOW);
   await stage.page.play(3000); // fast again: the choice stays for this flat
-  crossFaded((await fly(stage, "marzahn")).seen, "kreuzberg", "marzahn", "slow");
+  fadedOutAndIn((await fly(stage, "marzahn")).seen, "kreuzberg", "marzahn", "slow");
   flew((await fly(stage, "karlshorst")).seen, "karlshorst", "the next flat starts with everything again");
 });
 
@@ -428,26 +531,25 @@ test("one stall is not a slow device: after a few slow frames it is still a flig
 });
 
 // BH-098
-for (const ms of [120, 150, 200]) test(`slow only while the flight is drawn (${ms} ms a frame): the next switch cross-fades, the one after flies again`, async (t) => {
+for (const ms of [120, 150, 200]) test(`slow only while the flight is drawn (${ms} ms a frame): the next switch fades out and in, the one after flies again`, async (t) => {
   const stage = await at(t, "kreuzberg");
   let landed = false;
   stage.world.flyTo("marzahn").then(() => { landed = true; });
   for (let i = 0; i < 100 && !landed; i++) await stage.page.frame(ms);
   await stage.page.play(3000, FRAME); // at rest the frames are fast again
-  crossFaded((await fly(stage, "karlshorst")).seen, "marzahn", "karlshorst", "after a slow flight");
+  fadedOutAndIn((await fly(stage, "karlshorst")).seen, "marzahn", "karlshorst", "after a slow flight");
   await stage.page.play(3000);
-  flew((await fly(stage, "kreuzberg")).seen, "kreuzberg", "after the cross-fade");
+  flew((await fly(stage, "kreuzberg")).seen, "kreuzberg", "after the fade");
 });
 
 // BH-002, BH-098
-test("on a slow device the first flight from the start page cross-fades too", async (t) => {
+test("on a slow device the first flight from the start page fades out and in too, never two houses", async (t) => {
   const stage = await mount(t);
   for (let i = 0; i < 20; i++) await stage.page.frame(SLOW);
   await stage.page.play(3000);
   const { seen, landed } = await fly(stage, "marzahn");
   assert.equal(landed[0], true);
-  assert.ok(seen.filter((s) => s.id === "marzahn").every((s) => apart(s.eye, endOf("marzahn")) < 0.1), "the camera of the new picture stands at its end");
-  assert.ok(seen.some((s) => s.stills.length), "behind a still of the start page's picture, which fades");
+  fadedOutAndIn(seen, "kreuzberg", "marzahn", "first flight, slow");
 });
 
 /* ---------- what stays as it is ---------- */
@@ -482,23 +584,38 @@ test("as today, two flats in one building: a short flight inside the scene, no s
 });
 
 // BH-002
-test("the first flight from the start page is a real camera movement of about 4 s, whatever the address says", async (t) => {
+test("the first flight from the start page is a real camera movement of about 3 s, whatever the address says", async (t) => {
   for (const [id, search] of [["kreuzberg", "?flight=1.8"], ["marzahn", "?flight=2.6"]]) {
     const stage = await mount(t, { search }), { seen, landed } = await fly(stage, id, 5200);
     assert.equal(landed[0], true);
-    assert.ok(landed[1] >= 3600 && landed[1] <= 4400, id + ": landed after " + landed[1] + " ms");
-    assert.ok(stands(seen) >= 3000, id + ": the camera moves until " + stands(seen) + " ms");
+    assert.ok(landed[1] >= 2700 && landed[1] <= 3300, id + ": landed after " + landed[1] + " ms");
+    assert.ok(stands(seen) >= 2200, id + ": the camera moves until " + stands(seen) + " ms");
     const next = seen.filter((s) => s.id === id);
     assert.ok(apart(next[0].eye, endOf(id)) > 50, id + ": not a still that fades into the house standing at its end");
   }
 });
 
+/** The page's flat map fades and the camera comes down from where it looks: ms from the drawn house to the landing. */
+async function down(stage, id) {
+  let told = null, landed = null;
+  stage.world.flyTo(id, { map: () => ({ at: [0, 0], scale: 2, x: 195, y: 250 }), onHouse: () => { told = stage.page.now; } }).then((yes) => { landed = [yes, stage.page.now - told]; });
+  await stage.page.until(() => told !== null, 600, 20);
+  const eyes = [stage.page.last.lens.position.toArray()];
+  for (let t = 0; t < 5000 && !landed; t += 20) { await stage.page.frame(20); eyes.push(stage.page.last.lens.position.toArray()); }
+  assert.equal(landed?.[0], true);
+  return { ms: landed[1] - 400, eyes }; // 0.4 s the page's map fades out, the camera waits
+}
+
+// BH-002
+test("out of the start page, a house that is not in the picture yet: it shows on the city map, then the camera flies down in about 3 s", async (t) => {
+  const stage = await mount(t, { search: "?flight=2.6" }), { ms, eyes } = await down(stage, "added");
+  assert.ok(ms >= 2700 && ms <= 3300, "down in " + Math.round(ms) + " ms");
+  const from = eyes[0], to = eyes.at(-1), half = eyes[Math.round((eyes.length - 1 + 20) / 2)];
+  assert.ok(apart(from, to) > 100 && apart(half, from) > 10 && apart(half, to) > 10, "a real movement");
+});
+
 // BH-023
-test("as today, the flight down from the city map stays 0.8 s, whatever the address says", async (t) => {
-  const stage = await mount(t, { search: "?flight=2.6" });
-  let told = false, landed = null;
-  stage.world.flyTo("marzahn", { map: () => ({ at: [0, 0], scale: 2, x: 195, y: 250 }), onHouse: () => { told = true; } }).then((yes) => { landed = yes; });
-  await stage.page.until(() => told, 600, 20);
-  await stage.page.play(1250, 20); // 0.4 s the page's map fades out, then down
-  assert.equal(landed, true);
+test("as today, at any other time (not out of the start page) the way down from the city map stays at most 0.8 s", async (t) => {
+  const stage = await at(t, "kreuzberg", { search: "?flight=2.6" }), { ms } = await down(stage, "added");
+  assert.ok(ms <= 850, "down in " + Math.round(ms) + " ms");
 });

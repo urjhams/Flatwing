@@ -1,5 +1,5 @@
-// Quân's order of 31 December 2026 on the flight between two buildings (D-078), on the real page in headless Chrome: a
-// picture every 0.1 s of the whole movement, at most two in a row empty (haze may hide the change of house). The same promises on the fake stage:
+// Quân's order of 31 December 2026 on the flight between two buildings (D-078, D-120), on the real page in headless Chrome: a
+// picture every 0.1 s of the whole movement, at most four in a row with no house (the house changes inside the haze), and no still picture. The same promises on the fake stage:
 // ../js/world/tests/flight.test.mjs. No port is opened and nothing leaves the machine: the city's data of the added
 // address is the recorded one of the tour (data/baked/tour.json). Run it outside a sandbox: without Chrome every test
 // is skipped and says why. SHOTS=<folder> keeps the pictures.
@@ -141,17 +141,24 @@ function empties(pictures, what) {
   const least = Math.max(0.002, Math.min(pictures[0].detail, pictures.at(-1).detail) * 0.25);
   assert.ok(pictures[0].detail > 0.002, "premise: a building is seen where the picture stands");
   const empty = pictures.map((p) => p.detail < least || p.hidden);
-  assert.ok(!empty.some((e, i) => e && empty[i - 1] && empty[i - 2]), what + ": more than two pictures in a row are empty, at " + empty.map((e, i) => (e ? i / 10 : "")).join(" ").trim() + " s");
+  assert.ok(!empty.some((e, i) => i >= 4 && [0, 1, 2, 3, 4].every((k) => empty[i - k])), what + ": more than four pictures in a row are empty, at " + empty.map((e, i) => (e ? i / 10 : "")).join(" ").trim() + " s");
   return empty;
 }
 
-/** At most two empty pictures in a row, and the movement: what every case has to show. until: the tenth at which it has landed. */
-function moves(t, pictures, what, until = 22) {
+/** No still picture over the canvas at any time (D-120: never two houses), and by night no picture brighter than the standing night. */
+function throughHaze(pictures, what, night) {
+  assert.deepEqual(pictures.flatMap((p, i) => (p.stills.length ? [i / 10] : [])), [], what + ": a still picture over the canvas, at these seconds");
+  if (!night) return;
+  const most = Math.max(pictures[0].light, pictures.at(-1).light) + 15;
+  for (const [i, p] of pictures.entries()) assert.ok(p.light <= most, `${what}: a flash of light at ${i / 10} s, ${Math.round(p.light)}, the standing night is ${Math.round(most - 15)}`);
+}
+
+/** At most four empty pictures in a row, and the movement: what every case has to show. until: the tenth at which it has landed. */
+function moves(t, pictures, what, night, until = 22) {
   t.diagnostic(what + ", detail: " + pictures.map((p) => p.detail.toFixed(3)).join(" "));
   const empty = empties(pictures, what);
   for (let i = 1; i <= until - 2; i++) assert.ok((empty[i] && empty[i - 1]) || pictures[i].png !== pictures[i - 1].png, `${what}: nothing moved from ${(i - 1) / 10} to ${i / 10} s`);
-  for (const i of [1, 2]) assert.deepEqual(pictures[i].stills, [], `${what}: at ${i / 10} s the old building is still drawn live, it has not been swapped yet`);
-  for (const p of pictures.slice(18)) assert.deepEqual(p.stills, [], what + ": the old picture is gone by 1.8 s");
+  throughHaze(pictures, what, night);
 }
 
 for (const size of [390, 1280]) for (const night of [false, true]) {
@@ -169,51 +176,52 @@ for (const size of [390, 1280]) for (const night of [false, true]) {
   const skyStays = (pictures) => { for (const [i, p] of pictures.entries()) assert.equal(p.sky, pictures[0].sky, `the sky changes at ${i / 10} s`); };
 
   // BH-094
-  test(when + ": sample to sample, at most two pictures in a row are empty", LIMIT, (t) => run(t, async () => {
+  test(when + ": sample to sample, through the haze with no still, at most four pictures in a row are empty", LIMIT, (t) => run(t, async () => {
     const page = await start();
     try {
       const pictures = await movie(page, shot("sample-sample"), () => page.run(OPEN, "marzahn"));
-      moves(t, pictures, "Kreuzberg to Marzahn");
+      moves(t, pictures, "Kreuzberg to Marzahn", night);
+      assert.ok(await page.run(CHANGED, pictures[0].png, pictures.at(-1).png) > 0.05, "the old house is gone");
       skyStays(pictures);
       assert.deepEqual(page.errors, []);
     } finally { await page.close(); }
   }));
 
   // BH-094
-  test(when + ": sample to an added address, at most two pictures in a row are empty", LIMIT, (t) => run(t, async () => {
+  test(when + ": sample to an added address, through the haze with no still, at most four pictures in a row are empty", LIMIT, (t) => run(t, async () => {
     const page = await start();
     try {
       const id = await page.run(ADD, false);
       await sleep(8000); // built while the camera stands
       const pictures = await movie(page, shot("sample-added"), () => page.run(OPEN, id));
-      moves(t, pictures, "Kreuzberg to the added address");
+      moves(t, pictures, "Kreuzberg to the added address", night);
+      assert.ok(await page.run(CHANGED, pictures[0].png, pictures.at(-1).png) > 0.05, "the old house is gone");
       skyStays(pictures);
       assert.deepEqual(page.errors, []);
     } finally { await page.close(); }
   }));
 
   // BH-097
-  test(when + ": a building that is still being built: the old picture moves on, then the flight, at most two pictures in a row empty", LIMIT, (t) => run(t, async () => {
+  test(when + ": a building that is still being built: the old house moves on, then the haze and the flight, with no still", LIMIT, (t) => run(t, async () => {
     const page = await start();
     try {
       // A house is built in a set number of frames (about 14), whatever its neighbours. With one frame for each picture
       // the answer is held back for more than a second, well past step 1.
       const pictures = await movie(page, shot("not-built"), () => page.run(ADD, true), 40, [99]);
-      const swap = pictures.findIndex((p) => p.stills.length);
-      t.diagnostic("the new picture takes over at " + swap / 10 + " s");
-      assert.ok(swap > 8, "premise and step 1: the old picture stays until the new building stands, it took over at " + swap / 10 + " s");
       const empty = empties(pictures, "not built");
+      const swap = empty.indexOf(true); // the first picture inside the haze
+      t.diagnostic("the haze hides the old house at " + swap / 10 + " s");
+      assert.ok(swap > 8, "premise and step 1: the old house stays until the new building stands, it went at " + swap / 10 + " s");
+      throughHaze(pictures, "not built", night);
       for (let i = 1; i <= swap + 6; i++) assert.ok((empty[i] && empty[i - 1]) || pictures[i].png !== pictures[i - 1].png, `a frozen picture from ${(i - 1) / 10} to ${i / 10} s`);
-      // no haze while it waits
-      for (let i = 0; i < swap - 3; i++) assert.ok(!empty[i], `at ${i / 10} s the picture is empty while the building is waited for`);
-      assert.deepEqual(pictures.at(-1).stills, [], "and it arrived");
+      assert.ok(!empty.at(-1), "and it arrived");
       skyStays(pictures);
       // by day, no step of the wait snaps something in: a shadow that is drawn late stands out from the steady drift
       if (!night) {
         const changed = [];
-        for (let i = 1; i <= swap; i++) changed[i] = await page.run(CHANGED, pictures[i - 1].png, pictures[i].png);
+        for (let i = 1; i < swap - 3; i++) changed[i] = await page.run(CHANGED, pictures[i - 1].png, pictures[i].png);
         t.diagnostic("changed pixels, %: " + changed.slice(1).map((n) => (n * 100).toFixed(1)).join(" "));
-        for (let i = 5; i < swap - 1; i++) {
+        for (let i = 5; i < swap - 5; i++) { // the haze closes in the last of them
           const most = 2 * Math.max(changed[i - 1], changed[i + 1], 0.002);
           assert.ok(changed[i] <= most, `something snaps in from ${(i - 1) / 10} to ${i / 10} s: ${(changed[i] * 100).toFixed(1)} % of the pixels, its neighbours ${(changed[i - 1] * 100).toFixed(1)} and ${(changed[i + 1] * 100).toFixed(1)}`);
         }
@@ -231,9 +239,13 @@ test("390: while a building is waited for, the old building moves on the screen 
     await page.run(() => window.__stop());
     await page.run(ADD, true);
     const corners = [];
+    let least = null; // a picture with less detail than this is inside the haze: the house changes there
     for (let i = 0; i < 40; i++) {
       await page.run(() => window.__step(99));
-      if ((await page.run(STATE)).stills.length) break;
+      const { detail, stills } = await picture(page);
+      assert.deepEqual(stills, [], "a still picture over the canvas");
+      least ??= detail * 0.25;
+      if (detail < least) break;
       corners.push(await page.run(CORNERS, "kreuzberg"));
     }
     assert.ok(corners.length > 10, "premise: the building is waited for, " + corners.length / 10 + " s");
