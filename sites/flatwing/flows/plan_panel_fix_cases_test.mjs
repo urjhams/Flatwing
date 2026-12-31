@@ -40,7 +40,7 @@ const sample = async (page, id = "kreuzberg") => page.click(`#land ${act("open",
 async function added(page) {
   await page.run(() => { const box = document.querySelector("#q"); box.value = "Cozy flat in a quiet street, 900 € warm, 3rd floor"; box.form.requestSubmit(); });
   await page.until(() => Boolean(document.querySelector('[data-action="open"][data-id="added-1"]') && document.querySelector('#pages [data-action="panel"]')));
-  await sleep(700);
+  await page.still(700);
 }
 const rooms = async (page) => {
   await page.click(act("panel", "rooms"));
@@ -55,7 +55,7 @@ async function readPlan(page) {
   await page.click(".ps-kinds button");
   await page.click("#planstep .ps-big.a"); // "Read the plan"
   await page.until(() => Boolean(window.view.find('#pages .edge [data-action="street"]')), 90_000);
-  await sleep(700);
+  await page.still(700);
 }
 
 /* ---- what the visitor sees ---- */
@@ -311,7 +311,7 @@ describe("there is one drawing of the ×", () => {
 /* ---- 3. Escape ---- */
 async function escape(page) {
   for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
-  await sleep(700);
+  await page.still(700);
 }
 const focus = (page, selector) => page.run((selector) => { const e = window.view.find(selector); e?.focus(); return Boolean(e) && document.activeElement === e; }, selector);
 const holds = (page, selector) => page.run((selector) => Boolean(document.activeElement?.matches(selector)), selector);
@@ -422,7 +422,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
           await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
         }
         await page.until(() => Boolean(window.view.find("#asked")));
-        await sleep(700);
+        await page.still(700);
         // An offered question brings its consent card, where Escape does nothing: the card is refused first.
         while (await page.run(() => Boolean(window.view.find('#asked [data-action="all-decline"]')))) await page.click('#asked [data-action="all-decline"]');
         await focus(page, "#asked header .x");
@@ -450,7 +450,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
     const page = await visit(390);
     await page.run(() => { location.hash = "#card=FW-7K2M"; });
     await page.until(() => Boolean(window.view.find('.pan [data-action="card-decline"]')));
-    await sleep(700);
+    await page.still(700);
     await page.click(act("card-decline"));
     await focus(page, ".pan header .x");
     await escape(page);
@@ -473,11 +473,11 @@ describe("the assistant's panel gives the focus back to the question box", () =>
         await focus(page, "#q");
         await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
         await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-        await sleep(700);
+        await page.still(700);
       }
     }
     await page.until(() => Boolean(window.view.find("#assistant")), 60_000);
-    await sleep(700);
+    await page.still(700);
   }
   const shuts = {
     "Escape from its ×": async (page) => { assert.ok(await focus(page, "#assistant header .x")); await escape(page); },
@@ -505,7 +505,7 @@ describe("the assistant's panel gives the focus back to the question box", () =>
       const { x, y } = await page.run(() => { const r = window.view.find("#assistant header .x").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
       await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await sleep(700);
+      await page.still(700);
     },
   };
   // BH-014
@@ -531,7 +531,7 @@ describe("the assistant's panel gives the focus back to the question box", () =>
       assert.ok(await focus(page, "#assistant header .x"));
       await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key === " " ? "Space" : key, windowsVirtualKeyCode: code, text });
       await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key === " " ? "Space" : key, windowsVirtualKeyCode: code });
-      await sleep(700);
+      await page.still(700);
       assert.ok(await holds(page, "#q"), `the focus is on the question box, not on ${await held(page)}`);
     });
   }
