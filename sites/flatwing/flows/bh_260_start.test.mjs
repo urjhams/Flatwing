@@ -8,6 +8,8 @@ import { action, buttons, LISTING, visit, words } from "./bh_26_page.mjs";
 
 const SITE = new URL("../", import.meta.url);
 const own = (n) => Array.from({ length: n }, (_, i) => LISTING.replace("Allee 90", `Allee ${90 + 2 * i}`)).reduce((s, text) => ({ ...addText(s, text), at: null }), createState());
+/** index.html and every text file under these folders of the site. */
+const pageFiles = (...dirs) => ["index.html", ...dirs.flatMap((dir) => readdirSync(new URL(`${dir}/`, SITE), { recursive: true }).filter((f) => /\.(js|mjs|json|html|css)$/.test(f)).map((f) => `${dir}/${f}`))];
 const form = (html) => html.match(/<form id="ask-bar"[\s\S]*?<\/form>/)?.[0] ?? "";
 const more = (html) => html.match(/<details id="more"[\s\S]*?<\/details>/)?.[0] ?? "";
 
@@ -28,7 +30,9 @@ test("BH-260 the start page shows headline, line, box, reading line, samples and
   }
   const js = readdirSync(new URL("js/", SITE), { recursive: true }).filter((f) => f.endsWith(".js"));
   for (const file of js) assert.doesNotMatch(readFileSync(new URL(`js/${file}`, SITE), "utf8"), /(from\s*|import\s*\(\s*)["'][^"']*\/tour\.js["']/, `js/${file} loads no tour`);
-  assert.ok(existsSync(new URL("data/baked/tour.json", SITE)), "the recorded address stays");
+  assert.ok(!existsSync(new URL("data/baked/tour.json", SITE)), "tour.json is gone");
+  assert.ok(existsSync(new URL("flows/fixtures/recorded_address.json", SITE)), "the recorded address lives on as a fixture");
+  for (const file of pageFiles("js", "agents")) assert.doesNotMatch(readFileSync(new URL(file, SITE), "utf8"), /tour\.json|recorded_address/, file);
 });
 
 test("BH-261 the box has a label and a button for each width, the placeholder and Search", () => {
@@ -63,12 +67,15 @@ test("BH-263 a browser that holds flats gets one row Continue with your flats, t
   assert.doesNotMatch(words(startView(createState())), /Continue with/);
 });
 
-test("BH-264 the line about the AI model says what is really sent", () => {
+test("BH-264 the line about the AI model says what is really sent", async () => {
   const off = words(startView(createState(), { modelReads: false }));
   const on = words(startView(createState(), { modelReads: true }));
   const sent = "An AI model reads the text of the listing. Names, emails and phone numbers are taken out first.";
   assert.ok(off.includes("The listing is read in your browser.") && !off.includes("An AI model reads"));
   assert.ok(on.includes(sent) && !on.includes("The listing is read in your browser."));
+  const { MODEL_READS } = await import("../js/listing/read/read_listing.js");
+  assert.equal(words(startView(createState())), MODEL_READS ? on : off, "the default is the one switch");
+  for (const file of pageFiles("js/ui", "agents")) assert.doesNotMatch(readFileSync(new URL(file, SITE), "utf8"), /modelReads\s*:/, `${file} sets no value by hand`);
 });
 
 test("BH-265 More holds the key, Clear my data and the builders link, and nothing else", () => {
