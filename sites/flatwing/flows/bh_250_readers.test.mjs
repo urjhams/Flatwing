@@ -7,8 +7,8 @@ import { createState } from "../js/ui/store.js";
 
 const SITE = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, SITE), "utf8");
-// sites/flatwing/licences is where the plan-host branch keeps the texts; the repository root is read too.
-const LICENCE = ["licences/readers/libtiff.txt", "../../licences/readers/libtiff.txt"].some((path) => existsSync(new URL(path, SITE)));
+// sites/flatwing/licences is where the plan-host branch keeps the texts.
+const LICENCE = existsSync(new URL("licences/readers/libtiff.txt", SITE));
 const readers = () => import("../js/ui/read_file.js");
 const rowsModule = () => import("../js/ui/rows.js");
 const rowHtml = async () => (await import("../js/ui/views/rows.js")).rowView;

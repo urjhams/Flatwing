@@ -43,7 +43,7 @@ test("BH-266 each thing is a row in the box with one line and a remove button th
 test("BH-267 a PDF row says what was found, what is missing, or asks which street, and never guesses it", async () => {
   const { fileRow, pickStreet } = await rows();
   const rowView = await rowHtml();
-  const add = (result) => fileRow(createState(), "expose.pdf", { facts: {}, streets: [], plan: null, why: null, ...result }).rows[0];
+  const add = (result) => fileRow(createState(), "expose.pdf", { facts: {}, unsure: {}, streets: [], plan: null, why: null, ...result }).rows[0];
   const full = rowView(add({ facts: { address: "Karl-Marx-Allee 90, 10243 Berlin" }, plan: { width: 2, height: 2 } }));
   assert.ok(words(full).includes("Address and floor plan found"));
   const bare = words(rowView(add({ facts: { address: "Karl-Marx-Allee 90, 10243 Berlin" } })));

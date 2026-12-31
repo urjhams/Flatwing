@@ -77,6 +77,7 @@ test("BH-285 Clear this up stands only at a claim that differs, and then both st
   };
   const done = await clearUp(differs, "kreuzberg", claim.quote, deps);
   assert.equal(got[0].ref, "WS-101");
+  assert.deepEqual(got[0].claim, { quote: claim.quote, kind: claim.kind, data, source: claim.source, date: claim.date }, "the owner gets the claim with its evidence");
   const html = flatView(done).match(/<section[^>]*data-statements[\s\S]*?<\/section>/)?.[0] ?? "";
   for (const part of [claim.quote, claim.source, day(claim.date), statement, "Lindenhof Homes", day(DAY)]) assert.ok(words(html).includes(part), part);
   assert.match(words(html.match(/<p class="fits"[\s\S]*?<\/p>/)?.[0] ?? ""), /\bowner\b/i, "one line says which one the data fits");
@@ -98,11 +99,12 @@ test("BH-285 for WS-102 the result is that Lindenhof does not know this flat, wi
 
 test("BH-286 too early to ask shows each thing with its stage, file and page, and the flat is not praised", () => {
   const note = "This is guidance by the data protection authorities, not legal advice.";
+  // The result of tooEarly (lane tasks).
   const early = {
-    praise: false, note,
+    noPraise: true, note,
     lines: [
-      { quote: "eine Kopie Ihres Ausweises", answer: "not yet", from: "chosen", file: "invented_table.pdf", page: 3 },
-      { quote: "Rauchen Sie?", answer: "not covered", from: "not covered", file: "invented_table.pdf", page: 4 },
+      { thing: "id copy", quote: "eine Kopie Ihres Ausweises", answer: "not yet", from: "chosen", file: "invented_table.pdf", page: 3, says: "Not yet. It may be asked at the stage chosen." },
+      { thing: "smoking", quote: "Rauchen Sie?", answer: "not covered", from: "not covered", file: "invented_table.pdf", page: 4, says: "This is not covered by the two files." },
     ],
   };
   const start = createState();
@@ -124,11 +126,13 @@ test("BH-286 too early to ask shows each thing with its stage, file and page, an
 test("BH-287 can I register here shows the owner's part, then Ankommen's papers or that it did not answer", async () => {
   const registerView = await view("register_here", "registerView");
   const owner = { answer: "yes", rule: "We sign the Wohnungsgeberbestätigung.", by: "Lindenhof Homes", as_of: DAY };
-  const full = words(registerView({ owner, ankommen: { answered: true, papers: [{ name: "Passport or ID card", source: "service.berlin.de" }] } }));
+  // The result of canRegister (lane tasks): the owner's answer, then Ankommen's reply or null and what was said.
+  const guide = { documents: [{ en: "Passport or ID card", de: "Reisepass oder Ausweis" }], sources: [{ title: "service.berlin.de", url: "https://service.berlin.de/anmeldung" }], checked: "2026-12-30" };
+  const full = words(registerView({ owner, guide }));
   const order = [owner.rule, "Passport or ID card", "service.berlin.de"].map((part) => full.indexOf(part));
   assert.ok(order.every((at, i) => at >= 0 && at > (order[i - 1] ?? -1)), `owner first: ${full}`);
   assert.ok(full.includes(owner.by) && full.includes(day(DAY)));
-  const alone = words(registerView({ owner, ankommen: { answered: false } }));
+  const alone = words(registerView({ owner, guide: null, said: "Ankommen did not answer." }));
   assert.ok(alone.includes(owner.rule));
   assert.match(alone, /Ankommen did not answer/);
   assert.doesNotMatch(alone, /Passport/);
@@ -136,15 +140,18 @@ test("BH-287 can I register here shows the owner's part, then Ankommen's papers 
 
 test("BH-288 the rent bar stands between two marks with source and date, and a missing mark is not known", async () => {
   const rentMarksView = await view("rent_marks", "rentMarksView");
-  const official = { name: "official range", low: 6.5, high: 9.5, source: "invented official table", date: "2026-05-01" };
-  const asking = { name: "GUTHMANN asking rents", low: 14, high: 14, source: "invented GUTHMANN page", date: "2026-11-01" };
-  const says = "Below the asking rents.";
-  const both = rentMarksView({ rent: 11.7, marks: [official, asking], says });
+  // The result of rentMarks (lane tasks). The view turns each mark's position into the words beside it.
+  const official = { name: "official range", known: true, from: 468, to: 684, source: "invented official table", date: "2026-05-01", position: "above" };
+  const asking = { name: "GUTHMANN asking rents", known: true, from: 1008, to: 1008, source: "invented GUTHMANN page", date: "2026-11-01", position: "below" };
+  const bar = { eur_month: 842 };
+  const both = rentMarksView({ bar, marks: [official, asking] });
   assert.equal(both.match(/data-mark=/g)?.length, 2);
   assert.match(both, /data-bar/);
-  for (const part of [official.source, day(official.date), asking.source, day(asking.date), says]) assert.ok(words(both).includes(part), part);
+  for (const part of [official.source, day(official.date), asking.source, day(asking.date)]) assert.ok(words(both).includes(part), part);
+  assert.match(words(both), /\babove\b/i, "where the bar stands against the official range");
+  assert.match(words(both), /\bbelow\b/i, "where the bar stands against the asking rents");
   const why = "GUTHMANN did not answer.";
-  const one = rentMarksView({ rent: 11.7, marks: [official, { name: "GUTHMANN asking rents", unknown: why }], says: "Above the official range." });
+  const one = rentMarksView({ bar, marks: [official, { name: "GUTHMANN asking rents", known: false, why }] });
   assert.equal(one.match(/data-mark=/g)?.length, 1);
   assert.match(words(one), /not known/i);
   assert.ok(words(one).includes(why));

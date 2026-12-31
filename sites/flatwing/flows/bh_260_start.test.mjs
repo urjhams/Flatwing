@@ -33,7 +33,7 @@ test("BH-260 the start page shows headline, line, box, reading line, samples and
 
 test("BH-261 the box has a label and a button for each width, the placeholder and Search", () => {
   // BH-257: without libtiff's licence no label names a photo.
-  const pictures = existsSync(new URL("../../../licences/readers/libtiff.txt", import.meta.url));
+  const pictures = existsSync(new URL("licences/readers/libtiff.txt", SITE));
   const box = form(startView(createState()));
   const marked = (width) => [...box.matchAll(new RegExp(`<(\\w+)[^>]*class="[^"]*\\b${width}\\b[^"]*"[^>]*>([\\s\\S]*?)</\\1>`, "g"))].map((m) => words(m[2]));
   assert.ok(marked("wide").includes("Drop PDFs here, or paste a link, the text or an address"), "laptop label");
