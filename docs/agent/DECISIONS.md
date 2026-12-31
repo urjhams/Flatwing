@@ -317,3 +317,9 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Affected lanes: read,check,owner,tasks,world,plan-reader,measure,integration,lead
 - Commit: 00b17a97
 - Status: active
+
+## D-078 · 2026-12-31 · The old flight comes back, only faster. Between two buildings: the path of main's flightThere (leave 250 m towards the next building, arrive from 310 m away, at least 430 m camera distance in between, pitch 0.42, so that the city passes below) in 2.2 s instead of 3.0 s; flight= in the address offers 1.8, 2.2 and 2.6. Haze may hide the change of building, but the picture is empty for 0.2 s at most (it was about 0.7 s). The first flight from the start page gets its old movement back, about 4 s, in place of the cross-fade of at most 0.8 s; a tap makes it faster; the listing is read during this flight. Kept: the sheet shows the new flat at once, the last tap wins, night stays night, reduced motion switches at once, a slow device cross-fades, a building that is not ready never leaves an empty or frozen picture, flats in one building keep their short flight, and frames are not slower than before. The numbers D-061 to D-077 belong to the contract pull request 84.
+- Why: Quân, 31 December 2026, after trying dev on his iPhone: "the flight between two houses is wrong: it moves a little and then switches to the next house." and "I want the old flight back, only faster. This replaces the movement of D-058." (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, part 1)
+- Supersedes: the movement of D-058 (its other rules stay) and, for these two flights, the 0.8 s limit of D-040
+- Affected lanes: world,integration
+- Status: active
