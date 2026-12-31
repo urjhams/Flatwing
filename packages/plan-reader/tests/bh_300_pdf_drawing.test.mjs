@@ -53,3 +53,28 @@ test("BH-300 a PDF with twenty pictures hands on sixteen, one at a time, and sto
   await readPdf(bytes, { onPicture: async () => ++calls === 3 });
   assert.equal(calls, 3);
 });
+
+test("BH-300 the time limit is 60 seconds with onPicture and 8 seconds without it", async (t) => {
+  const bytes = drawingPdf([{ drawing: true }]);
+  const timers = t.mock.method(globalThis, "setTimeout");
+  const waits = async (options) => {
+    timers.mock.resetCalls();
+    await readPdf(bytes, options);
+    return timers.mock.calls.map((call) => call.arguments[1]);
+  };
+  const plain = await waits();
+  assert.ok(plain.includes(8000) && !plain.includes(60000), `without onPicture: ${plain}`);
+  const searched = await waits({ onPicture: async () => false });
+  assert.ok(searched.includes(60000) && !searched.includes(8000), `with onPicture: ${searched}`);
+});
+
+test("BH-300 one picture of a quarter of the page is large, a smaller one is not", async () => {
+  // of 595 by 842 points: 26, 24 and twice 15 percent
+  const boxes = [[[60, 150, 400, 326]], [[60, 150, 400, 300]], [[60, 80, 300, 250], [60, 370, 300, 250]]];
+  const { no, pages } = await readPdf(drawingPdf(boxes.map((one) => ({ boxes: one, lines: LINES }))));
+  assert.equal(no, null);
+  assert.ok(LINES.join("").length >= 200);
+  assert.ok(pages[0].image, `26 percent gives no picture (${pages[0].no})`);
+  assert.equal(pages[1].image, null, "24 percent");
+  assert.equal(pages[2].image, null, "two of 15 percent");
+});

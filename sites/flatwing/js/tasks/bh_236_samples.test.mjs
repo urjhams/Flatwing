@@ -11,7 +11,7 @@ const RECORDED = table.ankommen_tool_recorded.answer;
 
 test("BH-236 on the three samples Can I register here gives exactly the results of the expected table", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: NOW });
-  const { REGISTER_STEP_1, REGISTER_ASKS, OWNER_UNKNOWN, GROUPS, signsState, papersFor } = await import("./register.js");
+  const { REGISTER_STEP_1, REGISTER_ASKS, OWNER_UNKNOWN, GROUPS, signsState, signsRequest, papersFor } = await import("./register.js");
   const { answerQuestion } = await import("../../../lindenhof/owner-answer.js");
   const { HOUSE_RULES } = await import("../../../lindenhof/house-rules.js");
   const rule = HOUSE_RULES.find((one) => one.text.includes("Wohnungsgeberbestätigung"));
@@ -25,8 +25,9 @@ test("BH-236 on the three samples Can I register here gives exactly the results 
     if (one?.expect.sent_to_owner_keys) {
       const { expect, id } = one;
       // The request of step 1 is the flat's reference and the lane's fixed question.
-      const request = { ref, question: REGISTER_ASKS };
+      const request = signsRequest(ref);
       assert.deepEqual(Object.keys(request).sort(), expect.sent_to_owner_keys, id);
+      assert.deepEqual(request, { ref, question: REGISTER_ASKS }, id);
       for (const word of expect.question_holds) assert.ok(request.question.includes(word), `${id}: ${word}`);
       const answer = await answerQuestion(request, { model: async () => ({ rule: rule.text }) });
       assert.deepEqual(answer, today(expect.owner), id);

@@ -39,6 +39,7 @@ test("BH-227 step 1 says what the owner said about the Wohnungsgeberbestätigung
   assert.equal(OWNER_UNKNOWN, "The owner named in the listing does not know this flat.");
   assert.equal(signsState({ ...OWNER, answer: "a person must answer" }).state, "not known");
   assert.equal(signsState({ silent: true, by: BY }).state, "not known");
+  assert.deepEqual(module.signsRequest("WS-101"), { ref: "WS-101", question: REGISTER_ASKS });
   assert.equal(module.canRegister, undefined);
 });
 
@@ -179,4 +180,8 @@ test("BH-241 the guide's answer is shown whole up to 1,500 characters, with its 
   assert.equal(given.more, true);
   assert.deepEqual(given.sources.map((source) => source.url), links);
   assert.ok(guideAnswer("See [x](javascript:alert(1)).").sources.every((source) => !source.url.startsWith("javascript:")));
+  const linked = guideAnswer("See the [Official form](https://evil.example).");
+  assert.equal(linked.words, "See the Official form.");
+  assert.ok(!linked.words.includes("](") && !linked.words.includes("https://evil.example"), linked.words);
+  assert.deepEqual(linked.sources, [{ title: "Official form", url: "https://evil.example" }]);
 });

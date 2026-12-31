@@ -93,3 +93,28 @@ test("BH-345 a heating claim to ask is one of the offered questions", async () =
   const fits = claims.map((c) => (c.kind === "heating" ? { ...c, result: "fits" } : c));
   assert.ok(!offered(fits).some(isHeating));
 });
+
+test("BH-233 Really on offer? and the heating question both keep a place on WS-101", async () => {
+  const { offeredQuestions } = await import("./questions.js");
+  const { TEXTS_101, claims, heating } = await sample101();
+  const offered = (offer) => offeredQuestions({ ref: "WS-101", text: TEXTS_101, claims, offer });
+  const isHeating = (entry) => {
+    assert.equal(entry.question, heating.question);
+    assert.equal(entry.question, "Does the heating work?");
+    assert.ok(entry.why.includes("Gas-Etagenheizung"), entry.why);
+  };
+
+  const none = offered({ open: true, signs: 0 });
+  assert.equal(none.length, 3);
+  assert.ok(none[0].why.includes("Kaltmiete: 1.080 €"), none[0].why);
+  isHeating(none[1]);
+  assert.deepEqual(none[2], { question: GENUINE, why: "A listing cannot show this about itself.", fact: "genuine" });
+
+  const signed = offered({ open: true, signs: 3 });
+  assert.equal(signed.length, 3);
+  assert.deepEqual(signed[0], { question: GENUINE, why: "Doesn't fit. 3 odd things", fact: "genuine" });
+  assert.ok(signed[1].why.includes("Kaltmiete: 1.080 €"), signed[1].why);
+  isHeating(signed[2]);
+
+  for (const { why } of [...none, ...signed]) assert.ok(!why.includes("Erbaut: 1925"), why);
+});
