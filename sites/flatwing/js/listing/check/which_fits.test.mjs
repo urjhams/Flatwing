@@ -14,6 +14,14 @@ test("BH-187 a claim that differs has its evidence, one that fits has none", asy
   assert.deepEqual({ ...got, data: undefined }, { quote: floor.quote, kind: "floor", data: undefined, source: REGISTER, date: "2026-12-22" });
   assert.match(got.data, /^[^.]*\b3 floors\b[^.]*\.$/);
   assert.equal(evidence({ ...differs, quote: "Etage: 2. OG", result: "fits" }, register), null);
+  // What the visitor wishes, and who he is, never stands in what would be sent.
+  const rent = { ...claim("Kaltmiete: 1.080 €", "rent"), result: "differs", source: "your wish", date: null };
+  assert.equal(evidence(rent, data({ wishes: { rent_limit: 900 } })), null);
+  assert.equal(evidence({ ...claim("Nur an Berufstätige", "pets", "about you"), result: "differs", source: REGISTER, date: "2026-12-22" }, register), null);
+  const private_ = { group: "non_eu", activity: "student", phone: "0170 1234567", email: "max@example.org" };
+  const sent = evidence(differs, data({ city: { house: house(3) }, wishes: { rent_limit: 987 }, visitor: private_ }));
+  assert.deepEqual(sent, got);
+  for (const word of ["987", ...Object.values(private_)]) assert.ok(!JSON.stringify(sent).includes(word), `in the evidence: ${word}`);
 });
 
 test("BH-188 code says which statement the data fits, or not known", async () => {
