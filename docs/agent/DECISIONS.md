@@ -412,7 +412,7 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's order of 31 December 2026, item 1: "Pause until 6 January: real streets and trees, sample furniture" (verbatim in .claude/worktrees/_preview-keep/phase/ORDER-PHASE.md).
 - Affected lanes: world,plan-reader
 - Commit: c75ab654
-- Status: active
+- Status: superseded by D-102
 
 ## D-077 · 2026-12-31 · A floor plan in a PDF is covered whether its page has text or not. Quân: "we should cover this case, the plan can have or have no text." readPdf gives the picture of every page of a PDF that holds a drawing (a floor plan), with text on that page or without; a page with text only gives no picture (BH-300; lane plan-reader has BH-300 to BH-309). The row of a normal listing PDF can say "Address and floor plan found". The picture goes to today's step in Rooms, already filled in. That step reads walls and needs no OCR, so it does not wait for libtiff's licence file (D-071): only reading printed words from a picture waits.
 - Why: Quân's word of 31 December 2026, about 03:20 Berlin, after a side agent's note that readPdf gives a floor plan picture only for pages without text (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-2.md).
@@ -526,4 +526,42 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's rulings of 31 December 2026 on pull request 84, part K (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
 - Affected lanes: tasks,integration
 - Commit: 559afddd
+- Status: superseded by D-099
+
+## D-097 · 2026-12-31 · F5, step 1: the open cells 4 and 5 of the expected table. On WS-101 Lindenhof's answer to step 1 is "yes", by its house rule "You get the signed Wohnungsgeberbestätigung on the day you move in."; lane owner writes that rule letter for letter into its house rules, and the fixture owner_answer.json holds the answer as the case "signs" (BH-208). So "From the owner" says that Lindenhof signs it, with the day. "From the owner" has four states: signs it (with the owner's name and the day), does not, not asked yet, and "The owner named in the listing does not know this flat." (WS-102). A fifth word, "not known", stays for the two cases that the four do not cover: a person must answer, and an owner's agent that did not answer (BH-227, BH-240, BH-287).
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, "The open cells", points 4 and 5 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Affected lanes: owner,tasks,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-098 · 2026-12-31 · Words for a rent: a rent never reads "differs" on the page, because the listing states its own rent. The claim keeps its result, and the contract's five result words stay. The page says "above the official range" (differs), "inside the official range" (fits) or "depends on the year built" (ask). One function of lane tasks gives the words, resultWords in js/tasks/claim_words.js (BH-242), and every place that shows a rent claim uses it: the claims on the flat (BH-281), the label on the building (BH-192) and the line beside the bar of F6 (BH-288). On WS-102 no green sign and no praise stands beside the rent; the rule is written for every flat with a hard warning sign and every flat that must not be praised (BH-226). Two phrases are the drafter's, because the three name the official range only: "above your rent limit" and "within your rent limit" for a claim held against the visitor's rent limit, and "below the official range" beside the bar of F6.
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, "Words" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Affected lanes: tasks,world,integration
+- Commit: 4a256db4
+- Status: active
+
+## D-099 · 2026-12-31 · Step 2 of "Can I register here?" is made smaller: no model of Flatwing reads a sentence. The papers depend on the citizenship group alone (probe-k.md). "What papers do I need?" shows three buttons, "EU citizen", "Swiss citizen", "Not an EU citizen", with nothing chosen beforehand; a move-in date is optional and is never sent (BH-238). The job is not asked: Ankommen's tool needs a value, so it gets "other", and the card shows that (BH-239). After the yes the tool gives the checklist: "From the owner", "From you", the deadline and the sources; the last day only when the words "two weeks" can be read safely, else the words and no date (BH-240). Below the checklist stands one field, "Ask the guide something else" (for example "My landlord does not give me the paper"): it goes to registration_desk, Ankommen's agent, after its own consent card, as the assistant does it; the page says that it may take some seconds; the checklist never waits for it; its answer is shown whole up to 1,500 characters with its sources, not cut at 600 (BH-241, BH-328). readAboutYou, nextAsk, guideRequest, GUIDE_QUESTION and "Choose instead" go, and with them every word about a model's reading in BEHAVIORS.md, CONTRACTS.md and FUNCTIONS.md. Kept from D-096: step 2 is the second half of F5 and no seventh function; the list of papers comes from Ankommen's tool alone; nothing of step 2 is kept on the device; lane tasks builds the checklist, lane integration the page. BH-238, BH-239 and BH-241 are replaced and keep their ids; BH-240, BH-227, BH-228, BH-323 and BH-324 follow.
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, "K is made smaller, because of your measurement" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Supersedes: D-096
+- Affected lanes: tasks,integration,measure
+- Commit: 4a256db4
+- Status: active
+
+## D-100 · 2026-12-31 · Part F: the card that asks an owner is short. For F2, F3 and step 1 of F5 the open card shows only: the title "Ask Lindenhof Homes?" and one line "Demo company · lindenhof.example" (for a real company its name and domain); the request in one box, whole (for F2 the flat number and the question, for F3 the claim and its evidence); "Exactly this is sent."; "Send it" and "Do not send"; and one closed fold "Details" with the address that is really called, who checked the site and when. The card's own words, without the request, the buttons and the fold, are 20 at most, with a test (BH-325). The two cards of step 2 (Ankommen's tool and "Ask the guide something else") have the same parts. "Only the flat number WS-101 is sent" goes wherever a question is sent too, because it would be false; it stays on a card of check_unit, which sends the number alone: a link to an owner's flat (BH-268), "Ask the owner for the year built" (BH-318) and the open questions of a visitor who comes back (BH-062) (BH-329). For a flat whose owner has an agent, "A code from the chat?" and "make an answer card" do not stand on the card; the code field is the one closed fold at the end of the section. This closes the place that was marked OPEN: PART F (BH-287).
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, part F, "The card that asks an owner is short" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Affected lanes: integration
+- Commit: 4a256db4
+- Status: active
+
+## D-101 · 2026-12-31 · Part G: one place for questions to the owner. The row "What only the owner knows" with its five buttons (Really on offer?, Bedroom side, Pets allowed?, See it, Heating works?) becomes one section with the title "Only the owner knows", in this order: what is already answered, one line each, with who said it and the day; at most three offered questions, each with its why, and a tap opens the card of F; the field "Ask the owner", only where the owner has an agent; "Can I register here?"; every other open question, in "Check at the viewing" (BH-326). "Really on offer?" is among the offered questions while it is open, and always first on a flat with a hard warning sign (BH-243). "See it" becomes the last step, booking a viewing in the owner's own window (BH-327). The line "Solid buttons show. Dashed ones ..." goes. The row of nine buttons about the city's data stays. Nothing that can be asked before is lost: Really on offer? is an offered question; Bedroom side and Pets allowed? stand in "Check at the viewing" while open, or are offered when the listing gives a reason, and with an agent the visitor asks in "Ask the owner"; See it is the last step; Heating works? is an offered question where the listing's heating is open, as on WS-101, else it stands in "Check at the viewing". Chosen by the drafter where the ruling is silent: the tap on "Really on offer?" opens the page's own check of the listing (the warning, the signs, the missing floors), with the card of F in it; an answered line keeps the marks of the old answered button; a flat with only an address keeps its five buttons with "needs the listing" (D-015), without the line. The old behaviours BH-005, BH-009, BH-010 and BH-011 change their words; BH-275, BH-283, BH-317, BH-319 and BH-320 follow. This closes the place that was marked OPEN: PART G.
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, part G, "One place for questions to the owner" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Affected lanes: integration,tasks
+- Commit: 4a256db4
+- Status: active
+
+## D-102 · 2026-12-31 · Part H: real streets and trees (D-056) no longer wait for 6 January 2027. They come with the next prompt, in lane world, after the points on the building. Condition: the flight and the standing picture on an iPhone get no slower; else streets and trees are left out. Sample furniture (D-053, D-057) still comes last, and its pause until 6 January 2027 stays, because part H names streets and trees only. Nothing of this is built in pull request 84, and no behaviour changes for it.
+- Why: Quân's rulings of 31 December 2026, about 12:10, on pull request 84, part H, "Streets and trees" (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, last block).
+- Supersedes: D-076
+- Affected lanes: world,plan-reader
+- Commit: 4a256db4
 - Status: active

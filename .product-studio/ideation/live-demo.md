@@ -13,11 +13,11 @@ Under 2 minutes, on the real site, no slides, in Quân's own voice.
 | DS-01 | Open the address, press "Try three samples", then "Search", then "See this flat" | Three rows in the box. One flight from the night city to the house by day, with what the listing says shown on the building. Then the grid of facts | "This is the house. The real one, with its real street." |
 | DS-02 | Night, then listen to both sides | Bars on the street wall, loud, then almost quiet | "Same house, same night. The noise map knows both walls. It doesn't know where my bed is." |
 | DS-03 | Go to Marzahn, add its floor plan | The walls stand up from the drawing, bedroom and living room take their side | "So I give it the floor plan. No AI needed for this part, it reads the walls." |
-| DS-04 | Karlshorst, "Really on offer?" | A red floor floats above the house. "5th floor. The city counts 3." "A deposit before the viewing." "Don't pay and don't send your ID". Under the signs, the listing's line about a copy of the ID with the question "Does this line ask for a copy of your ID before you have seen the flat?". Once F4 is built, the flat also shows "Too early to ask" with "Not allowed at a viewing. The guidance names no later stage for it." | "A great price. For a floor the city has never seen, and they want money first." |
+| DS-04 | Karlshorst, "Really on offer?", the first of the offered questions in "Only the owner knows" | A red floor floats above the house. "5th floor. The city counts 3." "A deposit before the viewing." "Don't pay and don't send your ID". Under the signs, the listing's line about a copy of the ID with the question "Does this line ask for a copy of your ID before you have seen the flat?". Once F4 is built, the flat also shows "Too early to ask" with "Not allowed at a viewing. The guidance names no later stage for it." | "A great price. For a floor the city has never seen, and they want money first." |
 | DS-05 | All flats, the arrow on "Can I bring my cat?", Ask all three | Three birds leave. Kreuzberg: one cat is fine. Karlshorst: "Not ours", last place. Marzahn: the question stands under "Check at the viewing" | "One question, three doors. The company confirms it: not theirs." |
-| DS-06 | On a second phone, Ms Weber makes an answer card and writes the code in the chat. In a fresh browser, open Marzahn, open the fold "I have a code from the owner" at the end of "What only the owner knows", and type that code for her listing | "Her answer card, by message, not checked." The answers are there | "Ms Weber has no website. Her card answers for her." |
+| DS-06 | On a second phone, Ms Weber makes an answer card and writes the code in the chat. In a fresh browser, open Marzahn, open the fold "I have a code from the owner" at the end of "Only the owner knows", and type that code for her listing | "Her answer card, by message, not checked." The answers are there | "Ms Weber has no website. Her card answers for her." |
 | DS-07 | Type a real Berlin address | A fourth flat with its street enters the ranking | "Any address in Berlin." |
-| DS-08 | On the flat, "Can I register here?", then "What papers do I need?", one sentence about you, then "Send it" | The card shows the group, the activity and the question, and nothing else. Then the checklist, "From the owner" and "From you", from a site by another team, with its sources and the last day | "And that answer comes from somebody else's agent." |
+| DS-08 | On the flat, "Can I register here?", then "What papers do I need?", the button "Not an EU citizen", then "Send it" | The short card shows the group and "Job: other (not asked)", and nothing else. Then the checklist, "From the owner" and "From you", from a site by another team, with its sources. With a move-in date also the last day | "And that answer comes from somebody else's agent." |
 
 Changed steps:
 
@@ -25,8 +25,10 @@ Changed steps:
 - DS-05. Changed: 31 December 2026, was: "Marzahn: a message is ready". The prepared message goes; an open question stands under "Check at the viewing".
 - DS-04. Changed: 31 December 2026, was: the screen showed the three sentences only. The sample WS-102 now also asks "Bitte schicken Sie vorab eine Kopie Ihres Personalausweises." (invented, Quân's ruling A on pull request 84), so that F4 shows on a sample. The spoken line is unchanged.
 - DS-06. Changed: 31 December 2026, was: "In a fresh browser, type that code for her listing". The code field is one closed fold at the end of the section on a flat whose owner has no agent (Quân's ruling I on pull request 84, BH-319). Marzahn says there: "This owner has no agent yet. Ask these yourself, then paste the reply here."
-- DS-08. Changed: 31 December 2026, was: ""Go and see it", then "What do I need to register there?"", and the screen showed "The answer from a site by another team, with its source". There is one way to register now, the entry "Can I register here?" on every flat (Quân's rulings J and K, BH-314, BH-324). The spoken line is unchanged. If the free model does not answer, press "Choose instead" and pick the two choices.
-- DS-01 now has three presses where it had one, and DS-08 has a typed sentence. Time the whole demo again once the new page is built.
+- DS-08. Changed: 31 December 2026, was: ""Go and see it", then "What do I need to register there?"", and the screen showed "The answer from a site by another team, with its source". There is one way to register now, the entry "Can I register here?" on every flat (Quân's rulings J and K, BH-314, BH-324). The spoken line is unchanged.
+- DS-08. Changed again: 31 December 2026, Quân's ruling "K is made smaller" (D-099). Was: "one sentence about you", and the card showed "the group, the activity and the question". No model reads a sentence now: three buttons, and the job is not asked. "Choose instead" is gone. The spoken line is unchanged.
+- DS-04 and DS-06. Changed again: 31 December 2026, Quân's ruling G (D-101). The section is called "Only the owner knows". "Really on offer?" is no button of a row any more: it is the first of the offered questions on a flat with a hard warning sign, and its tap opens the same check as before (BH-326). The spoken lines are unchanged.
+- DS-01 now has three presses where it had one. Time the whole demo again once the new page is built.
 
 ## Seeded data
 
@@ -56,10 +58,11 @@ Changed steps:
 ## Fallback
 
 - Triggers when: a partner site or the free model does not answer within 10 seconds
-- Fallback shown: who did not answer, and the question under "Check at the viewing" on that flat. When it is Lindenhof's agent, the flat shows the view of a flat whose owner has no agent, with "Lindenhof did not answer. Ask these yourself, then paste the reply here." (BH-322). When it is the free model in DS-08: "Choose instead" with the two choices (BH-241). When it is the Ankommen guide: the page says so, and the owner's step stays (BH-228)
+- Fallback shown: who did not answer, and the question under "Check at the viewing" on that flat. When it is Lindenhof's agent, the flat shows the view of a flat whose owner has no agent, with "Lindenhof did not answer. Ask these yourself, then paste the reply here." (BH-322). When it is the Ankommen guide in DS-08: the page says so, and the owner's step stays (BH-228). DS-08 uses no model, so the free model cannot stop it
 - Line spoken when switching: "That site is not answering, so I ask this at the viewing."
 - Changed: 31 December 2026, was: "who did not answer, and the message to send by hand", with the line "That site is not answering, so I send the same question myself."
 - Changed again: 31 December 2026, Quân's ruling I on pull request 84. Was: "who did not answer, and the question under "Check at the viewing" on that flat". The spoken line fits as it is.
+- Changed again: 31 December 2026, Quân's ruling "K is made smaller" (D-099). Was: "When it is the free model in DS-08: "Choose instead" with the two choices (BH-241)".
 
 ## Real versus mocked
 
