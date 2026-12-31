@@ -2,7 +2,8 @@
 // from packages/plan-reader/node_modules, with their licences. Copy them in before serving or deploying:
 //   npm ci --prefix packages/plan-reader --no-audit --no-fund && node sites/flatwing/copy-readers.mjs
 // The page loads none of them until a file is chosen. Sizes: packages/plan-reader/README.md.
-import { cpSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+// The OCR engine (ocr/) is published only with licences/readers/libtiff.txt: libtiff is compiled into it (BH-257).
+import { cpSync, existsSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // [the file in node_modules, its place under js/vendor/]
@@ -26,12 +27,14 @@ const LICENCES = [
   ["pdfjs-dist/LICENSE", "pdf/LICENSE.pdfjs-dist.txt"],
   ...["JBIG2", "OPENJPEG", "PDFJS_JBIG2", "PDFJS_OPENJPEG", "QCMS", "PDFJS_QCMS"].map((name) => [`pdfjs-dist/wasm/LICENSE_${name}`, `pdf/wasm/LICENSE_${name}`]),
 ];
-const NOTICE = `Files of other projects that this site serves. Their licence texts lie beside them.
-
-tesseract.js 7.0.0, Apache-2.0 (ocr/)
+/** May the OCR engine be published? */
+export const OCR = existsSync(new URL("licences/readers/libtiff.txt", import.meta.url));
+const published = ([, to]) => OCR || !to.startsWith("ocr/");
+const HEAD = "Files of other projects that this site serves. Their licence texts lie beside them.\n\n";
+const PDF_NOTICE = "pdfjs-dist 6.5.438, Apache-2.0 (pdf/)\n";
+const OCR_NOTICE = `tesseract.js 7.0.0, Apache-2.0 (ocr/)
 tesseract.js-core 7.0.0, Apache-2.0 (ocr/tesseract-core-*)
 @tesseract.js-data/deu 1.0.0, MIT for the package (ocr/deu.traineddata.gz). The trained data comes from tessdata, Apache-2.0.
-pdfjs-dist 6.5.438, Apache-2.0 (pdf/)
 
 Compiled into the OCR engine (ocr/tesseract-core-*). Their licence texts, as their repositories give them, lie in
 ocr/licences/; SOURCES.md there names the versions.
@@ -50,18 +53,18 @@ musl, MIT: ocr/licences/musl.txt
 libc++, Apache-2.0 with LLVM exceptions: ocr/licences/libcxx.txt
 libc++abi, Apache-2.0 with LLVM exceptions: ocr/licences/libcxxabi.txt
 compiler-rt, Apache-2.0 with LLVM exceptions: ocr/licences/compiler-rt.txt
-libtiff: its licence text is not among these files yet. https://gitlab.com/libtiff/libtiff, LICENSE.md
+libtiff, libtiff License: ocr/licences/libtiff.txt
 `;
 
 /** What a deploy must hold, as paths in the site folder. */
-export const READERS = FILES.map(([, to]) => "js/vendor/" + to);
+export const READERS = FILES.filter(published).map(([, to]) => "js/vendor/" + to);
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const from = (file) => fileURLToPath(new URL("../../packages/plan-reader/node_modules/" + file, import.meta.url));
   const to = (file) => fileURLToPath(new URL("js/vendor/" + file, import.meta.url));
   for (const folder of ["ocr", "pdf"]) rmSync(to(folder), { recursive: true, force: true });
-  for (const [source, place] of [...FILES, ...LICENCES]) cpSync(from(source), to(place));
+  for (const [source, place] of [...FILES, ...LICENCES].filter(published)) cpSync(from(source), to(place));
   // the licence texts of what is compiled into the engine, which its package does not ship
-  cpSync(fileURLToPath(new URL("licences/readers", import.meta.url)), to("ocr/licences"), { recursive: true });
-  writeFileSync(to("NOTICE-readers.txt"), NOTICE);
+  if (OCR) cpSync(fileURLToPath(new URL("licences/readers", import.meta.url)), to("ocr/licences"), { recursive: true });
+  writeFileSync(to("NOTICE-readers.txt"), HEAD + PDF_NOTICE + (OCR ? OCR_NOTICE : ""));
 }

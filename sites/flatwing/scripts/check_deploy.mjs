@@ -8,7 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { pageFiles } from "../copy-plan-reader.mjs";
-import { READERS } from "../copy-readers.mjs";
+import { OCR, READERS } from "../copy-readers.mjs";
 import { differences } from "./build_directory.mjs";
 
 /** The directives of the policy that _headers sends for "/", by name; none without such a policy. */
@@ -52,6 +52,7 @@ function problem(folder) {
   for (const file of ["js/vendor/three.module.js", "js/vendor/three.core.js"]) {
     if (!existsSync(join(folder, file))) return `The folder lacks ${file}, so run copy-three.mjs first.`;
   }
+  if (!OCR && existsSync(join(folder, "js/vendor/ocr"))) return "The folder holds the OCR engine, which may not be published without licences/readers/libtiff.txt, so run copy-readers.mjs again.";
   for (const file of READERS) {
     if (!existsSync(join(folder, file))) return `The folder lacks ${file}, so run copy-readers.mjs first.`;
   }

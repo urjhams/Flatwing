@@ -275,6 +275,7 @@
         "sites/flatwing/package.json",
         "sites/flatwing/package-lock.json",
         "sites/flatwing/copy-plan-reader.mjs",
+        "sites/flatwing/copy-readers.mjs",
         "sites/flatwing/copy-runtime.mjs",
         "sites/flatwing/scripts/check_deploy.mjs",
         "prototype/**",

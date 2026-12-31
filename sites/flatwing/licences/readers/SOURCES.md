@@ -6,7 +6,7 @@ Each file is the upstream file, byte for byte, never edited. The URLs are GitHub
 
 ## Missing
 
-libtiff (https://gitlab.com/libtiff/libtiff, commit b51bb157123264e26d34c09cc673d213aea61fc7, file `LICENSE.md`) is compiled into the engine, and its licence text is not here: the network rule of the machine that fetched these files refuses gitlab.com. Add it as `libtiff.txt` with a row below before the engine is published.
+libtiff (https://gitlab.com/libtiff/libtiff, commit b51bb157123264e26d34c09cc673d213aea61fc7, file `LICENSE.md`) is compiled into the engine, and its licence text is not here: the network rule of the machine that fetched these files refuses gitlab.com. Until `libtiff.txt` is here, `copy-readers.mjs` publishes no file of the engine and `check_deploy.mjs` stops a folder that holds one. Add it as `libtiff.txt` with a row below, its library named `libtiff`.
 
 ## Files
 

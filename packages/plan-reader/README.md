@@ -113,7 +113,7 @@ A weak word is cut out, enlarged and read again. A coloured plan is read from it
 
 ### What the site serves
 
-`sites/flatwing/copy-readers.mjs` copies these from the installed packages into the site, with their licences and a NOTICE. The page asks for none of them before a file is chosen. Bytes in the staged site, raw and after `gzip -9`, measured on 28 December 2026. What the host's own compression sends can differ.
+`sites/flatwing/copy-readers.mjs` copies these from the installed packages into the site, with their licences and a NOTICE. The page asks for none of them before a file is chosen. The OCR engine (`ocr/`) is copied and published only once `sites/flatwing/licences/readers/libtiff.txt` is there (`licences/readers/SOURCES.md`). Bytes in the staged site, raw and after `gzip -9`, measured on 28 December 2026. What the host's own compression sends can differ.
 
 | File under `js/vendor/` | Raw bytes | gzip bytes |
 | --- | --- | --- |
