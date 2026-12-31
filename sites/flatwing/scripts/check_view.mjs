@@ -491,7 +491,8 @@ async function main(args) {
   const root = args.find((arg, i) => !arg.startsWith("--") && !named.includes(i)) ?? fileURLToPath(new URL("..", import.meta.url));
   if (!chromePath()) { console.log("Chrome is not on this machine, so nothing was checked. CHROME=<path> names it."); return 2; }
   if (!existsSync(join(root, "js/vendor/three.module.js"))) { console.log("Copy three.js and the plan step in first: node copy-three.mjs && node copy-plan-reader.mjs"); return 2; }
-  const chrome = await startChrome().catch((error) => error);
+  // A run of its own takes longer than the ten minutes of a test part, so Chrome gets 45 minutes.
+  const chrome = await startChrome(45 * 60_000).catch((error) => error);
   if (chrome instanceof Error) { console.log("Chrome cannot start here, so nothing was checked: " + chrome.message); return 2; }
   const faults = [];
   let count = 0;

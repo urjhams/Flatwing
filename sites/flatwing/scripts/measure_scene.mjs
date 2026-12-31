@@ -59,7 +59,8 @@ const ADD = async () => {
 
 const rows = [];
 let renderer = "";
-const chrome = await startChrome();
+// On a loaded machine this run can take longer than the ten minutes of a test part, so Chrome gets 45 minutes.
+const chrome = await startChrome(45 * 60_000);
 try {
   for (const [size, width, height, mobile] of [["390", 390, 844, true], ["1280", 1280, 800, false]]) for (const flat of ["Marzahn", "added address"]) {
     const page = await openPage(chrome, root, { size });
