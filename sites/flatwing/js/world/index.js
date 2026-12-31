@@ -36,8 +36,9 @@ const PATIENCE = 3000; // ms to wait for the graphics card before the first pict
  * onSky({ night, themeColor }): for the page's colours and <meta name="theme-color">.
  * onLabels(list): the names in the picture with their place on the screen, after every picture. onHour(hour): the sun moves by itself.
  * cross: the page's way from one flat to another. A house of the same scene is flown to in 0.4 to 0.8 s, any other one
- * in 1.2 s (?flight= in the address: 0.8, 1.2 or 1.6), with a still of the old picture that dissolves on the way. On a
- * slow machine, out of the start page and on the way home the camera stands at its end under that still.
+ * in 2.2 s (?flight= in the address: 1.8, 2.2 or 2.6), with a still of the old picture that dissolves on the way. The
+ * first flight, out of the start page, takes 4 s. On a slow machine and on the way home the camera stands at its end
+ * under that still.
  * Returns null when the browser has no WebGL, and says why in the console. It never throws.
  */
 export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = () => {}, onSky, onLabels = null, onHour = () => {}, calm = matchMedia("(prefers-reduced-motion: reduce)").matches, cross: crossing = false } = {}) {
@@ -52,7 +53,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   // the flat or an answer. Trees and then streets go in front of "ratio" when they are drawn. "ratio": flights at 1.5,
   // only with ?ratio=flight in the address: changing the canvas's size twice about doubles a flight's worst frame.
   const address = new URLSearchParams(globalThis.location?.search), giveUp = address.get("ratio") === "flight" ? ["ratio"] : [];
-  const between = ["0.8", "1.6"].includes(address.get("flight")) ? address.get("flight") * 1000 : TIMES.between;
+  const between = ["1.8", "2.6"].includes(address.get("flight")) ? address.get("flight") * 1000 : TIMES.between;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.debug.checkShaderErrors = false; renderer.toneMapping = T.NoToneMapping; renderer.setClearColor(0, 0);
 
@@ -480,10 +481,9 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     cross = null; waited?.done(false);
     // One scene: the houses of one place. Flats of one house are flown between, also one whose house is still to be built:
     // until it stands the old one stays in the canvas, and no still is needed. To any other building it is the long
-    // flight below. Cross-faded are: out of the start page, a slow machine, and a picture the page had half faded into
-    // its flat map.
+    // flight below. Cross-faded are: a slow machine, and a picture the page had half faded into its flat map.
     const hop = soft && !same && seen === 1 && String(from.km) === String(to.km);
-    const fades = soft && !same && !hop && (first || seen < 1 || lagging || dragged);
+    const fades = soft && !same && !hop && (seen < 1 || lagging || dragged);
     if (fades) dragged = false;
     if (fades && !(waited && !waited.hop && stills.length)) freeze(seen); // else its still is what is seen already
     const long = !same && !hop && !fades && !first; // the flight to another building leaves with what was open
