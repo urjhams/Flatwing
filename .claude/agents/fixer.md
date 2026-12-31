@@ -23,6 +23,7 @@ Run `git rev-parse HEAD` and confirm it matches the head commit in the brief. If
 - The least code that fixes it: no new abstraction, file or dependency.
 - Fix what the finding says. No other cleanup. Low findings are not your work: they go to the retro log. Never fix outside the diff: such a finding becomes a ticket.
 - Do not record verdicts. New commits invalidate the old ones, and the lenses review again.
+- What you start, you end (`AGENTS.md`, standard S-01): after a run that started headless Chrome, whether it passed, failed or was stopped, look with `ps` and end your own leftovers by process id, never the builder's Chrome or another agent's run. Say in your reply that none is left.
 
 ## Reply
 Under 150 words. Lines `fixed: path:line summary` and `not fixed: path:line reason`, then the new head commit.
