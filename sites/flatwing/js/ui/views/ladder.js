@@ -1,11 +1,10 @@
 // The ladder of one dashed button: what was looked up, the owner's site behind a consent card, and always
-// the message and a place for the reply (BH-009 to BH-015). The behaviour is in ../../../flows/ladder.test.mjs.
+// a place for the reply (BH-009 to BH-015). The behaviour is in ../../../flows/ladder.test.mjs.
 import { addressOf, lineOf } from "../../directory.js";
 import { answerOf, LABELS, NOT_LISTED, NOT_LOADED } from "../../ladder.js";
-import { write_message } from "../../message.js";
 import { waiting } from "../heard.js";
 import { quotesOf, thisFlat } from "../../read_input.js";
-import { cardNumber, checkFlat, messageNumber, noData, showsRefusal } from "../store.js";
+import { cardNumber, checkFlat, noData, showsRefusal } from "../store.js";
 import { day, esc } from "./html.js";
 import { icon } from "./icons.js";
 import { RENT_TITLES } from "../../rent_questions.js";
@@ -162,19 +161,12 @@ export function ladderView(state, flat) {
   // A code on a listing without a number waits for the number: nothing of the card can be sent yet.
   const code = cardNumber(flat) ? card.code : undefined;
   const site = code || card.sending === "card" ? "" : card.sending ? askingLine(askingSites([{ name: card.owner.name, refs: [flat.ref] }])) : card.consent && !settled && !card.declined ? consent(flat, card) : "";
-  const { german, meaning } = write_message({ ref: messageNumber(flat) }, fact);
-  // The message is the main step when no site or card is waiting to be asked and no answer is in yet.
+  // No message is written (BH-274): the question stands in "Check at the viewing", and a reply can be pasted here.
   const first = !site && !code && !card.sending && !settled;
-  // While "Right?" waits, its "Yes" is the one amber button.
-  const right = (waiting(state, flat.id, fact)?.value ?? null) !== null;
-  const message = `<p class="sent out">${esc(german)}</p>${src(meaning)}
-<button class="big ${first && !right ? "a" : "q"}" data-action="copy">Copy the message</button>`;
   const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>
 <button class="big" data-action="read">Read it</button>`;
   return `${header}
-${showsRefusal(state, flat) ? verdict(checkFlat(flat)) : ""}${answer}${rentBack(flat, fact)}${replied(flat, fact, card.heard)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status"${card.heard === "sentence" ? " data-reply" : ""}>${esc(card.said)}</p>` : ""}${heardView(state, flat, fact)}${site}
-${first ? `<span class="lab">Ask the owner with this message</span>${message}` : ""}
+${showsRefusal(state, flat) ? verdict(checkFlat(flat)) : ""}${answer}${first ? src(`Check at the viewing: ${title}`) : ""}${rentBack(flat, fact)}${replied(flat, fact, card.heard)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status"${card.heard === "sentence" ? " data-reply" : ""}>${esc(card.said)}</p>` : ""}${heardView(state, flat, fact)}${site}
 ${codeBox(flat, card)}
-${first ? "" : fold("Ask the owner with this message", false, message)}
-${fold("Paste the reply here", flat.replies?.some((r) => r.fact === fact), reply)}</div>`;
+${first && !card.unloaded ? `<span class="lab">Paste the reply here</span>${reply}` : fold("Paste the reply here", flat.replies?.some((r) => r.fact === fact), reply)}</div>`;
 }

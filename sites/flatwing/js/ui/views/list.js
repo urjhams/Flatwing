@@ -12,13 +12,14 @@ import { allView, askForm } from "./all.js";
 import { tabs, undoButton } from "./flat.js";
 import { esc, eur } from "./html.js";
 import { deviceView } from "./device.js";
+import { viewingView } from "./viewing.js";
 
-// What an open question asks, the most telling first: [id, the question about a flat, what to check there].
+// What an open question asks, the most telling first: [id, the question about a flat].
 const ASKS = [
-  ["genuine", (name) => `Is ${name} really on offer?`, "Whether this flat is really on offer."],
-  ["heating", (name) => `Is the house in ${name} heated?`, "Whether the house is heated."],
-  ["side", (name) => `Which side does the bedroom face in ${name}?`, "Which side the bedroom faces."],
-  ["rent", (name) => `What is the rent in ${name}?`, "What the rent is."],
+  ["genuine", (name) => `Is ${name} really on offer?`],
+  ["heating", (name) => `Is the house in ${name} heated?`],
+  ["side", (name) => `Which side does the bedroom face in ${name}?`],
+  ["rent", (name) => `What is the rent in ${name}?`],
 ];
 
 const look = (flat) => `<button class="big" data-action="open" data-id="${flat.id}">Look at ${esc(flat.name)}</button>`;
@@ -30,15 +31,12 @@ const FROM_OTHERS = ["site", "card", "message"];
 const answered = (state) => askedHere(state) || listed(state).some((f) => Object.values(f.got ?? {}).some((g) => FROM_OTHERS.includes(g.source)));
 const moveIn = (state) => (answered(state) ? `<div class="pan"><p><b>Moving in?</b></p>${registerForm(state)}</div>${registerPanel(state)}` : "");
 
-const checkThere = (flat) => `<ul>${[
-  "See the flat and meet the owner before you pay any money.",
-  ...ASKS.filter(([id]) => stillAsked(flat).some((q) => q.id === id)).map(([, , there]) => there),
-].map((c) => `<li>${c}</li>`).join("")}</ul>`;
+const checkThere = (state, flat) => viewingView(state, flat, ["See the flat and meet the owner before you pay any money."]);
 
 /** Under an open question: the flat in first place can be seen now. A flat with a red sign is never that flat (DS-08). */
 function goAndSee(state, flat) {
   if (!flat) return { up: "", after: moveIn(state) };
-  const says = `<p class="src">It is in first place now. The question above could still change that. What to check there:</p>${checkThere(flat)}`;
+  const says = `<p class="src">It is in first place now. The question above could still change that.</p>${checkThere(state, flat)}`;
   const title = `Go and see it: ${esc(flat.name)}`;
   if (!answered(state)) return { up: "", after: `<div class="pan"><p><b>${title}</b></p>${says}</div>` };
   // With a real answer the registration step is there (BH-025): one folded line above the ranking.
@@ -81,7 +79,7 @@ function note(state, flatOf) {
     return parts(short("Don't pay and don't send your ID", "<p>Every flat left here has a red warning, so none of them is first.</p>"), moveIn(state));
   if (!top) return parts(short("No flat is left", `<p>${flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p>`));
   const flat = flatOf(top.id);
-  return parts(short(`Go and see it: ${esc(flat.name)}`, `<p>${alone ? "" : "No open question can move it from first place."}</p><details><summary>What to check there:</summary>${checkThere(flat)}</details>${look(flat)}`), `<div class="pan">${registerForm(state)}</div>${registerPanel(state)}`);
+  return parts(short(`Go and see it: ${esc(flat.name)}`, `<p>${alone ? "" : "No open question can move it from first place."}</p><details><summary>Before you go</summary>${checkThere(state, flat)}</details>${look(flat)}`), `<div class="pan">${registerForm(state)}</div>${registerPanel(state)}`);
 }
 
 const want = (state) => ([key, weight]) => `<button class="pill" data-action="want" data-id="${key}" aria-pressed="${weight > 0}">${DEMANDS[key].label}</button>`;
