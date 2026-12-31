@@ -163,8 +163,8 @@ export async function openPage(chrome, root, { size = "390", less = false, model
       await until(() => Boolean(document.querySelector("#q") && window.view));
       await until(() => !document.querySelector("#c").hidden, 8000).catch(() => {}); // the 3D may be missing here
     },
-    /** A press by the mouse at the middle of what a selector finds: the browser gives the button the focus first, as a visitor's press does. scroll: "center", or null to leave the page where it is. Then waits until the page stands still, at most wait ms; fixed: the whole wait. */
-    async press(selector, { scroll = "center", wait = WAIT, fixed = false } = {}) {
+    /** A press by the mouse at the middle of what a selector finds: the browser gives the button the focus first, as a visitor's press does. scroll: "center", or null to leave the page where it is. Then waits until the page stands still, at most wait ms (1500 ms or more: the whole wait). */
+    async press(selector, { scroll = "center", wait = WAIT } = {}) {
       const at = await run((sel, block) => {
         const e = window.view.find(sel);
         if (!e) return null;
@@ -176,7 +176,8 @@ export async function openPage(chrome, root, { size = "390", less = false, model
       if (!at.hit) throw new Error("covered by " + at.over + ": " + selector);
       await sleep(30); // the scroll of the script is heard
       for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
-      await (fixed ? sleep(wait) : still(wait)); // fixed: what comes is drawn on the canvas or by a timer, and still() sees neither
+      // A wait of 1500 ms or more is for what still() cannot see (the camera on the canvas, a timer): it stays fixed.
+      await (wait >= 1500 ? sleep(wait) : still(wait));
     },
     async shot(path) { writeFileSync(path, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64")); },
     close: () => chrome.send("Target.disposeBrowserContext", { browserContextId }),

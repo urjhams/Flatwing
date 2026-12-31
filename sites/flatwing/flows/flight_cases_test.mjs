@@ -14,7 +14,6 @@ import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
 const ROOT = fileURLToPath(new URL("..", import.meta.url)), SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const LIMIT = { timeout: 300_000 };
-// The camera and the houses are drawn on the canvas, which page.still() cannot see: the waits for a flight stay fixed.
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const SIZES = { 390: [390, 844, 2, true], 1280: [1280, 800, 1, false] };
 let chrome = null, why = chromePath() ? "" : "Chrome is not on this machine";
@@ -155,7 +154,7 @@ for (const size of [390, 1280]) for (const night of [false, true]) {
   const start = async () => {
     const page = await visit(size);
     if (night) {
-      await page.press('#pages [data-action="panel"][data-id="night"]', { wait: 2500, fixed: true });
+      await page.press('#pages [data-action="panel"][data-id="night"]', { wait: 2500 });
       const { light } = await picture(page);
       assert.ok(light < 100, "premise: night, the picture's mean light is " + Math.round(light));
     }
@@ -242,7 +241,7 @@ test("390: while a building is waited for, the old building moves on the screen 
 for (const size of [390, 1280]) test(size + ": with Cost open the flight ends with the building's name in the picture, over no other name", LIMIT, (t) => run(t, async () => {
   const page = await visit(size);
   try {
-    await page.press('#pages [data-action="panel"][data-id="money"]', { wait: 2500, fixed: true });
+    await page.press('#pages [data-action="panel"][data-id="money"]', { wait: 2500 });
     await page.run(() => window.__stop());
     await page.run(OPEN, "marzahn");
     for (let i = 0; i < 40; i++) await page.run(() => window.__step(99));
