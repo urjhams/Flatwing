@@ -26,7 +26,7 @@ Three rules:
 
 ## Spine
 
-A spine path is a class `git revert` cannot undo. A change to one, to an intent file or to a `BH-` tagged test is always a pull request a person rules on. The exceptions: a live delegate grant, and one step of a lane that builds a waiting behaviour: taking its own proved id off the waiting list is the only thing it does without a person. A spine path, an intent file or a `BH-` test still waits for a person.
+A spine path is a class `git revert` cannot undo. A change to one, to an intent file or to a `BH-` tagged test is always a pull request a person rules on. The exceptions are a live delegate grant, and a lane that takes its own proved id off the waiting list: it lands without a person. A spine path, an intent file or a `BH-` test still waits for a person.
 
 | Spine path | What breaks if it goes wrong |
 |---|---|
@@ -36,7 +36,7 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 
 ## Task admission
 
-- Which step of the live demo (DS-01 to DS-08) or which row of the completion bar does this task improve? If none, it goes to the backlog.
+- Which step of the live demo (DS-01 to DS-08) or which row of the completion bar does this task improve? If none, it goes to `PARKED.md`.
 - Work the builder orders himself is admitted by his order: the lead records it with `studio.py decide`.
 
 ## How to wait
@@ -44,7 +44,7 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 - Never ask for a file again and again with Read, and no sleep loops. A command that needs under 10 minutes runs in the foreground with its timeout set. A longer one runs in the background: the agent hands over and ends, and the lead goes on when it is told that the command is done.
 - While a long run goes, the lead starts another slice.
 - One heavy run at a time on this Mac: a full test set, a mutation drill or a headless Chrome run takes a lock first. Use `python3 scripts/studio/studio.py heavy -- <command>`.
-- Only that one command, `python3 scripts/studio/studio.py heavy -- <command>`, runs with the sandbox off. Inside the sandbox the lock in `~/.product-studio` cannot be written and `ps` is refused, so the run would share no lock and could not end what it started. Everything else stays inside the sandbox.
+- The sandbox stays on. These commands, and nothing else, run with it off, each as a command of its own: `python3 scripts/studio/studio.py heavy -- <command>` and `python3 scripts/studio/land.py verify` (`ps` is refused inside the sandbox, so a run could not end what it started), git add, commit and push in a worktree (`.git/worktrees` cannot be written inside it), and `gh` (its certificate check fails inside it).
 - What a run starts, it ends: `studio.py heavy` does it. After a Chrome run, still look with `ps` (rule in `AGENTS.md`).
 - While a lane works it runs only its own tests. The whole quick suite runs once, at landing.
 
@@ -90,6 +90,7 @@ Every agent and every workflow step names both.
 - Effort goes up one step only after the same slice failed review once, and only for that slice.
 - The lead writes no feature code.
 - A commit carries the name of the model that wrote it.
+- The agent files `.claude/agents/builder.md`, `test-writer.md`, `checker.md` and `fixer.md` hold model and effort; a workflow step names both in its call.
 
 ## The builder's time
 
