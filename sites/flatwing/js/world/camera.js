@@ -39,6 +39,7 @@ export const RUSH = 3.2;
 export const SWAP = 0.42;
 /** Milliseconds the haze takes to close before that, and to open after it. The haze is 0.5 or more for the last 0.29 of each. */
 export const HAZE = 500;
+const NEAR = 150; // m: see fly()
 const FULL = 20; // ms the haze stays full before and after SWAP: the pictures on both sides of the change are in it
 const RECOVER = 200; // ms the clock of a slowed flight takes back to full speed, once the next house stands
 const HOLD = 0.65; // share of the leave a flight goes while the next house is not ready
@@ -271,10 +272,10 @@ export function flightHere(k, a, b, ms = TIMES.arriveHere) {
  * changes inside the full haze, and the camera arrives from 310 m before the next one as the haze opens, comes down and
  * slows down softly. close: how far the haze has closed, 0 to 1 (by default in the last HAZE ms before SWAP).
  * toward is that direction as [east, north], of length 1. reach: the distance the shadows are made for (light.js), so
- * that their reach does not change on the way. The glass stays as it is, so night stays night, and half glass, where
+ * that their reach does not change on the way. back: how far before the next house the arrival begins, m. The glass stays as it is, so night stays night, and half glass, where
  * the faces of an added house fight for depth (city.js), is never drawn.
  */
-export function flightThere(k, a, b, toward, ms = TIMES.between, close = clamp(1 - ((SWAP - k) * ms - FULL) / HAZE)) {
+export function flightThere(k, a, b, toward, ms = TIMES.between, close = clamp(1 - ((SWAP - k) * ms - FULL) / HAZE), back = 310) {
   const [east, north] = toward, all = soft(k);
   const now = { yaw: mix(a.yaw, turnTo(a.yaw, b.yaw), all), offx: mix(a.offx, b.offx, all), offy: mix(a.offy, b.offy, all), up: 0 };
   const high = Math.max(a.dist * 1.05, b.dist, 430); // where one house changes to the other
@@ -288,7 +289,7 @@ export function flightThere(k, a, b, toward, ms = TIMES.between, close = clamp(1
   }
   const u = (k - SWAP) / (1 - SWAP), s = soft(u), left = Math.pow(1 - u, 2.2);
   return {
-    ...now, reach: b.dist, lx: b.lx - east * 310 * left, lz: b.lz + north * 310 * left, dist: mix(high, b.dist, s), pitch: mix(0.42, b.pitch, s),
+    ...now, reach: b.dist, lx: b.lx - east * back * left, lz: b.lz + north * back * left, dist: mix(high, b.dist, s), pitch: mix(0.42, b.pitch, s),
     haze: clamp(1 - ((k - SWAP) * ms - FULL) / HAZE) ** 2, flat: 0, clear: b.clear * soft(clamp((u - 0.45) / 0.55)), glass: b.glass,
   };
 }
@@ -385,7 +386,9 @@ export function createCamera({ calm = false, state = {} } = {}) {
       for (const key of [...moves.keys()]) if (key !== "day") moves.delete(key);
       if (dawn) setNight(false, ms * DAWN.takes, ms * DAWN.after);
       s.wave = GROWN;
-      return new Promise((done) => { flight = { a: { ...s }, end, to, ms, drift: 0, rate: 1, low: 1, close: 0, toward: towards(from, to), same, shown: same, ready, onHouse, wait, held, stood: null, start: wait ? Infinity : clock, rush: 1, done }; });
+      return new Promise((done) => { flight = { a: { ...s }, end, to, ms, drift: 0, rate: 1, low: 1, close: 0, toward: towards(from, to), same, shown: same, ready, onHouse,
+        // by night an added house has little lit around it, and its city ends soon: the arrival begins nearer
+        back: !dawn && s.day < 0.5 && to.hm === null ? NEAR : undefined, wait, held, stood: null, start: wait ? Infinity : clock, rush: 1, done }; });
     },
 
     /** A tap during a flight. */
@@ -462,7 +465,7 @@ export function createCamera({ calm = false, state = {} } = {}) {
         // until then the camera goes no further than the end of the leave
         const k = Math.min(clamp((clock - f.start) / f.ms), f.shown ? 1 : SWAP - 1e-6);
         const b = f.end();
-        Object.assign(s, f.same ? flightHere(k, f.a, b, f.ms) : flightThere(k, f.a, b, f.toward, f.ms, f.shown ? undefined : Math.min(1, f.close)));
+        Object.assign(s, f.same ? flightHere(k, f.a, b, f.ms) : flightThere(k, f.a, b, f.toward, f.ms, f.shown ? undefined : Math.min(1, f.close), f.back));
         if (k < SWAP && !f.same) goOn(s, f, b, f.drift + clock - f.start, SWAP * f.ms);
         fresh = true;
         if (k === 1) endFlight(true);
