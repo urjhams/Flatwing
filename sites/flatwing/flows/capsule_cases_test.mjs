@@ -436,11 +436,11 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
   const focused = () => page.run(() => document.activeElement?.id);
   const ring = () => page.run(() => getComputedStyle(window.c.$("#capsule")).outlineStyle !== "none");
   const touch = (type, x, y) => page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-  const drag = async (to, what) => {
+  const drag = async (to, what, mid) => {
     const h = await grab(what);
     assert.ok(h.seen, "something to take hold of");
     await touch("touchStart", h.x, h.y);
-    for (let i = 1; i <= 6; i++) { await touch("touchMove", h.x, h.y + ((to - h.y) * i) / 6); await sleep(20); }
+    for (let i = 1; i <= 6; i++) { await touch("touchMove", h.x, h.y + ((to - h.y) * i) / 6); await sleep(20); if (i === 3) await mid?.(); }
     await touch("touchEnd");
     await sleep(900);
   };
@@ -452,7 +452,12 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
     assert.equal(await focused(), "capsule", way + ": the focus is on the capsule");
     assert.equal(await ring(), false, way + ": no focus ring after a finger");
   }
-  await drag(middle.top, "#capsule");
+  const low = await page.sheet();
+  await drag(middle.top, "#capsule", async () => {
+    if (process.env.MIDSHOT) await page.shot(process.env.MIDSHOT);
+    const now = await page.sheet();
+    assert.ok(now.top < low.top - 20 && (await grab()).seen, "in the middle of the drag the sheet is seen and follows the finger " + JSON.stringify([low.top, now.top]));
+  });
   await atMiddle("drawn up");
   assert.ok((await grab()).seen, "the handle is back");
   await page.low();

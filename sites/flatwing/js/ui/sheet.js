@@ -46,6 +46,7 @@ export function mountSheet($, moved) {
   say();
   let held = null, dragged = false;
   const letGo = () => {
+    if (held?.low) sheet.classList.add("low"); // a drag that was cancelled; after a release set() says which stop
     held = null;
     sheet.classList.remove("drag");
     sheet.style.height = "";
@@ -59,12 +60,13 @@ export function mountSheet($, moved) {
   };
   const down = (event) => {
     dragged = false;
-    held = { y: event.clientY, height: sheet.offsetHeight, seen: [[event.timeStamp, event.clientY]] };
+    held = { y: event.clientY, height: sheet.offsetHeight, low: sheet.classList.contains("low"), seen: [[event.timeStamp, event.clientY]] };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const move = (event) => {
     if (!held || (!dragged && Math.abs(held.y - event.clientY) < 6)) return;
     dragged = true;
+    sheet.classList.remove("low"); // the capsule shows nothing but itself: from here the sheet follows the finger
     sheet.classList.add("drag");
     sheet.style.height = held.height + held.y - event.clientY + "px"; // min-height and max-height keep it between the stops
     if (event.clientY !== held.seen.at(-1)[1]) held.seen.push([event.timeStamp, event.clientY]); // movements only
