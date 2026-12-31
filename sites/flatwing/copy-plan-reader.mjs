@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 
 // What the page asks for by name: the step (js/ui/dom.js) and its style (js/ui/plan.js).
 const ENTRIES = ["ui/plan_step.js", "ui/plan_step.css"];
-// The readers of a sheet's words and of a PDF, for when a file is chosen. No page code asks for them yet.
-// ponytail: scripts/check_deploy.mjs does not look for these three; move them into ENTRIES once the page imports them.
+// The readers of a sheet's words and of a PDF, for when a file is chosen (js/ui/read_file.js). The page does not import
+// that module yet. ponytail: scripts/check_deploy.mjs does not look for these; move them into ENTRIES once it does.
 const READS = ["sheet/read_sheet.js", "sheet/ocr.js", "pdf/read_pdf.js"];
 const IMPORT = /^\s*(?:import|export)\s(?:[^;'"]*?\sfrom\s*)?["'](\.[^"']+)["']/gm;
 

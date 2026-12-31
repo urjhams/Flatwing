@@ -48,11 +48,19 @@ function creditUnder(step) {
   }
 }
 
+/** A read file's floor plan, { data, width, height }, as the image file the plan step takes. */
+async function asBlob({ data, width, height }) {
+  const canvas = new OffscreenCanvas(width, height);
+  canvas.getContext("2d").putImageData(new ImageData(data, width, height), 0, 0);
+  return canvas.convertToBlob();
+}
+
 /**
  * One plan step for each flat, in an element of its own that outlives the redraws of the page.
  * load: () => the plan step's module. box: () => a new element. onFlat: (flatId, reading or null).
+ * pictureOf: (flatId) => the floor plan its file held, or null: the step then opens with it (BH-256).
  */
-export function createStep({ load, box, onFlat }) {
+export function createStep({ load, box, onFlat, pictureOf = () => null, toBlob = asBlob }) {
   const steps = new Map();
   return {
     /** After every redraw while the plan of this flat is open. */
@@ -68,6 +76,9 @@ export function createStep({ load, box, onFlat }) {
         const told = (reading, about) => onFlat(flat.id, about?.gone?.length && reading ? { ...reading, gone: about.gone } : reading ?? null);
         step.mounted = mountPlanStep(step.element, { size: flat.size, onFlat: told });
         creditUnder(step);
+        const picture = pictureOf(flat.id);
+        // A picture that cannot be handed over leaves the step as it is: the visitor chooses one.
+        if (picture) await toBlob(picture).then((blob) => step.mounted.load(blob, { kind: "scan" })).catch(() => {});
       } catch {
         step.element.textContent = NOT_LOADED;
       }
