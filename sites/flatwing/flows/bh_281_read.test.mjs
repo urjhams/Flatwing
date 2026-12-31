@@ -16,7 +16,9 @@ const CLAIMS = [
   { quote: "Kaltmiete: 700 €", kind: "rent", place: "flat", result: "differs", source: "your wish", date: "2026-12-30" },
   { quote: "Zimmer: 2", kind: "rooms", place: "flat", result: "ask" },
   { quote: "Bitte schicken Sie eine Ausweiskopie", kind: "asks for", place: "about you", result: "too early", source: "the annex, page 1", date: "2026-01-05" },
+  { quote: "Religion angeben", kind: "asks for", place: "about you", result: "not allowed", source: "the annex, page 2", date: "2026-01-05" },
 ];
+const wordsOfResult = async () => (await import("../js/tasks/claim_words.js")).resultWords;
 
 test("BH-281 reading starts by itself at Search, and each claim shows its words, place, result, source and date", async () => {
   const { putInBox, search, gotClaims } = await rows();
@@ -33,10 +35,13 @@ test("BH-281 reading starts by itself at Search, and each claim shows its words,
   assert.equal(claimsView(flown.flats.find((f) => f.id === flown.flying)), "", "no claim yet");
   const items = claimsView(flat()).match(/<li\b[\s\S]*?<\/li>/g) ?? [];
   assert.equal(items.length, CLAIMS.length);
+  const resultWords = await wordsOfResult();
   for (const [i, claim] of CLAIMS.entries()) {
     assert.ok(items[i].includes(`data-place="${claim.place}"`), claim.place);
     const said = words(items[i]);
-    for (const part of [claim.quote, claim.result, claim.source, claim.date && day(claim.date)]) if (part) assert.ok(said.includes(part), `${part} in "${said}"`);
+    const result = claim.kind === "rent" ? resultWords(claim) : claim.result;
+    for (const part of [claim.quote, result, claim.source, claim.date && day(claim.date)]) if (part) assert.ok(said.includes(part), `${part} in "${said}"`);
+    if (claim.kind === "rent") assert.ok(said.includes("above your rent limit") && !/\bdiffers\b/.test(said), said);
   }
   assert.doesNotMatch(words(claimsView(flat())), WORKING, "no agent at work after the answer");
 });
@@ -69,4 +74,18 @@ test("BH-281 words of a listing show as text, never as markup", async () => {
   asText(shown({ claims: [claim], by: "model" }), "a quote");
   asText(shown({ claims: [{ ...claim, quote: "Zimmer: 2", source: TAG }], by: "model" }), "a source");
   asText(shown({ claims: [], by: "page", why: TAG }), "why");
+});
+
+test("BH-281 a rent claim never reads differs, and on WS-102 it has no green sign and no praise", async () => {
+  const { addSamples, search, gotClaims } = await rows();
+  const claimsView = await claimsHtml();
+  const flown = await search(addSamples(createState()), { read: async () => ({ claims: [], by: "model" }) });
+  const entry = (id, claim) => claimsView(gotClaims(flown, id, { claims: [claim], by: "model" }).flats.find((f) => f.id === id)).match(/<li\b[\s\S]*?<\/li>/)?.[0] ?? "";
+  const source = "Berliner Mietspiegel 2026";
+  const above = words(entry("kreuzberg", { quote: "Kaltmiete: 1.080 €", kind: "rent", place: "flat", result: "differs", source, date: "2025-09-01" }));
+  assert.ok(above.includes("above the official range") && !/\bdiffers\b/.test(above), above);
+  const inside = entry("karlshorst", { quote: "Kaltmiete: 690 €", kind: "rent", place: "flat", result: "fits", source });
+  assert.ok(words(inside).includes("inside the official range"), words(inside));
+  assert.doesNotMatch(inside, /data-tone="good"/);
+  assert.doesNotMatch(words(inside), /\b(good|fair|cheap|great)\b/i);
 });

@@ -23,3 +23,33 @@ test("BH-300 a page with a drawing gives its picture, with text on the page or w
   assert.equal(words(pages[2]), LINES.join(" "));
   assert.equal(pages[2].image, null, "a page with text only gives no picture");
 });
+
+/** The first column of the picture with a dark pixel: here it grows with the page number. */
+function leftEdge({ data, width, height }) {
+  for (let x = 0; x < width; x++) for (let y = 0; y < height; y++) if (data[(y * width + x) * 4] < 100) return x;
+  return width;
+}
+
+test("BH-300 a PDF with twenty pictures hands on sixteen, one at a time, and stops when the plan is found", async (t) => {
+  const bytes = drawingPdf(Array.from({ length: 20 }, (_, i) => ({ drawing: true, x: 10 + i * 5 })));
+  const timers = t.mock.method(globalThis, "setTimeout");
+  const edges = [];
+  let open = 0, overlapped = false;
+  const { no, pages } = await readPdf(bytes, { onPicture: async (image) => {
+    overlapped ||= open++ > 0;
+    await new Promise((done) => setImmediate(done));
+    edges.push(leftEdge(image));
+    open--;
+    return false;
+  } });
+  assert.equal(no, null);
+  assert.equal(edges.length, 16);
+  assert.equal(overlapped, false, "a picture came before the answer to the one before");
+  assert.ok(edges.every((x, i) => i === 0 || x > edges[i - 1]), `not in the order of the pages: ${edges}`);
+  assert.equal(pages.length, 20);
+  assert.ok(pages.every((page) => !page.image), "a picture that was handed on is kept");
+  assert.ok(timers.mock.calls.some((call) => call.arguments[1] === 60000), "the default deadline is not 60000");
+  let calls = 0;
+  await readPdf(bytes, { onPicture: async () => ++calls === 3 });
+  assert.equal(calls, 3);
+});

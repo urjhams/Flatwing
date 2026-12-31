@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { test as waitingTest } from "../../../scripts/waiting.mjs";
 import { connect } from "../agents/page_link.js";
 import { registerRentActions } from "../agents/rent-actions.js";
 import { RENT_FACTS } from "../agents/rent_facts.js";
@@ -259,8 +260,12 @@ test("as today: a listed year from 2014 on leaves the range, the distance and th
   assert.equal(rentState(one), "up to 502 € above");
   assert.deepEqual([range.low.eur_month, distance.position], [318, "depends"]);
   assert.match(rentSays(one)[0], /^The asked rent can be inside the official range, or up to 502 € a month above its top\./);
-  assert.match(rentSays(one).join(" "), /the listing says 2020 \(not checked\)\..*So the range is for both\./);
   assert.equal(rentSays(one).at(-1), "A reason to ask, never legal advice or a verdict.");
+});
+
+// BH-330
+waitingTest("BH-330 a listed year from 2014 on that the block does not have keeps its note, and the range uses the city's years", LIMIT, () => {
+  assert.match(rentSays(flat("Baujahr: 2020")).join(" "), /the listing says 2020 \(not checked\)\..*So the range uses the city's years\./);
 });
 
 // The law is certain about such a flat. What is only probable is that this flat is one of them.

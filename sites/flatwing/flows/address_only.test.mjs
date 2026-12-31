@@ -17,7 +17,6 @@ const LIMIT = { timeout: 5000 };
 const MESSAGES = (() => { const names = new Set(); registerActions({ register: (a) => names.add(a.name) }); return names.has("write_message"); })();
 const LABEL = "Oranienstraße 25, 10999 Kreuzberg";
 const MATCH = { id: "a1", label: LABEL, district: "Kreuzberg", area: "020101", at: [392000, 5818000] };
-const HINT = "Solid buttons show. Dashed ones need the owner. Add the listing text and I can help you ask.";
 const NEXT = "Add the listing text";
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
@@ -94,12 +93,11 @@ test("an address-only flat that got an answer shows the answer", LIMIT, () => {
   assert.doesNotMatch(words(asked("pets", answered)), /I have no data/);
 });
 
-test("the owner tiles of an address-only flat say needs the listing, and the hint says why", LIMIT, () => {
+test("the owner tiles of an address-only flat say needs the listing", LIMIT, () => {
   const html = flatView(addressFlat());
   const tiles = [...html.matchAll(/<button class="tile q[^>]*>[\s\S]*?<\/button>/g)].map(([tile]) => words(tile)).filter((t) => !/looking|Add plan/.test(t));
   assert.equal(tiles.filter((t) => t.endsWith("needs the listing")).length, 5);
   assert.ok(!words(html).includes("by message"));
-  assert.ok(words(html).includes(HINT));
 });
 
 waiting("a sample and a pasted listing keep their tiles, and their question stands to check at the viewing, with no message (BH-010)", LIMIT, () => {

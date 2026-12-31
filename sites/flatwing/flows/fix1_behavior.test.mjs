@@ -252,9 +252,16 @@ test("offline: the registration guide says the same and nothing is tried", async
     await page.click("read");
   }
   await page.click("list");
-  assert.match(page.shown(), /What do I need to register there\?/);
-  await page.click("register");
-  await page.click("register-send");
+  assert.equal(page.sent.length, 0);
+});
+
+waiting("BH-324 offline: the registration guide says the same and nothing is tried", async (t) => {
+  const page = await visit(t, { onLine: false });
+  await page.click("open", "kreuzberg");
+  assert.match(page.html(), /data-action="register-papers"/);
+  await page.click("register-papers");
+  await page.click("register-group", "eu");
+  await page.click("consent-yes");
   assert.ok(page.shown().includes(NEEDS), page.shown());
   assert.equal(page.sent.length, 0);
 });

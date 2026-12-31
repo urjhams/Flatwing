@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "../../../scripts/waiting.mjs";
 import { readFileSync } from "node:fs";
-import { createState, addText, listed, open, openAsk, startOver, undo } from "../js/ui/store.js";
+import { answer, createState, removeFlat, addText, listed, open, openAsk, startOver, undo } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
@@ -69,4 +69,24 @@ test("BH-276 Start over is a small link at the end of All flats, with Undo, and 
   assert.equal(kept.get("nsweb-key"), "invented");
   assert.equal(action(listView({ ...cleared, at: "list" }), "undo").length, 1);
   assert.deepEqual(listed(undo(cleared)).map((f) => f.id), listed(state).map((f) => f.id));
+});
+
+const won = () => answer(removeFlat(removeFlat(createState(), "karlshorst"), "marzahn"), "kreuzberg", { genuine: "yes", heating: "yes" }, "test");
+
+test("BH-025 Go and see it shows the list Check at the viewing, and no second list", () => {
+  const state = { ...won(), at: "list" };
+  for (const html of [listView(state), flatView(open(state, "kreuzberg"))]) {
+    assert.equal(words(html).split("Check at the viewing").length, 2, "the title, once");
+    assert.doesNotMatch(words(html), /What to check there/);
+    assert.match(words(html), /Pets allowed\?/, "the flat's open question stands in it");
+  }
+  assert.match(words(listView(state)), /Go and see it/);
+});
+
+test("BH-021 the way to the registration guide is step 2 of Can I register here?, and the old button is gone", () => {
+  const state = { ...won(), at: "list" }, list = listView(state);
+  assert.match(words(list), /Go and see it/, "premise");
+  assert.doesNotMatch(list, /data-action="register"/);
+  assert.doesNotMatch(words(list), /What do I need to register there\?|Moving in\?/);
+  assert.match(flatView(open(state, "kreuzberg")), /data-action="register-papers"/);
 });
