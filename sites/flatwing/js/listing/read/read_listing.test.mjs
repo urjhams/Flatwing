@@ -56,6 +56,11 @@ test("BH-171 names, contacts, other flats and adverts are not sent to the model"
       assert.ok(!sent[0].includes(word), `sent to the model: ${word}`);
     }
   }
+  const sent = [];
+  const wishes = { rent_limit: 987 };
+  await readListing(asText, { model: stand([], sent), wishes });
+  assert.equal(sent.length, 1);
+  assert.ok(!sent[0].includes("987"), "a wish was sent to the model");
 });
 
 test("BH-172 if the cleaning fails nothing is sent and the page's own reader does the work", async () => {
@@ -125,4 +130,35 @@ test("BH-176 when the free amount is used up the page's own reader does the work
   assert.equal(answer.by, "page");
   assert.match(answer.why, /free .*used up/i);
   assertVerbatim(answer.claims, LISTING);
+});
+
+test("BH-178 a model that hangs or fails hands the work to the page's own reader after the time limit", { timeout: 5000 }, async () => {
+  const { readListing, MODEL_WAIT_MS } = await import("./read_listing.js");
+  assert.equal(MODEL_WAIT_MS, 6000);
+  const never = () => new Promise(() => {});
+  const fail = (more) => { throw Object.assign(new Error("down"), more); };
+  const models = {
+    "never a claim": async function* () { await never(); },
+    "throws with no status": async function* () { fail(); },
+    "throws with 500": async function* () { fail({ httpStatus: 500 }); },
+    "one claim, then nothing": async function* () { yield claim("Kaltmiete: 700 €", "rent", "flat"); await never(); },
+  };
+  for (const [name, model] of Object.entries(models)) {
+    const start = Date.now();
+    const answer = await readListing(LISTING, { model, waitMs: 20 });
+    if (name === "never a claim") assert.ok(Date.now() - start < 1000, "waited more than 1 second");
+    assert.equal(answer.by, "page", name);
+    assert.match(answer.why, /AI model/, name);
+    assert.match(answer.why, /did not answer/, name);
+    assertVerbatim(answer.claims, LISTING);
+  }
+});
+
+test("BH-264 with the switch off the listing's text is not sent to a model", async () => {
+  const { readListing, MODEL_READS } = await import("./read_listing.js");
+  assert.equal(typeof MODEL_READS, "boolean");
+  const sent = [];
+  const answer = await readListing(LISTING, { model: stand([], sent), modelReads: false });
+  assert.equal(sent.length, 0, "the model was called");
+  assert.equal(answer.by, "page");
 });
