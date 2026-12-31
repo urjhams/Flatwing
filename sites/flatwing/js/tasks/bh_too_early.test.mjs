@@ -76,6 +76,7 @@ test("BH-226 a flat whose listing asks for an ID copy must not be praised", asyn
   assert.equal(result.noPraise, true);
   // Without a model the word list finds it, so the text holds one of the list's words.
   assert.equal((await run("Ruhig und hell. Bitte senden Sie eine Ausweiskopie vorab.")).noPraise, true);
+  assert.equal((await run("Ruhig und hell. Bitte schicken Sie eine Kopie Ihres Ausweises.")).noPraise, true);
 });
 
 /** The line of the sample WS-102. */
@@ -106,6 +107,9 @@ test("BH-234 the word list matches other letter case, longer words and a free mi
     ["proof_of_creditworthiness", "Bitte eine SCHUFA-Auskunft."],
     ["proof_of_income", "Bitte drei Gehaltsnachweise."],
     ["id_copy", "Bitte eine Ausweiskopie, also eine ID copy, senden."],
+    ["id_copy", "Bitte schicken Sie eine Kopie Ihres Ausweises."],
+    ["id_copy", "Bitte eine Kopie des Ausweises senden."],
+    ["id_copy", "Bitte den Ausweis in Kopie senden."],
   ];
   for (const [thing, text] of finds) {
     const result = await run(text);

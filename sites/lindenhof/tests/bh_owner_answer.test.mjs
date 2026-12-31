@@ -106,6 +106,7 @@ const onwardRule = async () => {
   const { HOUSE_RULES } = await houseRules();
   const rule = HOUSE_RULES.find((one) => one.onward === true);
   assert.ok(rule, "a house rule is marked onward");
+  assert.equal(rule.text, "Spree Heat answers every question about the heating.");
   return rule;
 };
 /** A stand-in for Spree Heat: it keeps what it got. */
@@ -129,6 +130,7 @@ test("BH-212 for a question about the heating, Lindenhof asks Spree Heat with th
     assert.match(given.statement, /Spree Heat/);
     assert.match(given.statement, /2026-12-30|30 December 2026/);
     assert.equal(given.rule, rule.text);
+    assert.equal(cases.heating_question.rule, rule.text);
   }
   const askSpreeHeat = spree(heat("running"));
   const dog = HOUSE_RULES.find((one) => /\bdog\b/i.test(one.text));
