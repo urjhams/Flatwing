@@ -74,6 +74,9 @@ Quân's ruling I. This is the normal case in real life, so it must not look like
 - An owner with an agent who does not answer within the time limit falls back to exactly this view, with "Lindenhof did not answer." in place of the first sentence (BH-322).
 - One test walks WS-103 and holds that F1, F4, F5, F6 and the pasted reply give a result with no request to any owner (BH-323, `sites/flatwing/flows/bh_323_no_agent.test.mjs`).
 - Open: his parts F, G and H have not arrived. "The card of F" in part J is read as the consent card of "Ask the owner" (BH-287). The line "Solid buttons show. Dashed ones look it up ..." goes with part G and is not removed here (BH-319).
+## The expected table of the three samples
+
+The table "sample by function" is an expected table. `sites/flatwing/flows/fixtures/expected_table.json` holds, for WS-101, WS-102 and WS-103 and for each of F1 to F6, the exact result, what it rests on, where that stands (file and line), the rule that gives it, and one mark: "computed" (worked out today by the repository's own code and data), "expected" (read from the sample's text and the rules) or "open" (it cannot be backed, so it is not filled and no test holds it). Seven waiting tests hold the table. One per function, so that each lane takes its own id off the list: BH-179 (F1, lane read with check and world), BH-213 (F2, lane owner), BH-331 (F3, lane check), BH-235, BH-236 and BH-237 (F4, F5 and F6, lane tasks). And BH-316, the last test of lane integration, for the whole table on the running page. No lane may change an expected cell to make its test pass: if the real result differs, the lane stops at that cell and says so, and Quân decides.
 
 ## Where the rest is written
 
