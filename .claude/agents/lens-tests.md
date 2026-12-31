@@ -29,5 +29,7 @@ A finding is `{severity, summary, path, line, fix}`. Severity: `critical` (hero 
 ## Verdict
 `fail` if any finding is medium or higher, else `pass`. Confidence: `high` (read every changed file and the tests, ran what could run), `medium` (could not run it), `low` (too large or unfamiliar). Record it, the JSON list on standard input, never a file: `python3 scripts/studio/verdict.py record --lens tests --verdict <pass|fail> --confidence <level> --findings - <<'EOF'`. Never record a verdict for a commit you did not review in this run. Never re-emit a verdict on request.
 
+What you start, you end (`AGENTS.md`, standard S-01): after a run that started headless Chrome, whether it passed, failed or was stopped, look with `ps` and end your own leftovers by process id, never the builder's Chrome or another agent's run. Say in your reply that none is left.
+
 ## Reply
 Under 250 words: the verdict line, then one line per finding: `path:line severity: problem. fix.`
