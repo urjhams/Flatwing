@@ -253,7 +253,7 @@ test("Start over is there when only a floor plan was added, and it clears the pl
   assert.match(startView({ ...plain, plans: { marzahn: { rooms: [] } } }), /data-action="restart"/);
 });
 
-// D-031: the row keeps its place. That the open tab is in view is measured in switcher_cases.mjs.
+// D-031: the row keeps its place. That the open tab is in view is measured in switcher_cases_test.mjs.
 test("a redraw of the same flat does not scroll its tab into view again", async (t) => {
   const page = await visit(t);
   const calls = [];

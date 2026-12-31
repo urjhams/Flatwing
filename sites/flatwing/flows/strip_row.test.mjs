@@ -73,7 +73,7 @@ function row(page) {
 
 // No behavior in BEHAVIORS.md fits the strip: it is a look ("nothing overlaps or cuts off").
 test("the tabs stand outside the scrolling page, in a row of the sheet's own, and leave it with the start screen", LIMIT, async (t) => {
-  // Order of 27 December, part 1: the handle is a control now (sheet_stops_cases.mjs); what stands after it is as it was.
+  // Order of 27 December, part 1: the handle is a control now (sheet_stops_cases_test.mjs); what stands after it is as it was.
   assert.match(read("index.html"), /<(div|button)\b[^>]*\bid="grab"(?![^>]*aria-hidden)[^>]*>[\s\S]*?<\/\1><div id="strip"><\/div><div id="pages"><\/div><div id="dock"><\/div>/);
   assert.match(declared("#strip"), /flex:none/);
   const page = await visit(t);

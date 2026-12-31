@@ -31,7 +31,7 @@ const buttons = (html) => [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/butto
 
 // ---------- the row of questions ----------
 // changed by the order of 27 December 2026, D-040: the nine tiles become one row of questions; a figure stands in the
-// capsule and in the panel (capsule_cases.mjs). tileWords() is the figure the page and the assistant say for a question.
+// capsule and in the panel (capsule_cases_test.mjs). tileWords() is the figure the page and the assistant say for a question.
 
 const page = (state) => withPlan(flatView(state), state);
 const figure = (state, id) => { const said = tileWords(state.flats.find((f) => f.id === state.at), id); return [words(said.value), words(said.label)]; };

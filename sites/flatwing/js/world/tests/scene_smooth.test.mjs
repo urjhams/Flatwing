@@ -1,6 +1,6 @@
 // Quân's order of 28 December 2026, part B: a smooth switch. The two limits (draw calls a frame, no shadow drawing inside
 // a flight) and what a slow machine gives up, on the fake stage (stage.mjs). On the real page, counted at the graphics
-// card: ../../../flows/scene_smooth_cases.mjs.
+// card: ../../../flows/scene_smooth_cases_test.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";

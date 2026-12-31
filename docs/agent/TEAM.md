@@ -55,7 +55,7 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 - The plan reader's quick set is `packages/plan-reader/tests/*.test.mjs`. Its full set (`packages/plan-reader/tests/full/`: the grids, the hard finds, the todos) runs once when a change touches `packages/plan-reader`, and once before `main` moves.
 - The fast loop (`profile.testing.fast_cmd`, budget 60 seconds) holds no Chrome file. It runs the tests of `sites/`, `eval/`, and of the plan reader `plan.test.mjs` and `bh_*.test.mjs`.
 - A waiting BH test lives in a file the fast loop runs, because `land.py` proves it with that loop. For the plan reader that is `packages/plan-reader/tests/bh_<name>.test.mjs`, with one or two sheets.
-- Browser files end in `.browser.mjs`. They are the slow files of `profile.testing.areas`, which is the map from a changed path to the browser subjects it needs. `sites/flatwing/scripts/browser.sh` runs the parts of one subject side by side.
+- Browser files end in `.spec.mjs`. They are the slow files of `profile.testing.areas`, which is the map from a changed path to the browser subjects it needs. `sites/flatwing/scripts/browser.sh` runs the parts of one subject side by side.
 - A fresh worktree needs `node copy-three.mjs`, `node copy-plan-reader.mjs` and `node copy-runtime.mjs <kit>` in `sites/flatwing` before its browser tests run.
 
 ## Review and size

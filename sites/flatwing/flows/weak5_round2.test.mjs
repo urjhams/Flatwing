@@ -172,7 +172,7 @@ test("the flat map's caption and source stand under the map as text of at least 
   // The map gives the caption its room: on a phone both stand above the sheet, on a wide screen beside the panel.
   assert.match(css, /#sky figure\{display:flex;flex-direction:column;[^}]*height:46dvh;padding-top:64px\}/);
   assert.match(css, /#sky figure svg\{[^}]*flex:1;min-height:0/);
-  // Order of 27 December, part 7: by shape, not by width (where it stands is measured in sheet_stops_cases.mjs).
+  // Order of 27 December, part 7: by shape, not by width (where it stands is measured in sheet_stops_cases_test.mjs).
   assert.match(css, /#sky figure\{[^}]*position:absolute/);
   assert.doesNotMatch(css, /@media\(min-width:860px\)\{#sky figure\{/);
 });

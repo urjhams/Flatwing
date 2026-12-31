@@ -205,7 +205,7 @@ test("the quoted line of the listing is at least 17 px, the explaining rest at l
 
 // BH-024
 // Order of 27 December, part 7: "wider than high" is what puts the map beside the panel, not 860 px of width. Where it
-// stands then, at every size, is measured in sheet_stops_cases.mjs.
+// stands then, at every size, is measured in sheet_stops_cases_test.mjs.
 test("the flat map stands beside the panel by the shape of the screen, not by 860 px of width", () => {
   assert.match(css, /#sky svg\{display:block;width:100%;height:46dvh;padding-top:64px\}/, "on a phone the map stands under the top bar, not behind it");
   assert.match(css, /#sky svg\{[^}]*position:absolute/, "beside the panel it has its own place");
@@ -243,7 +243,7 @@ test("the panel is Kitas and school: the school first, then the Kitas nearest fi
 });
 
 // No behavior in BEHAVIORS.md fits: the room under a button and the ground of the tabs are a look of references 09_ask and 12_ask_all.
-// Changed by the order of 28 December: the 12 px between the blocks of a panel come from the panel (plan_panel_fix_cases.mjs
+// Changed by the order of 28 December: the 12 px between the blocks of a panel come from the panel (plan_panel_fix_cases_test.mjs
 // measures them), so "Do not send" has no margin of its own, which would double them.
 test("Do not send stands clear by the panel's one gap, and nothing shows through the flat tabs", () => {
   assert.doesNotMatch(css, /\.pan \.sent\+\.pill\{[^}]*margin/);

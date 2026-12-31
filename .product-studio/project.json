@@ -3,7 +3,7 @@
   "project": {
     "name": "Flatwing",
     "created_at": "2026-12-23T13:00:13+00:00",
-    "updated_at": "2026-12-31T00:36:11+00:00"
+    "updated_at": "2026-12-31T00:39:31+00:00"
   },
   "state": "event",
   "audit": {
@@ -89,19 +89,19 @@
             "cmd": "node --test \"sites/flatwing/flows/*.test.mjs\"",
             "slow": {
               "files": [
-                "sites/flatwing/flows/capsule.1of*.browser.mjs",
-                "sites/flatwing/flows/flight.1of*.browser.mjs",
-                "sites/flatwing/flows/judge_a.browser.mjs",
-                "sites/flatwing/flows/parts.1of*.browser.mjs",
-                "sites/flatwing/flows/picture.1of*.browser.mjs",
-                "sites/flatwing/flows/plan_panel_fix.1of*.browser.mjs",
-                "sites/flatwing/flows/scene_bugs.1of*.browser.mjs",
-                "sites/flatwing/flows/scene_smooth.1of*.browser.mjs",
-                "sites/flatwing/flows/sheet_stops.1of*.browser.mjs",
-                "sites/flatwing/flows/switcher.1of*.browser.mjs",
-                "sites/flatwing/flows/switcher_fixes.browser.mjs",
-                "sites/flatwing/flows/switcher_row.1of*.browser.mjs",
-                "sites/flatwing/flows/switcher_samples.browser.mjs"
+                "sites/flatwing/flows/capsule.1of*.spec.mjs",
+                "sites/flatwing/flows/flight.1of*.spec.mjs",
+                "sites/flatwing/flows/judge_a.spec.mjs",
+                "sites/flatwing/flows/parts.1of*.spec.mjs",
+                "sites/flatwing/flows/picture.1of*.spec.mjs",
+                "sites/flatwing/flows/plan_panel_fix.1of*.spec.mjs",
+                "sites/flatwing/flows/scene_bugs.1of*.spec.mjs",
+                "sites/flatwing/flows/scene_smooth.1of*.spec.mjs",
+                "sites/flatwing/flows/sheet_stops.1of*.spec.mjs",
+                "sites/flatwing/flows/switcher.1of*.spec.mjs",
+                "sites/flatwing/flows/switcher_fixes.spec.mjs",
+                "sites/flatwing/flows/switcher_row.1of*.spec.mjs",
+                "sites/flatwing/flows/switcher_samples.spec.mjs"
               ],
               "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
             }
@@ -114,10 +114,10 @@
             "cmd": "node --test \"sites/flatwing/js/world/tests/*.test.mjs\"",
             "slow": {
               "files": [
-                "sites/flatwing/flows/flight.1of*.browser.mjs",
-                "sites/flatwing/flows/scene_bugs.1of*.browser.mjs",
-                "sites/flatwing/flows/scene_smooth.1of*.browser.mjs",
-                "sites/flatwing/flows/picture.1of*.browser.mjs"
+                "sites/flatwing/flows/flight.1of*.spec.mjs",
+                "sites/flatwing/flows/scene_bugs.1of*.spec.mjs",
+                "sites/flatwing/flows/scene_smooth.1of*.spec.mjs",
+                "sites/flatwing/flows/picture.1of*.spec.mjs"
               ],
               "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
             }
@@ -131,9 +131,9 @@
             "cmd": "node --test \"packages/plan-reader/tests/**/*.test.mjs\"",
             "slow": {
               "files": [
-                "sites/flatwing/flows/picture.1of*.browser.mjs",
-                "sites/flatwing/flows/plan_panel_fix.1of*.browser.mjs",
-                "sites/flatwing/flows/parts.1of*.browser.mjs"
+                "sites/flatwing/flows/picture.1of*.spec.mjs",
+                "sites/flatwing/flows/plan_panel_fix.1of*.spec.mjs",
+                "sites/flatwing/flows/parts.1of*.spec.mjs"
               ],
               "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
             }
@@ -155,8 +155,8 @@
             "cmd": "node --test \"sites/answers/tests/*.test.mjs\"",
             "slow": {
               "files": [
-                "sites/answers/tests/review_19_round2.browser.mjs",
-                "sites/answers/tests/review_19_round3.browser.mjs"
+                "sites/answers/tests/review_19_round2.spec.mjs",
+                "sites/answers/tests/review_19_round3.spec.mjs"
               ],
               "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
             }
@@ -181,14 +181,14 @@
           {
             "name": "all-sizes",
             "paths": [
-              "sites/flatwing/flows/parts_sizes.1of1.browser.mjs",
-              "sites/flatwing/flows/scene_smooth_sizes.*.browser.mjs"
+              "sites/flatwing/flows/parts_sizes.1of1.spec.mjs",
+              "sites/flatwing/flows/scene_smooth_sizes.*.spec.mjs"
             ],
             "cmd": "true",
             "slow": {
               "files": [
-                "sites/flatwing/flows/parts_sizes.1of1.browser.mjs",
-                "sites/flatwing/flows/scene_smooth_sizes.1of*.browser.mjs"
+                "sites/flatwing/flows/parts_sizes.1of1.spec.mjs",
+                "sites/flatwing/flows/scene_smooth_sizes.1of*.spec.mjs"
               ],
               "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
             }
@@ -247,19 +247,19 @@
           "cmd": "node --test \"sites/flatwing/flows/*.test.mjs\"",
           "slow": {
             "files": [
-              "sites/flatwing/flows/capsule.1of*.browser.mjs",
-              "sites/flatwing/flows/flight.1of*.browser.mjs",
-              "sites/flatwing/flows/judge_a.browser.mjs",
-              "sites/flatwing/flows/parts.1of*.browser.mjs",
-              "sites/flatwing/flows/picture.1of*.browser.mjs",
-              "sites/flatwing/flows/plan_panel_fix.1of*.browser.mjs",
-              "sites/flatwing/flows/scene_bugs.1of*.browser.mjs",
-              "sites/flatwing/flows/scene_smooth.1of*.browser.mjs",
-              "sites/flatwing/flows/sheet_stops.1of*.browser.mjs",
-              "sites/flatwing/flows/switcher.1of*.browser.mjs",
-              "sites/flatwing/flows/switcher_fixes.browser.mjs",
-              "sites/flatwing/flows/switcher_row.1of*.browser.mjs",
-              "sites/flatwing/flows/switcher_samples.browser.mjs"
+              "sites/flatwing/flows/capsule.1of*.spec.mjs",
+              "sites/flatwing/flows/flight.1of*.spec.mjs",
+              "sites/flatwing/flows/judge_a.spec.mjs",
+              "sites/flatwing/flows/parts.1of*.spec.mjs",
+              "sites/flatwing/flows/picture.1of*.spec.mjs",
+              "sites/flatwing/flows/plan_panel_fix.1of*.spec.mjs",
+              "sites/flatwing/flows/scene_bugs.1of*.spec.mjs",
+              "sites/flatwing/flows/scene_smooth.1of*.spec.mjs",
+              "sites/flatwing/flows/sheet_stops.1of*.spec.mjs",
+              "sites/flatwing/flows/switcher.1of*.spec.mjs",
+              "sites/flatwing/flows/switcher_fixes.spec.mjs",
+              "sites/flatwing/flows/switcher_row.1of*.spec.mjs",
+              "sites/flatwing/flows/switcher_samples.spec.mjs"
             ],
             "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
           }
@@ -272,10 +272,10 @@
           "cmd": "node --test \"sites/flatwing/js/world/tests/*.test.mjs\"",
           "slow": {
             "files": [
-              "sites/flatwing/flows/flight.1of*.browser.mjs",
-              "sites/flatwing/flows/scene_bugs.1of*.browser.mjs",
-              "sites/flatwing/flows/scene_smooth.1of*.browser.mjs",
-              "sites/flatwing/flows/picture.1of*.browser.mjs"
+              "sites/flatwing/flows/flight.1of*.spec.mjs",
+              "sites/flatwing/flows/scene_bugs.1of*.spec.mjs",
+              "sites/flatwing/flows/scene_smooth.1of*.spec.mjs",
+              "sites/flatwing/flows/picture.1of*.spec.mjs"
             ],
             "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
           }
@@ -289,9 +289,9 @@
           "cmd": "node --test \"packages/plan-reader/tests/**/*.test.mjs\"",
           "slow": {
             "files": [
-              "sites/flatwing/flows/picture.1of*.browser.mjs",
-              "sites/flatwing/flows/plan_panel_fix.1of*.browser.mjs",
-              "sites/flatwing/flows/parts.1of*.browser.mjs"
+              "sites/flatwing/flows/picture.1of*.spec.mjs",
+              "sites/flatwing/flows/plan_panel_fix.1of*.spec.mjs",
+              "sites/flatwing/flows/parts.1of*.spec.mjs"
             ],
             "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
           }
@@ -313,8 +313,8 @@
           "cmd": "node --test \"sites/answers/tests/*.test.mjs\"",
           "slow": {
             "files": [
-              "sites/answers/tests/review_19_round2.browser.mjs",
-              "sites/answers/tests/review_19_round3.browser.mjs"
+              "sites/answers/tests/review_19_round2.spec.mjs",
+              "sites/answers/tests/review_19_round3.spec.mjs"
             ],
             "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
           }
@@ -339,14 +339,14 @@
         {
           "name": "all-sizes",
           "paths": [
-            "sites/flatwing/flows/parts_sizes.1of1.browser.mjs",
-            "sites/flatwing/flows/scene_smooth_sizes.*.browser.mjs"
+            "sites/flatwing/flows/parts_sizes.1of1.spec.mjs",
+            "sites/flatwing/flows/scene_smooth_sizes.*.spec.mjs"
           ],
           "cmd": "true",
           "slow": {
             "files": [
-              "sites/flatwing/flows/parts_sizes.1of1.browser.mjs",
-              "sites/flatwing/flows/scene_smooth_sizes.1of*.browser.mjs"
+              "sites/flatwing/flows/parts_sizes.1of1.spec.mjs",
+              "sites/flatwing/flows/scene_smooth_sizes.1of*.spec.mjs"
             ],
             "cmd": "sh sites/flatwing/scripts/browser.sh {file}"
           }
