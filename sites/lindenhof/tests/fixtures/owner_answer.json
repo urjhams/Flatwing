@@ -31,6 +31,27 @@
       "by": "Lindenhof Homes",
       "as_of": "2026-12-31"
     },
+    "heating_question": {
+      "ref": "WS-101",
+      "known": true,
+      "answer": "yes",
+      "rule": "Spree Heat answers every question about the heating.",
+      "statement": "Spree Heat says on 2026-12-30 that building LH-1 has gas heating and that it is running.",
+      "onward": {
+        "by": "Spree Heat",
+        "as_of": "2026-12-30"
+      },
+      "by": "Lindenhof Homes",
+      "as_of": "2026-12-31"
+    },
+    "signs": {
+      "ref": "WS-101",
+      "known": true,
+      "answer": "yes",
+      "rule": "You get the signed Wohnungsgeberbestätigung on the day you move in.",
+      "by": "Lindenhof Homes",
+      "as_of": "2026-12-31"
+    },
     "unknown": {
       "ref": "WS-102",
       "known": false
