@@ -48,6 +48,23 @@ const MEASURE = () => {
   window.view = { seen, find, part, line, inside, control };
 };
 
+/* Waits, in the page, until it stands still: the sheet and its page at the same place and scroll, the same words, no animation
+   that will end still running, all unchanged for 160 ms. Never longer than max. It cannot see a timer or an answer still to come. */
+const STILL = (max) => new Promise((done) => {
+  const end = performance.now() + max;
+  let last = "", since = performance.now();
+  const look = () => {
+    const page = document.querySelector("#pages .page"), rect = (e) => e && Object.values(e.getBoundingClientRect().toJSON()).join();
+    const moving = document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity);
+    const now = [rect(page), rect(document.querySelector("#sheet")), page?.scrollTop, (page ?? document.body).textContent].join("|");
+    const time = performance.now();
+    if (moving || now !== last) { last = now; since = time; }
+    if (time - since >= 160 || time >= end) done();
+    else setTimeout(look, Math.min(40, end - time));
+  };
+  look();
+});
+
 /** Files of the site for the page, with the headers its _headers file gives the page itself. */
 function filesOf(root) {
   const policy = /^\/\n\s+Content-Security-Policy: (.*)$/m.exec(readFileSync(join(root, "_headers"), "utf8"))?.[1];
@@ -134,15 +151,20 @@ export async function openPage(chrome, root, { size = "390", less = false, model
     for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await run(work, ...values)) return;
     throw new Error("the page did not get there: " + String(work).slice(0, 120));
   };
+  /** Until the page stands still, at most max ms: what a fixed sleep after a press or an update waited for. */
+  const still = async (max) => {
+    const end = Date.now() + max;
+    await run(STILL, max).catch(() => sleep(Math.max(0, end - Date.now()))); // the press led away: wait the time out
+  };
   const page = {
-    size, outside, errors, model, run, until, send,
+    size, outside, errors, model, run, until, send, still,
     async load() {
       await send("Page.navigate", { url: SITE });
       await until(() => Boolean(document.querySelector("#q") && window.view));
       await until(() => !document.querySelector("#c").hidden, 8000).catch(() => {}); // the 3D may be missing here
     },
-    /** A press by the mouse at the middle of what a selector finds: the browser gives the button the focus first, as a visitor's press does. scroll: "center", or null to leave the page where it is. */
-    async press(selector, { scroll = "center", wait = WAIT } = {}) {
+    /** A press by the mouse at the middle of what a selector finds: the browser gives the button the focus first, as a visitor's press does. scroll: "center", or null to leave the page where it is. Then waits until the page stands still, at most wait ms; fixed: the whole wait. */
+    async press(selector, { scroll = "center", wait = WAIT, fixed = false } = {}) {
       const at = await run((sel, block) => {
         const e = window.view.find(sel);
         if (!e) return null;
@@ -154,7 +176,7 @@ export async function openPage(chrome, root, { size = "390", less = false, model
       if (!at.hit) throw new Error("covered by " + at.over + ": " + selector);
       await sleep(30); // the scroll of the script is heard
       for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
-      await sleep(wait);
+      await (fixed ? sleep(wait) : still(wait)); // fixed: what comes is drawn on the canvas or by a timer, and still() sees neither
     },
     async shot(path) { writeFileSync(path, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64")); },
     close: () => chrome.send("Target.disposeBrowserContext", { browserContextId }),

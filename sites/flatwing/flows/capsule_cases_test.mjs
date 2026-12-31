@@ -129,7 +129,7 @@ async function visit(t, { width = 390, height = 844 } = {}) {
   await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: touches });
   await page.load();
   await page.run(TOOLS, IDS);
-  await sleep(700);
+  await page.still(700);
   page.tapOn = (selector) => page.press(selector, { wait: 900 });
   page.first = (id) => page.tapOn('#land [data-action="open"][data-id="' + id + '"]');
   page.flat = (id) => page.tapOn('#strip [data-action="open"][data-id="' + id + '"]');
@@ -140,7 +140,7 @@ async function visit(t, { width = 390, height = 844 } = {}) {
   page.key = async (name) => {
     const code = { ArrowUp: 38, ArrowDown: 40 }[name];
     for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: name, code: name, windowsVirtualKeyCode: code });
-    await sleep(900);
+    await page.still(900);
   };
   const handle = () => page.run(() => { window.c.$("#grab").focus(); });
   /** Draws the sheet down to its low stop with the keyboard, and back to the middle. */
@@ -160,7 +160,7 @@ async function visit(t, { width = 390, height = 844 } = {}) {
   /** Puts the page on a flat with this question, without a press. */
   page.show = async (at, panel) => {
     await page.run((at, panel) => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), at, panel, card: null, notice: null, all: null, keep: { ...page.get().keep, later: true } })), at, panel);
-    await sleep(800);
+    await page.still(800);
   };
   return page;
 }
@@ -314,7 +314,7 @@ test("an added flat opens on Cost too, when no question was open", LIMIT, async 
   const page = await visit(t);
   if (!page) return;
   await page.run(PASTE, WARM);
-  await sleep(900);
+  await page.still(900);
   assert.deepEqual(open(await page.row()), ["money"]);
   assert.match(await panelShown(page) ?? "", /800 €/);
 });
@@ -333,7 +333,7 @@ test("the open question stays open at the next flat, at an added one and after A
     await page.flat("karlshorst");
     assert.deepEqual(open(await page.row()), [id], id + " after All flats");
     await page.run(PASTE, WARM);
-    await sleep(900);
+    await page.still(900);
     assert.deepEqual(open(await page.row()), [id], id + " at a flat that was just added");
   }
 });
@@ -422,7 +422,7 @@ test("the ask button beside the capsule opens the question box with the keyboard
   assert.ok(await page.low(), "a capsule");
   const [ask] = await page.run(() => window.c.askButtons());
   for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x: ask.left + 36, y: ask.top + 36, button: "left", clickCount: 1 });
-  await sleep(900);
+  await page.still(900);
   assert.ok(await page.run(() => document.activeElement?.id === "q" && window.c.shown(document.activeElement)));
 });
 
@@ -440,7 +440,7 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
     await touch("touchStart", h.x, h.y);
     for (let i = 1; i <= 6; i++) { await touch("touchMove", h.x, h.y + ((to - h.y) * i) / 6); await sleep(20); }
     await touch("touchEnd");
-    await sleep(900);
+    await page.still(900);
   };
   const atMiddle = async (said) => assert.ok(Math.abs((await page.sheet()).top - middle.top) <= 3 && !(await page.capsule()), said + ": the middle");
   for (const way of ["drag", "flick again"]) {
@@ -460,7 +460,7 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
   await touch("touchStart", h.x, h.y);
   await sleep(40);
   await touch("touchEnd");
-  await sleep(900);
+  await page.still(900);
   await atMiddle("a tap on the handle");
 });
 
@@ -903,9 +903,9 @@ test("a question to the assistant keeps the open question: the next flat shows i
   await page.flat("marzahn");
   const submit = () => page.run(() => { const box = document.querySelector("#q"); box.value = "Would my grandmother like living here, do you think?"; box.dispatchEvent(new Event("input", { bubbles: true })); box.form.requestSubmit(); });
   await submit();
-  await sleep(900);
+  await page.still(900);
   if (await page.run(() => document.querySelector("#assistant").hidden)) await submit(); // without a key the line about the model comes first
-  await sleep(900);
+  await page.still(900);
   assert.equal(await page.run(() => document.querySelector("#assistant").hidden), false, "premise: the question was asked");
   await page.flat("karlshorst");
   await page.flat("kreuzberg");
@@ -922,7 +922,7 @@ test("after a reload a kept flat opens on Cost, its button pressed and its answe
   await sleep(500);
   await page.load();
   await page.run(TOOLS, IDS);
-  await sleep(1200);
+  await page.still(1200);
   assert.deepEqual(open(await page.row()), ["money"]);
   // A kept flat is its address alone, without a listing's rent: the panel is there, the rent check has nothing to check.
   assert.match((await panelShown(page)) ?? "", /Monthly cost/);
@@ -939,7 +939,7 @@ test("an assistant's answer does not hide a headline that warns or says what to 
     }), knows);
     await page.show("kreuzberg", null);
     await page.run(ANSWER, "Is there a lift?", null);
-    await sleep(600);
+    await page.still(600);
     assert.match(await headline(page), words);
     assert.ok(await headWhole(page), String(words) + ": nothing over it");
     assert.equal(await page.run(() => document.querySelector("#assistant").hidden), false, "premise: the answer shows");
@@ -1015,7 +1015,7 @@ test("a consent card's buttons are whole above the question box on a phone, its 
         await page.show(id, null);
         if (card === null) await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
         else await page.run(ANSWER, card, card);
-        await sleep(900);
+        await page.still(900);
         // At 320 karlshorst the long card (349 px) is taller than its room (344 px): it is read first, its buttons are scrolled to.
         if (at === "320 karlshorst 181") {
           assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card's title is read");
@@ -1069,7 +1069,7 @@ test("an assistant's card that arrives while the sheet is low raises it: both bu
         await page.low();
         assert.equal(await low(page), true, at + ": premise");
         await page.run(ARRIVE, question);
-        await sleep(900);
+        await page.still(900);
         assert.equal(await low(page), false, at + ": raised");
         // The one card here that is taller than its room is read first: its buttons are scrolled to.
         if (at === "320 karlshorst 181") {
@@ -1098,7 +1098,7 @@ test("while a consent card waits there is no ask button and no low stop; both co
         await page.show(id, null);
         if (!(await page.run((s) => Boolean(document.querySelector(s)), ask))) await page.tapOn('#pages [data-action="offer"][data-id="' + fact + '"]');
         await page.tapOn(ask);
-        await sleep(900);
+        await page.still(900);
         await whole(page, at);
         assert.equal(await asks(page), false, at + ": no ask button");
         for (let i = 0; i < 2; i += 1) {
@@ -1141,7 +1141,7 @@ test("a consent card that arrives while the focus is on the body rests at its ti
       await page.run(() => document.activeElement?.blur());
       await page.run(ARRIVE, card);
     }
-    await sleep(900);
+    await page.still(900);
     if (!tall) { await whole(page, at); continue; }
     // A card taller than its room is read first: it stands at its title, and its buttons are scrolled to.
     assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card's title is read");
@@ -1183,14 +1183,14 @@ test("the exact sentence of an assistant's card is never under its buttons: they
       const wheel = how === "after his own wheel";
       if (wheel) {
         await page.run(BEGIN, question);
-        await sleep(600);
+        await page.still(600);
         const [x, y] = await page.run(() => { const r = window.c.$("#pages .page").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
         await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: 60 });
         await sleep(400);
         assert.equal(await page.run(() => import("/js/ui/assistant.js").then(({ AssistantMount }) => Boolean(AssistantMount.answers.running?.his))), true, at + ": premise: the page is his");
       }
       await page.run(ARRIVE, question, wheel);
-      await sleep(900);
+      await page.still(900);
       if (how === "drawn down to the middle") {
         await page.run(() => { window.c.$("#grab").focus(); });
         await page.key("ArrowDown");
@@ -1224,7 +1224,7 @@ test("a consent card's sheet that was drawn down to the middle stays there at a 
   await page.key("ArrowDown");
   assert.equal(await short(), true, "premise: drawn down");
   await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get() })));
-  await sleep(900);
+  await page.still(900);
   assert.equal(await short(), true);
 });
 
@@ -1284,7 +1284,7 @@ test("a low sheet is raised by a new consent card on the same panel", LIMIT, asy
   await page.low();
   assert.equal(await low(page), true, "premise");
   await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), card: window.saved.card })));
-  await sleep(900);
+  await page.still(900);
   assert.equal(await low(page), false);
   await whole(page, "the card is seen");
 });
