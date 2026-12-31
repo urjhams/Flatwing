@@ -44,6 +44,8 @@ const FULL = 20; // ms the haze stays full before and after SWAP: the pictures o
 const RECOVER = 200; // ms the clock of a slowed flight takes back to full speed, once the next house stands
 const HOLD = 0.65; // share of the leave a flight goes while the next house is not ready
 const DRIFT = 0.028; // share of its distance the camera covers in a second while the next house is being built
+// on a phone with the sheet up less of the picture is free: held earlier, so that the old house stays above the sheet
+export const HOLD_SHEET = 0.38;
 export const GROWN = 900;
 const HELD = 5000; // ms: see fly()
 
@@ -373,7 +375,7 @@ export function createCamera({ calm = false, state = {} } = {}) {
      * was held that way does not go further out when the house stands.
      * Resolves to true on arrival, to false when another flight takes over or stop() is called.
      */
-    fly({ from, to, target, ms = TIMES.between, wait = 0, held = () => false, dawn = false, ready = () => true, onHouse = () => {} }) {
+    fly({ from, to, target, ms = TIMES.between, wait = 0, held = () => false, dawn = false, hold = HOLD, ready = () => true, onHouse = () => {} }) {
       endFlight(false);
       const end = typeof target === "function" ? target : () => target, same = from.id === to.id;
       zoom = 1; spin = 0; sway = null;
@@ -386,7 +388,7 @@ export function createCamera({ calm = false, state = {} } = {}) {
       for (const key of [...moves.keys()]) if (key !== "day") moves.delete(key);
       if (dawn) setNight(false, ms * DAWN.takes, ms * DAWN.after);
       s.wave = GROWN;
-      return new Promise((done) => { flight = { a: { ...s }, end, to, ms, drift: 0, rate: 1, low: 1, close: 0, toward: towards(from, to), same, shown: same, ready, onHouse,
+      return new Promise((done) => { flight = { a: { ...s }, end, to, ms, drift: 0, rate: 1, low: 1, close: 0, toward: towards(from, to), same, shown: same, ready, hold, onHouse,
         // by night an added house has little lit around it, and its city ends soon: the arrival begins nearer
         back: !dawn && s.day < 0.5 && to.hm === null ? NEAR : undefined, wait, held, stood: null, start: wait ? Infinity : clock, rush: 1, done }; });
     },
@@ -433,7 +435,7 @@ export function createCamera({ calm = false, state = {} } = {}) {
         const f = flight, stands = f.ready();
         let late = 0;
         if (!stands) {
-          const slowing = HOLD * SWAP * f.ms / 3, left = f.start + HOLD * SWAP * f.ms - (clock - step);
+          const slowing = f.hold * SWAP * f.ms / 3, left = f.start + f.hold * SWAP * f.ms - (clock - step);
           late = step - clamp(left * Math.min(1, step / slowing), 0, step);
           f.rate = f.low = clamp(left / slowing);
           f.stayed ||= left < 1; // really held: within 1 ms of the flight of HOLD. Slowing down alone is not.
@@ -466,7 +468,7 @@ export function createCamera({ calm = false, state = {} } = {}) {
         const k = Math.min(clamp((clock - f.start) / f.ms), f.shown ? 1 : SWAP - 1e-6);
         const b = f.end();
         Object.assign(s, f.same ? flightHere(k, f.a, b, f.ms) : flightThere(k, f.a, b, f.toward, f.ms, f.shown ? undefined : Math.min(1, f.close), f.back));
-        if (k < SWAP && !f.same) goOn(s, f, b, f.drift + clock - f.start, SWAP * f.ms);
+        if (k < SWAP && !f.same) goOn(s, f, b, f.drift + clock - f.start, SWAP * f.ms * f.hold / HOLD);
         fresh = true;
         if (k === 1) endFlight(true);
       }

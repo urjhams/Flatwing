@@ -417,6 +417,25 @@ for (const night of [false, true]) {
   });
 }
 
+// BH-097: on a phone the sheet covers the lower part of the screen
+for (const night of [false, true]) test("390 with a sheet, by " + (night ? "night" : "day") + ": while a building is waited for, the old house stays above the sheet", async (t) => {
+  const stage = await slowBuilding(t), sheet = 456;
+  stage.world.setSheet(sheet);
+  stage.flat.house.km = [394.15, 5819.68]; // north-east of the old one, as the tour's address is from Kreuzberg
+  if (night) stage.world.setNight(true);
+  await stage.page.play(2000);
+  stage.world.flyTo(stage.flat);
+  const old = HOUSE.kreuzberg;
+  let waited = 0;
+  for (let i = 0; i < 600 && !stage.world.flies(stage.flat); i++) {
+    await stage.page.frame(FRAME);
+    const v = new T.Vector3(old.at[0], old.z, -old.at[1]).project(stage.page.last.lens), x = ((v.x + 1) / 2) * 390, y = ((1 - v.y) / 2) * 844;
+    assert.ok(x > 0 && x < 390 && y > 0 && y < 844 - sheet, `at ${i * FRAME} ms the old house is at ${x.toFixed(0)}, ${y.toFixed(0)}`);
+    waited = i * FRAME;
+  }
+  assert.ok(waited > 2000, "premise: it is waited for, " + waited + " ms");
+});
+
 // BH-096, BH-097
 test("a tap while a building is waited for: the last tap wins, from what is on the screen", async (t) => {
   const stage = await slowBuilding(t);

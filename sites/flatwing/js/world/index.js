@@ -1,7 +1,7 @@
 // The 3D city of Flatwing. mountWorld() is the only thing the page needs: see README.md and docs/agent/CONTRACTS.md, "World".
 // This file ties the pieces together: what is built when, what is drawn when, and which flat the picture belongs to.
 import * as T from "three";
-import { DOWN, GROWN, HAZE, LAYER_VIEW, TIMES, above, createCamera, ease, eyeOf, goalClear, heardFrom, moved, ringOf, ringOn, screenOf, shot, soft, turnTo } from "./camera.js";
+import { DOWN, GROWN, HAZE, HOLD_SHEET, LAYER_VIEW, TIMES, above, createCamera, ease, eyeOf, goalClear, heardFrom, moved, ringOf, ringOn, screenOf, shot, soft, turnTo } from "./camera.js";
 import { HOMES, flatTurn, streetSide, widen as wider } from "./houses.js";
 import { createSkyReport, skyAt, skyCss } from "./sky.js";
 import { SUN_RUN, showOf, solar } from "./shows.js";
@@ -513,7 +513,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const took = clock, drawn = ticks;
     const landed = await camera.fly({
       from, to, target: () => target(id, view === "flat" ? "house" : view), ms: first ? (same ? TIMES.arriveHere : TIMES.arriveThere) : between,
-      dawn, ready: () => job.over,
+      dawn, ready: () => job.over, hold: screen().wide || !sheet ? undefined : HOLD_SHEET,
       onHouse: () => {
         if (!calm && built.has(id)) layers.clear(at); // under the full haze: nothing of the old house stays
         missing = !place(id); if (missing) camera.stop();

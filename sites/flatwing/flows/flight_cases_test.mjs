@@ -112,6 +112,13 @@ const CORNERS = async (id) => {
   });
 };
 
+/** Where the marked place of a sample's house (the flat) is, in CSS pixels from the top, and where the sheet begins. */
+const MARKED = async (id) => {
+  const [T, { HOMES }] = await Promise.all([import("/js/vendor/three.module.js"), import("/js/world/houses.js")]);
+  const house = HOMES[id], v = new T.Vector3(house.at[0], house.z, -house.at[1]).project(window.__eye);
+  return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight, sheet: document.querySelector("#pages .page").getBoundingClientRect().top };
+};
+
 /** Pictures every 0.1 s of virtual time, the first one before the tap. */
 async function movie(page, name, tap, tenths = 26, steps = [50, 50]) {
   await page.run(() => window.__stop());
@@ -247,6 +254,9 @@ test("390: while a building is waited for, the old building moves on the screen 
       least ??= detail * 0.25;
       if (detail < least) break;
       corners.push(await page.run(CORNERS, "kreuzberg"));
+      // BH-097 "stays visible": the old building's flat is in the free part, above the sheet
+      const { x, y, sheet } = await page.run(MARKED, "kreuzberg");
+      assert.ok(x > 0 && x < 390 && y > 0 && y < sheet, `at ${i / 10} s the old building is at ${x.toFixed(0)}, ${y.toFixed(0)}, the sheet begins at ${sheet.toFixed(0)}`);
     }
     assert.ok(corners.length > 10, "premise: the building is waited for, " + corners.length / 10 + " s");
     // three steps are 0.3 s: the slowest of them for the corner that does best, in CSS pixels a second
