@@ -13,6 +13,7 @@ import { rentBack } from "./rent.js";
 import { ASKING_CARD, askingLine, askingSites } from "../asking.js";
 import { whoLine } from "./who.js";
 import { noDataAnswer, QUESTIONS } from "./owner.js";
+import { ownerAnswerView } from "./owner_answer.js";
 import { askRow, signRow, verdict } from "./signs.js";
 
 const src = (text) => `<p class="src">${esc(text)}</p>`;
@@ -155,6 +156,8 @@ export function ladderView(state, flat) {
   const answer = got
     ? `<p><b>${esc(words[got.value] ?? got.value)}</b></p>${whoLine(got)}${got.note ? `<p>${esc(got.note)}</p>` : ""}`
     : lookedUp(flat, fact);
+  // Next to the owner's answer, under what the answer changed (BH-273).
+  const asOwner = got?.source === "site" || got?.source === "card" ? ownerAnswerView() : "";
   // A listing can name a site or a company that is not in the directory. Neither is opened.
   const { domain, label } = card.unchecked ?? {};
   const unlisted = card.unlisted ? NOT_LISTED : "";
@@ -172,7 +175,7 @@ export function ladderView(state, flat) {
   const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>
 <button class="big" data-action="read">Read it</button>`;
   return `${header}
-${showsRefusal(state, flat) ? verdict(checkFlat(flat)) : ""}${answer}${rentBack(flat, fact)}${replied(flat, fact, card.heard)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status"${card.heard === "sentence" ? " data-reply" : ""}>${esc(card.said)}</p>` : ""}${heardView(state, flat, fact)}${site}
+${showsRefusal(state, flat) ? verdict(checkFlat(flat)) : ""}${answer}${rentBack(flat, fact)}${asOwner}${replied(flat, fact, card.heard)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status"${card.heard === "sentence" ? " data-reply" : ""}>${esc(card.said)}</p>` : ""}${heardView(state, flat, fact)}${site}
 ${first ? `<span class="lab">Ask the owner with this message</span>${message}` : ""}
 ${codeBox(flat, card)}
 ${first ? "" : fold("Ask the owner with this message", false, message)}

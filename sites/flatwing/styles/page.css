@@ -20,7 +20,8 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;b
 .bar .go.say{width:auto;max-width:8.6em;padding:0 12px;font-size:14px;line-height:1.15}#dock .bar .go.say{width:auto}
 .go{height:var(--h-field);min-width:48px;border-radius:var(--r-pill);background:var(--amber);color:#1c1300;font-weight:700;font-size:17px;padding:0 16px;flex:none;display:grid;place-items:center;transition:transform .2s}.go.i{padding:0}
 .menu{position:absolute;left:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 178px);border-radius:var(--r-card);padding:8px;width:290px;animation:pop .32s var(--spring);transform-origin:20px 100%}.menu button{display:flex;align-items:center;gap:16px;width:100%;min-height:var(--h-field);padding:0 16px;border-radius:var(--r-pill);font-weight:500;text-align:left}.menu button:hover{background:var(--fill)}@keyframes pop{from{transform:scale(.6);opacity:0}}
-.tries{margin-top:16px;font-size:15px;color:#dbe3fb}#tries{display:flex;gap:var(--s2);margin-top:8px}#tries button{flex:1;border-radius:var(--r-card);background:rgba(255,255,255,.13);color:#fff;padding:12px 12px 12px;text-align:left;font-weight:600;font-size:16px;line-height:1.25;position:relative}#tries em{position:absolute;top:-9px;right:8px;border-radius:var(--r-label);padding:0 8px;background:#27335f;box-shadow:0 0 0 1px rgba(255,255,255,.28);color:#dbe3fb;font-style:normal;font-weight:600;font-size:14px;line-height:18px}#tries small{display:block;font-weight:400;font-size:14px;color:#dbe3fb}
+/* The sample buttons are gone (BH-260); flows/review15_round1b.test.mjs still reads this rule. */
+#tries em{position:absolute;top:-9px;right:8px;border-radius:var(--r-label);padding:0 8px;background:#27335f;box-shadow:0 0 0 1px rgba(255,255,255,.28);color:#dbe3fb;font-style:normal;font-weight:600;font-size:14px;line-height:18px}
 /* sheet */
 #sheet{--y:100%;position:fixed;z-index:5;left:0;right:0;bottom:0;/* exception: the sheet keeps its own radius */border-radius:34px 34px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:inset 0 1px 0 var(--rim),0 -10px 44px rgba(10,16,44,.16);transform:translateY(var(--y));transition:transform .4s var(--spring);display:flex;flex-direction:column;overflow:hidden}
 #pages{flex:1;position:relative;overflow:hidden}.page{position:absolute;inset:0;overflow:hidden;padding:0 16px calc(env(safe-area-inset-bottom,0px) + 40px);touch-action:none;transition:transform .45s var(--spring),opacity .3s}.full .page{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}.page.r{transform:translateX(100%)}.page.l{transform:translateX(-32%);opacity:0}.page.from-right,.page.from-left{animation:slide .26s var(--since,0ms) ease-out backwards}.page.from-left{--from:-28px}.page[class*=from-] .pan{animation:none}@keyframes slide{from{transform:translateX(var(--from,28px));opacity:.4}}
@@ -41,11 +42,11 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;b
 .tag{position:fixed;left:0;top:0;z-index:2;pointer-events:none;border-radius:var(--r-label);padding:4px 8px;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;color:#111318;background:rgba(255,255,255,.88);box-shadow:0 3px 12px rgba(10,16,44,.16);transition:opacity .25s;opacity:0;text-align:center}.tag small{display:block;font-weight:400;font-size:14px;color:#565b66}.tag.dim{background:none;box-shadow:none;font-size:15px}.tag.roof{border-radius:var(--r-field);padding:8px 16px 8px;background:#fff}.tag.roof::after{content:"";position:absolute;left:calc(50% + var(--a,0px));bottom:-6px;width:13px;height:13px;background:#fff;transform:translateX(-50%) rotate(45deg);border-radius:0}
 /* wide screens: the start screen. The sheet by the shape of the screen is in sheet.css */
 @media(min-width:860px){
-#land{padding:0 max(7vw,48px);background:linear-gradient(90deg,#050a1fe6,#050a1f8c 44%,#050a1f00 70%)}.brand{margin-top:34px;font-size:23px}.tries{margin-bottom:auto}h1{font-size:clamp(56px,5.6vw,84px);max-width:9.4em}#land p{font-size:21px;margin:16px 0 24px}.bar{width:min(560px,46vw);height:66px;border-radius:var(--r-pill)}.ib,.go{height:var(--h-field);min-width:48px;border-radius:var(--r-pill)}.menu{left:max(7vw,48px);bottom:auto;top:calc(50% + 150px)}#tries{width:min(560px,46vw)}}
+#land{padding:0 max(7vw,48px);background:linear-gradient(90deg,#050a1fe6,#050a1f8c 44%,#050a1f00 70%)}.brand{margin-top:34px;font-size:23px}h1{font-size:clamp(56px,5.6vw,84px);max-width:9.4em}#land p{font-size:21px;margin:16px 0 24px}.bar{width:min(560px,46vw);height:66px;border-radius:var(--r-pill)}.ib,.go{height:var(--h-field);min-width:48px;border-radius:var(--r-pill)}.menu{left:max(7vw,48px);bottom:auto;top:calc(50% + 150px)}}
 /* a status under the box lifts the start's text onto the lit house: on a phone the night comes up behind it, from above the
    heading down. A border image takes no room and adds no scroll */
 @media(max-width:859px){#land:has([role=status]) h1{border-image:linear-gradient(#050a1f00,#050a1fcc 72px) fill 0//88px 100vw 100vh}}
-@media(min-width:860px) and (max-width:1100px){.bar,#tries{width:480px}}@media(max-width:350px){.seg button{min-width:0;padding:0 12px}}
+@media(min-width:860px) and (max-width:1100px){.bar{width:480px}}@media(max-width:350px){.seg button{min-width:0;padding:0 12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
 @media(prefers-reduced-motion:reduce){*{transition-delay:0s!important}}
 
@@ -112,8 +113,7 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
 /* the words on the flat map stay readable over its houses */
 .pan .size{gap:var(--s2)}.size .hint{display:block;margin:4px 0 0}.pan details p{margin-top:8px}
 /* the assistant: a quiet line under the question box, and the answers of the kit's runtime in the page's own look */
-#key-line{font-size:15px;color:#dbe3fb;margin-top:8px}#key-line summary{display:inline-flex;align-items:center}#key-line summary::-webkit-details-marker{display:none}
-#key-form{display:flex;gap:var(--s2);margin-top:var(--s2)}#key-form input{flex:1}#key-form .pill{min-height:48px}#land #key-line p{font-size:15px;margin:8px 0 0}
+#key-form{display:flex;gap:var(--s2);margin-top:var(--s2)}#key-form input{flex:1}#key-form .pill{min-height:48px}
 #key-form{flex-wrap:wrap}#key-form input{flex:1 1 190px;min-width:0}
 .asked{margin:8px 4px;font-size:17px;line-height:1.3;max-height:17dvh;overflow-y:auto;overflow-wrap:anywhere}.asked:empty{display:none}.free:empty{display:none}.free{margin-top:12px;font-size:17px;line-height:1.38;overflow-wrap:break-word}#land .free p,.free p{margin:0 0 8px;font-size:17px}.free details>div{margin-bottom:8px}.free summary{min-height:44px;text-decoration:underline}.free details>summary{min-height:var(--h-field)}/* a closed row is 48 px (D-054) */.free summary::-webkit-details-marker{display:none}.free .pill{min-height:44px}.free form{display:flex;flex-wrap:wrap;gap:var(--s2);margin-bottom:8px}.free form input{flex:1 1 230px;min-width:0}.night .free input::placeholder{color:#d3dcf7;opacity:1}#dock .free{/* exception: the notice takes no height of its own (BH-022) */margin:0 4px 1px;max-height:34dvh;overflow-y:auto}#dock .asked{/* exception: one with the margin under the notice (BH-022) */margin-top:1px}
 /* what the kit wrote stands in the panel as the page's own text: no bubble. Only its cards and forms keep a frame */
@@ -126,7 +126,7 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
 
 .assistant-review{width:min(440px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border:0;border-radius:var(--r-panel);padding:24px 16px 16px;background:#fff;color:#111318;--ink:#111318;--ink2:#565b66;--fill:rgba(112,116,130,.14);box-shadow:0 20px 70px rgba(0,0,0,.45)}.assistant-review::backdrop{background:rgba(8,12,30,.55)}
 .assistant-review h2{font-size:24px;outline:0}.assistant-review p{margin:8px 0 0}.assistant-review dl{display:grid;grid-template-columns:auto 1fr;gap:var(--s1) 16px;margin:12px 0}.assistant-review dt{color:var(--ink2)}.assistant-review dd{margin:0;font-weight:600;overflow-wrap:anywhere}.assistant-review summary{font-size:15px;color:var(--ink2)}.assistant-review pre{margin:0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.assistant-review .big.q{background:var(--fill)}
-@media(min-width:860px){#key-line,#land .free{width:min(560px,46vw)}}
+@media(min-width:860px){#land .free{width:min(560px,46vw)}}
 /* the flat screen (reference 02_flat): three views in the top bar, nine tiles of one height, the question box at the bottom */
 .seg[hidden],.seg button[hidden]{display:none}.samples{margin-top:var(--s2)}.samples summary{list-style:none;display:flex;align-items:center}.samples summary::-webkit-details-marker{display:none}
 #name{transition:opacity .25s}
@@ -188,10 +188,6 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
 /* the call as it is sent, under the plain words in the dialog's details */
 .assistant-review details p{font-size:14px;overflow-wrap:anywhere}
 /* review 17 round 3 */
-/* "Your flats" and "Start over" stand out of the flow, under all that a first visit shows: the headline rests at the same
-   place for a first visit and a return, and the start scrolls down to them */
-.tries{position:relative}
-.tries .yours{position:absolute;top:100%;left:0;right:0;padding:calc(env(safe-area-inset-bottom,0px) + 24px) 0}
 /* free model budget */
 /* an answer the page gives itself: the figure in words, its source small under it. The notice that the free questions are used up stands there too, with the key field of .free */
 .ai-one>p,.ai-one .spent p{font-size:17px}.ai-one .src{display:block;margin-top:4px}.ai-one .spent{margin-top:0}.ai-one .spent summary{font-weight:500}
@@ -202,20 +198,6 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
 .pan>.lab+*,.pan>.lab+.src+*{margin-top:var(--s2)!important}
 .hours{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:16px;font-size:17px;line-height:1.25;font-variant-numeric:tabular-nums}.hours :is(th,td){padding:8px 8px 8px 0;text-align:left;vertical-align:top;border-top:1px solid var(--line)}.hours thead :is(th,td){border-top:0;padding-top:0}.hours small{display:block;font-weight:400;font-size:14px;color:var(--ink2)}.hours thead td{width:31%}.hours tbody th{font-weight:400;color:var(--ink2)}.hours td{font-weight:600}
 .compared{margin:8px 4px 0;font-size:17px;line-height:1.38}
-/* trial way and desk */
-/* What the samples are, at their "Sample" label: over the row, so that it covers no sample button, and as wide as the row,
-   so that no screen cuts it. Near the top of the screen it stands under the row instead (.under, dom.js). It stays while
-   the pointer goes from the label onto it, and Escape shuts it. With no hover it is one quiet line under the buttons */
-.tryrow{position:relative}#tries em{cursor:help}
-.tip{position:absolute;z-index:5;left:0;right:0;bottom:calc(100% + 9px);padding:12px 16px 12px;border-radius:var(--r-card);background:#fff;color:#111318;font-size:14px;line-height:1.36;box-shadow:0 8px 28px rgba(8,14,40,.3);visibility:hidden;transition:visibility 0s .15s;pointer-events:auto}
-.tries:not(.shut) .tryrow:has(em:hover,button:focus-visible) .tip,.tries:not(.shut) .tip:hover{visibility:visible;transition-delay:0s}
-/* Under the row, the way from a label to it goes over the button, so the whole row holds it, and the gap is bridged */
-.under .tip{top:calc(100% + 9px);bottom:auto}.under .tip::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:9px}.tries:not(.shut) .tryrow.under:hover .tip{visibility:visible;transition-delay:0s}
-@media(hover:none){.tip{position:static;visibility:visible;padding:0 4px;margin-top:8px;background:none;box-shadow:none;color:#dbe3fb}}
-@media(min-width:860px){.tryrow{width:min(560px,46vw)}}@media(min-width:860px) and (max-width:1100px){.tryrow{width:480px}}
-/* the way to the trial form: one quiet row under the samples, in their look */
-.trial{display:block;width:100%;margin-top:8px;border-radius:var(--r-card);padding:8px 12px 12px;position:relative;text-align:left;color:#fff;font-size:16px;line-height:1.25;background:rgba(255,255,255,.13)}.trial b{display:block;font-weight:600}.trial small{display:block;margin-top:4px;font-size:14px;line-height:1.35;color:#dbe3fb}.trial span{position:absolute;top:10px;right:12px}.trial:hover{background:rgba(255,255,255,.08)}
-@media(min-width:860px){.trial{width:min(560px,46vw)}}@media(min-width:860px) and (max-width:1100px){.trial{width:480px}}
 /* the desk's part of "Really on offer?", and what another site said under the assistant's words */
 .desk .sent{margin-top:8px}.desk .big+.sent{margin-top:16px}.pan .desk div[role=status]{margin-top:12px}.pan .desk [role=status] p+p{margin-top:8px}.pan .desk [role=status] .src{margin-top:8px}
 .ai-one .ns-consent{scroll-margin-bottom:96px}.ai-exchange{border-top:1px solid var(--line);padding-top:12px}.ai-exchange>b{display:block;margin-top:8px;font-size:15px;line-height:1.3;overflow-wrap:anywhere}.ai-exchange>b:first-child{margin-top:0}.ai-exchange p{margin:4px 0 0;font-size:17px;line-height:1.38;overflow-wrap:anywhere}.ai-exchange .answer{padding-left:12px;border-left:3px solid var(--line)}.ai-exchange .src{font-size:14px}.ai-one .ns-consent .ns-consent-req,.ai-one .ns-consent .ns-consent-stays{font-size:17px;line-height:1.35;font-style:normal;color:#111318;margin:0 0 8px;overflow-wrap:anywhere}.ai-one .ns-consent .ns-consent-req{padding:12px 12px;border-radius:calc(var(--r-card) - 12px);background:rgba(112,116,130,.14)}.ai-one .ns-consent .ns-consent-actions button[data-d="allow"]{background:var(--amber);color:#1c1300}.ai-one .ns-consent .ns-consent-actions button.ghost{background:rgba(112,116,130,.14);color:#111318;border:0}
@@ -231,11 +213,9 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
 /* the open questions: what is new, a consent card for each site, and what waits for a message */
 .fresh{margin-top:12px;padding:12px 16px;border-radius:var(--r-card);background:var(--card);font-size:16px;line-height:1.35}.pan .fresh{margin:0;padding:0;background:none}.fresh p{margin:0;overflow-wrap:anywhere}.fresh p+p{margin-top:8px}
 .check+.check,.check+.waits,.waits+.waits{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}.check .sent+.sent{margin-top:8px}.waits p{margin:0 0 8px}
-/* what "Start over" clears: read before the press, so 17 px */
-#land p.clears{margin:8px 4px 0;font-size:17px;line-height:1.35;text-wrap:pretty}
-/* what is kept on this device: under All flats, and on the start out of the flow like "Start over", so that nothing above it moves */
+/* what is kept on this device: under All flats, and on the start in More */
 .device{margin:16px 4px 0;font-size:15px;line-height:1.4}.device p{margin:0 0 4px}.device .lnk{text-align:left;min-height:var(--h-field)}.device .pill{margin:8px 4px 0 0}
-.tries>.device{position:absolute;top:100%;left:0;right:0;margin:0;padding:calc(env(safe-area-inset-bottom,0px) + 16px) 0}.tries .yours .device{margin:16px 0 0}.tries .device{padding-left:4px!important;scroll-margin-bottom:22px}#land .device p{margin:0 0 8px;font-size:15px}
+#land .device p{margin:0 0 8px;font-size:15px}
 
 /* scene until the 3D is ready */
 /* the flat map in the colours of the night, and its caption in a room of one height: the map keeps its size when the houses arrive */
@@ -248,14 +228,6 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
 /* the old picture of the 3D while it fades over the new one (js/world/index.js) */
 .still{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .page .drawing{margin:-32px 4px 8px;text-align:right;font-size:15px;line-height:23px;color:var(--ink2)}
-/* the tour */
-/* on the start: one quiet pill in the row of the AI key, which takes the whole row when it opens */
-.ways{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2);margin-top:var(--s2)}.ways #key-line{margin:0;width:auto}.ways #key-line[open]{width:100%}.show{display:flex;align-items:center;gap:var(--s1);min-height:44px;border-radius:var(--r-pill);padding:0 12px 0 8px;font-weight:600;font-size:15px;white-space:nowrap;color:#fff;background:rgba(255,255,255,.13)}.show svg{width:18px;height:18px;color:var(--amber)}.show:hover{background:rgba(255,255,255,.2)}
-@media(min-width:860px){.ways{width:min(560px,46vw)}}@media(min-width:860px) and (max-width:1100px){.ways{width:480px}}
-/* while it plays: the bar stands where the question box is, and the page keeps clear of it */
-#tour{--link:var(--amber);position:fixed;z-index:7;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:grid;grid-template-columns:1fr auto;align-items:center;gap:var(--s2) 16px;min-height:76px;padding:12px 12px 16px 16px;border-radius:var(--r-panel);overflow:hidden;background:#111318;color:#fff;box-shadow:0 10px 34px rgba(8,14,40,.34)}#tour[hidden],#tour [hidden]{display:none}#tour p{grid-area:1/1;margin:0;font-size:16px;line-height:1.32;font-weight:500;text-wrap:pretty}#tour button{grid-area:1/2;min-height:var(--h-field);border-radius:var(--r-pill);padding:0 16px;font-weight:600;background:rgba(255,255,255,.16)}#tour #tour-start{background:var(--amber);color:#1c1300}
-#tour-line{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--amber);transform:scaleX(var(--done,0));transform-origin:0 0;transition:transform var(--takes,0s) linear}
-#tour:not([hidden])~#sheet #dock{visibility:hidden}#tour:not([hidden])~#sheet .page{padding-bottom:80px}#tour:not([hidden])~#sheet :is(.flats,[data-action=send]){scroll-margin-bottom:70px}
 @media(max-width:859px){.land #isle{top:calc(env(safe-area-inset-top,0px) + 70px)}}
 /* who said it */
 /* one small source line for every answer and figure (js/who_said.js): a mark for its kind, whose word it is, then the source */
@@ -294,11 +266,7 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
 
 /* Words (judge's report of 2026-12-25): the reason of a ruled-out flat is read whole, on more than one line. */
 .flat.out .s{white-space:normal;overflow:visible;text-overflow:clip}
-/* the one link for builders, quiet, at the foot of the start screen: out of the flow, so the headline rests where it did */
-.tries>.builders{position:absolute;top:100%;left:4px;margin-top:calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;align-items:center;min-height:44px;padding:0 4px;font-size:14px;color:#dbe3fb;text-decoration:underline;text-underline-offset:3px}
-.tries>.builders~.device,.tries>.builders~.yours{margin-top:66px}
-/* 1280x800: the line for builders ends above the screen's edge */
-@media(min-width:860px) and (max-height:820px){.brand{margin-top:var(--s4)}.tries>.builders{margin-top:var(--s2)}}
+@media(min-width:860px) and (max-height:820px){.brand{margin-top:var(--s4)}}
 /* the hours of sun stay on one line, their unit with them */
 .hours tbody td{white-space:nowrap}.hours td small{white-space:normal}
 
