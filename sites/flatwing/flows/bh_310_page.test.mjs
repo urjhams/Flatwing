@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { createState, addText, open } from "../js/ui/store.js";
 import { directory, readDirectory } from "../js/directory.js";
 import { action, asText, buttons, LISTING, soon, standInCard, TAG, visit, words } from "./bh_26_page.mjs";
+import { byId } from "./owner_page.mjs";
 import { keptStore, owners, seams } from "./bh_26_seams.mjs";
 import { day } from "../js/ui/views/html.js";
 
@@ -480,6 +481,9 @@ test("BH-328 a source of the guide's agent is text with its full address, never 
   noLink(one);
   assert.ok(!one.includes("]("));
   for (const part of ["Official form", "https://evil.example"]) assert.ok(words(one).includes(part), part);
+  const bare = guideAnswerView({ words: "Use https://evil.example/form", sources: [], more: false });
+  noLink(bare);
+  assert.ok(words(bare).includes("https://evil.example/form"));
   const sources = [{ title: "service.berlin.de", url: "https://service.berlin.de/anmeldung" }, { title: "Law text", url: "https://www.gesetze-im-internet.de" }];
   const two = guideAnswerView({ words: "Ask the district office.", sources, more: true });
   assert.doesNotMatch(two, /<a\b/i);
@@ -491,9 +495,10 @@ test("BH-328 a source of the guide's agent is text with its full address, never 
   await page.fire("submit", { target: page.byId("ask-guide"), preventDefault() {} });
   await page.click("consent-yes");
   await soon();
-  const html = page.byId("pages").innerHTML, from = html.indexOf('id="ask-guide"');
+  const html = page.byId("pages").innerHTML, register = byId(html, "register-here"), from = register.indexOf('id="ask-guide"');
   assert.ok(from >= 0);
-  const below = html.slice(from);
+  // The shown answer has no element name in BH-328: from the guide's field to the end of "Can I register here?". "See it" comes after it (BH-327).
+  const below = register.slice(from);
   noLink(below);
   for (const part of ["Official form", "https://evil.example"]) assert.ok(words(below).includes(part), part);
 });

@@ -98,7 +98,8 @@ test("the world says whose house can be seen: not in the haze, and not the one b
   // changed by the order of 28 December 2026, D-058: no haze. The house changes at 0.32 of the flight (SWAP).
   await page.play(TIMES.arriveThere * 0.2, 10); // the camera leaves: the old house is still seen, the new one not yet
   assert.deepEqual([world.shows("kreuzberg"), world.shows(flat)], [true, false]);
-  await page.play(TIMES.arriveThere * 0.2, 10); // after the change: the reverse
+  // changed by the order of 31 December 2026, D-078: on the old path the house changes later and under haze
+  await page.play(TIMES.arriveThere * 0.4, 10); // after the change: the reverse
   assert.deepEqual([world.shows("kreuzberg"), world.shows(flat)], [false, true]);
   await page.play(7000);
   assert.equal(await within(landed), true);

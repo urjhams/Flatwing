@@ -310,3 +310,93 @@ Quân ended this task with these five pull requests. What is left of his order o
 - **Old worktrees**: removed, merged and clean: r2-chrome, r2-ci, r2-dec, r2-dec2, r2-fast2, r2-spec (their git-ignored logs are kept). 31 more are merged and hold only untracked node_modules or logs; 8 are not merged (r2-pb0, agent-a447597613eae6cd8, six wf_ folders), two of them with uncommitted work. The list is in .claude/worktrees/_preview-keep/speed/map-worktrees.md.
 - **The "prove it" slice** was skipped by Quân's word of 31 December: the first slice of the next task shows it.
 - **Lows of pull request 83**: the integration lane's test command in .product-studio/team.json (flows/*.test.mjs) runs no browser file: those run through land.py verify. startChrome's ten-minute limit can end a long run of sites/flatwing/scripts/measure_scene.mjs on a loaded machine: pass a longer life there. The area logic (sites/flatwing/js/*.js, data, tests) has no browser subjects, so a landing that changes only such a file runs no browser case until a merge or a checkpoint: accepted by the lead for now. The Chrome clean-up in startChrome (exit, signals, time limit) was checked by hand and has no committed test.
+
+## Page, next prompt
+
+D-036 to D-058 as they stand on dev (2887bc1b), by reading the code; no browser was run. "seen": a visitor sees it. "code only": the code exists and no page code imports it. "not built": no code, or the page still does the old thing. Paths are under sites/flatwing/ unless they start with packages/.
+
+| Decision | Thing | State | Where |
+|---|---|---|---|
+| D-036 | No prepared message or copy button in the interface | not built | js/ui/views/ladder.js:165,174 and all.js:145 still show both |
+| D-036 | Assistant does not write owner messages (tool not advertised) | not built | agents/site-actions.js:552 `write_message` tool |
+| D-036 | Short tile: listing line, one instruction, "Got an answer?" choices | not built | ladder.js:171-179 shows message and reply box |
+| D-036 | Hard-warning flat: nothing suggests writing to that person | not built | ladder.js:173-174, no hard-sign check |
+| D-036 | "Ask all": no agent means "Ask the owner yourself", viewing list | not built | all.js:105,145; "What to check there" list.js:30 exists |
+| D-037 | Answer order: warning, direct answer, three reasons, next step | seen | js/ui/assistant.js:176, answer_first.js:538 |
+| D-037 | No tool names or service addresses in shown answers | seen | js/ui/turn.js:436, answer_first.js:145 |
+| D-032/D-038 | Safety tile words Below/About/Above average, with limits | not built | tile still shows "0.5×", "Berlin's rate" city.js (TILES safety) |
+| D-039 | Assistant asks a partner agent; page shows the exchange | seen | js/ui/views/exchange.js:12-30, flatwing.hocon:24-25 |
+| D-039 | Red line "Warning signs of a scam..." on every panel | not built | only hard headline flat.js:123, capsule.js:82; exact words absent |
+| D-039 | Every missing floor drawn up to the listed one, labelled | seen | js/world/flat.js:106, labels.js:58 |
+| D-039 | Night: "outside the wall"; sun panel shows both sides | seen | js/ui/views/panels/night.js (walls), panels/sun.js:sunPanel |
+| D-039 | "Ask all" card names exactly what is sent | seen | js/ui/views/all.js (result, "Only the flat numbers and the question") |
+| D-040 | Phone sheet: low capsule, middle, full, with handle | seen | js/ui/sheet.js:8-12, views/capsule.js, index.html:17 |
+| D-040 | Open question decides the picture (night, sun, rooms, way) | seen | js/ui/world_bridge.js:259 |
+| D-040 | Start night; light button in a flat, hidden on Sun | seen | index.html:11, js/ui/dom.js:730-731 |
+| D-040 | Small Flat/House switch where no model button | not built | no such control in js/ui |
+| D-040 | Scam capsule says "Don't pay. Don't send your ID." | seen | js/ui/views/capsule.js:82 |
+| D-041 | Flat row: All left, "+ Add" right, soft edge fade | seen | js/ui/views/flat.js:tabs, js/ui/fade_row.js |
+| D-042 | Each panel folded: number, picture, sentence, "Details and source" | not built | no such fold in js/ui; panels/*.js show full text |
+| D-042 | Night window closed/tilted/open and Listen button | seen | js/ui/views/panels/night.js (walls, HEAR) |
+| D-042 | Cost donut with "about", rent check below | not built | donut only in capsule.js:21-27; panel is lines, panels/money.js |
+| D-042 | Safety: "More reported crime...", three neutral bars | not built | js/ui/views/panels/safety.js: seven rows |
+| D-042 | Way: total, one leg per line, stations folded | not built | js/ui/views/panels/way.js:tripLine shows every stop, unfolded |
+| D-043 | White scam card with big words and reasons on every panel | not built | no card; headline flat.js:45-48 |
+| D-043 | Scam flat button "Leave this flat" / "Check the company" | not built | no such text in js/ui |
+| D-043 | Scam flat in lists never ranked | seen | js/ui/views/list.js:151-158 ("-", "Don't pay yet") |
+| D-034/D-044 | City map of All flats, pins with rank, tap flies down | code only | js/ui/views/citymap.js:324 `cityMap`; no page import (only flows/citymap.test.mjs) |
+| D-044 | One card for flats in one house ("2 flats") | code only | js/ui/views/citymap.js houses() |
+| D-044 | "What matters" wishes reorder the ranking | seen | js/ui/views/list.js:179 |
+| D-044 | Visitor may enter a rent limit | code only | js/compare.js:226 `compare(flats,{limit})`; no import |
+| D-044 | Up to 3: side by side, "See X first" | code only | js/compare.js; no import |
+| D-044 | "N of M can go", Keep, set aside, Undo | code only | js/compare.js; no import |
+| D-044 | One question that can remove a flat, or "Compare now" | code only | js/compare.js; no import |
+| D-044 | Fair rules: best case, about the same, shared rank | code only | js/compare.js:13 `LIMITS`; no import |
+| D-044 | "Ask which are still free" with consent, answers per flat | seen | js/ui/views/all.js "Still on offer?" chip (other wording) |
+| D-034 | All flats has only the bottom box, questions as chips | not built | js/ui/views/all.js askForm has its own field |
+| D-045/D-034 | Start: main "Go", Paste as small second action | not built | one button reads "Paste" or "Go", js/ui/dom.js:415 |
+| D-045 | Start: "Show me in 30 seconds", three samples, owner trial | seen | js/ui/views/start.js:67,86-93 (the new phase removes or moves these) |
+| D-045 | Start: "More" holding AI key, clear data, builders | not built | separate items, start.js:86-93 |
+| D-045 | "Only the owner knows" as rows with "Ask" | not built | still tiles, views/owner.js:119 |
+| D-045 | Registration guide below a flat's facts | seen | js/ui/views/after.js withGuide |
+| D-045 | Two filled icon buttons "Remove this flat", "Samples" | not built | link and fold, flat.js:128-129 |
+| D-045 | Remove offers Undo | seen | js/ui/views/flat.js:128 |
+| D-045 | Date style "22 December 2026" | not built | js/ui/views/html.js:3 prints short month |
+| D-045 | German hyphenation of long names and addresses | not built | hyphens only in styles/citymap.css (map not shown); index.html lang="en" |
+| D-045 | No text under 14 px | seen | only .rail/.site rules are smaller (styles/page.css:57,69), no page code uses those classes |
+| D-046 | Low screens: round ask button, two-pane layout | seen | styles/sheet.css:43-55 |
+| D-047 | Sample tooltip and touch line; "Samples" pill gone | seen | js/ui/views/start.js:91, styles/page.css:210-214 |
+| D-048/D-052 | Plan walls found on the device, also coloured plans | seen | packages/plan-reader/read_plan.js, to_flat.js via ui/plan_step.js |
+| D-048 | OCR reads room names, floor, size from the sheet | code only | packages/plan-reader/sheet/read_sheet.js, ocr.js; no page import |
+| D-048 | CSP allows wasm-unsafe-eval | not built | sites/flatwing/_headers script-src lacks it |
+| D-048 | Scale: agreeing printed dimensions; balcony counts a quarter | code only | packages/plan-reader/sheet/checks.js:6,103 |
+| D-049 | Floor unknown: whole house glows; known: floor lit | seen | js/world/houses.js:103 |
+| D-049 | Sun as range where floor unknown | seen | js/ui/views/panels/sun.js |
+| D-049 | "Estimate" place, "You placed it here", ranges over places | not built | standIn still used, js/world/houses.js:114,132 |
+| D-049 | Place and north read from the sheet's small map | code only | packages/plan-reader/sheet/marks.js; no page import |
+| D-049 | Ask once where sheet and visitor differ | not built | no code on the page |
+| D-050 | PDF listing read on the device | code only | packages/plan-reader/pdf/read_pdf.js, js/listing_pdf.js:324; no import |
+| D-050 | File picker accepts PDF, help text names it | not built | no accept for PDF anywhere |
+| D-050 | Year 2014+: verdict says exception probably applies | seen | js/rent.js:133-136, views/rent.js |
+| D-051 | Picture, drop, paste in start and "+ Add" input | not built | js/ui/views/start.js, add.js: text only |
+| D-051 | Picture or drop inside the Rooms step | seen | packages/plan-reader/ui/plan_step.js:51,67 |
+| D-051 | Reads at once; no "What is in the picture?" | not built | packages/plan-reader/ui/plan_step.js:88,98 |
+| D-051 | Corners found by code, asked when it fails | not built | code guesses, but still asks: ui/plan_step.js:86-96 |
+| D-051 | Found walls and rooms drawn over the picture | seen | packages/plan-reader/ui/plan_step.js:180, in the Rooms step |
+| D-051 | List that fills while reading, and a "Stop" button | not built | no code |
+| D-051 | "Found your flat" screen with fact rows, "Walk in" | not built | no code |
+| D-051 | "Draw a frame around the flat" | not built | no code |
+| D-051 | Rooms row "Add a floor plan to walk in" | not built | capsule says "Add plan", capsule.js rooms() |
+| D-053/D-057 | Rule-based furniture in every sure room | not built | only sample flats furnished (js/world/sample_flat.js) |
+| D-057 | "Furniture" switch, "Sample furniture" label, size on tap | not built | no code |
+| D-054 | One component set styles/parts.css | seen | index.html:5 |
+| D-055 | Merged flat meshes, shadow map only when needed | seen | js/world/flat.js:55, index.js:56,131 |
+| D-055 | Pad depth and flat shadow bugs fixed | seen | js/world/city.js:55, flat.js:142 |
+| D-055 | Slow device gives up pixel ratio in flight | not built | only with ?ratio=flight, js/world/index.js:52-54 |
+| D-055 | Texts say "building", not "house" | not built | js/ui/views/flat.js:88-107 still "house" |
+| D-056 | Real streets and trees from city data | not built | no code (paused until 6 January) |
+| D-058 | 1.2 s flight between buildings; ?flight= | seen | js/world/index.js:39,509 |
+
+Left out (order nothing for the page): none; each of D-036 to D-058 has a row. A-001 (rulings of the lead) is not a D- decision and has no row.
+
+Built in the phase of 31 December (items 3 and 4 of Quân's order), so not waiting for the next prompt: the rows of D-036 about the prepared message and the write tool, the rows of D-045 about "Show me in 30 seconds", the sample tiles and "Try it as the owner", and the rows of D-048, D-050 and D-051 about reading a PDF or a picture on the start page. Real streets and trees and sample furniture (D-053, D-056, D-057) pause until 6 January 2027.
