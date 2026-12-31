@@ -249,7 +249,7 @@ const JOBS = {
       const now = await p.look();
       p.check(now.picture === "3D" && now.name === now.first, "after " + after + " the list begins with " + now.first + ", the picture marks " + (now.name || "nothing") + " (" + now.picture + ")");
     };
-    await p.press("open", "karlshorst");
+    await p.sample("karlshorst");
     await sleep(3500);
     await p.press("list");
     await stands("Karlshorst");
@@ -275,11 +275,11 @@ async function measure(p) {
   await p.slower(4);
   for (const what of ["address", "sample"]) {
     await p.home();
-    await p.until("!!document.querySelector('#land [data-action=open]')", "the start");
+    await p.until("!!document.getElementById('q')", "the start");
     await sleep(2500);
     const go = what === "address"
       ? "(() => { const q = document.getElementById('q'); q.value = " + JSON.stringify(KARL) + "; q.dispatchEvent(new Event('input', { bubbles: true })); q.form.requestSubmit(); })()"
-      : "document.querySelector('#land [data-id=marzahn]').click()";
+      : "Promise.all([import('/agents/page_link.js'), import('/js/ui/store.js')]).then(([{ page }, { open }]) => page.update(open(page.get(), 'marzahn')))";
     row[what] = await p.js("new Promise((done) => { const from = performance.now(), got = { map: null, house: null, model: null }; const c = document.getElementById('c'); " + go
       + "; const see = () => { const now = Math.round(performance.now() - from); if (c.hidden && got.map === null && document.querySelector('#sky :is(.point,.own)')) got.map = now; if (c.hidden && got.house === null && document.querySelector('#sky .own')) got.house = now; if (!c.hidden && !document.body.classList.contains('land') && got.model === null" + (what === "address" ? " && got.map !== null" : "") + ") { got.model = now; setTimeout(() => done({ ...got, longest: Math.round(Math.max(...__gaps.filter(([at]) => at > from).map(([, ms]) => ms))), takeover: Math.round(Math.max(...__gaps.filter(([at]) => at > from + got.model - 400 && at < from + got.model + 1200).map(([, ms]) => ms))) }), 3500); return; } if (now > 40000) return done(got); setTimeout(see, 8); }; see(); })");
   }
@@ -355,6 +355,7 @@ async function main(args) {
         await sleep(500);
       },
       press: (action, id) => js("(() => { const b = [...document.querySelectorAll('[data-action=\"" + action + "\"]" + (id ? "[data-id=\"" + id + "\"]" : "") + "')].find((b) => b.offsetParent); if (!b) throw new Error('no button " + action + " " + (id ?? "") + "'); b.click(); })()"),
+      sample: (id) => js("Promise.all([import('/agents/page_link.js'), import('/js/ui/store.js')]).then(([{ page }, { open }]) => page.update(open(page.get(), '" + id + "')))"),
       home: () => js("document.querySelector('[data-action=home]')?.click()"),
       type: (text) => js("(() => { const q = document.getElementById('q'); q.value = " + JSON.stringify(text) + "; q.dispatchEvent(new Event('input', { bubbles: true })); q.form.requestSubmit(); })()"),
       fadeSpeed: async (playbackRate) => { await send("Animation.enable"); await send("Animation.setPlaybackRate", { playbackRate }); },

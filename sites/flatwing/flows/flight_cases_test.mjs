@@ -131,7 +131,7 @@ async function visit(size, { search = "", less = false } = {}) {
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
   await page.send("Page.navigate", { url: "https://flatwing.test/" + search });
   await page.until(() => Boolean(document.querySelector("#q") && window.view && !document.querySelector("#c").hidden));
-  await page.press('#land [data-action="open"][data-id="kreuzberg"]', { wait: 500 });
+  await page.sample("kreuzberg", 500);
   await sleep(9000); // the first flight, and the houses of the other flats
   return page;
 }

@@ -129,7 +129,7 @@ async function look(key, size, night, less) {
     await page.load();
     await page.run(EYE);
     if (key === "added") await page.run(ADD);
-    else await page.press('#land [data-action="open"][data-id="' + key + '"]', { wait: 500 });
+    else await page.sample(key, 500);
     await sleep(9000); // the first flight
     if (await page.run(() => document.body.classList.contains("night")) !== night) {
       await page.press('[data-action="sky"]', { scroll: null, wait: 2500 });

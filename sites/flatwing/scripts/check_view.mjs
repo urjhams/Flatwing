@@ -156,6 +156,8 @@ export async function openPage(chrome, root, { size = "390", less = false, model
       for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
       await sleep(wait);
     },
+    /** Opens a sample flat, then waits. */
+    async sample(id, wait = WAIT) { await run(OPEN, id); await sleep(wait); },
     async shot(path) { writeFileSync(path, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64")); },
     close: () => chrome.send("Target.disposeBrowserContext", { browserContextId }),
   };
@@ -190,6 +192,8 @@ const SETUP = async (listing, late) => {
 };
 const SAVE = () => import("/agents/page_link.js").then(({ page }) => { window.view.saved = page.get(); window.view.now = () => page.get(); });
 const BACK = () => import("/agents/page_link.js").then(({ page }) => { document.activeElement?.blur(); page.update({ ...window.view.saved }); const sheet = document.querySelector("#pages .page"); if (sheet) sheet.scrollTop = 0; });
+/** Opens a sample flat as its start tile did, through the page's own state: a case that only needs the flat does not need the tile. */
+const OPEN = (id) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js")]).then(([{ page }, { open }]) => page.update(open(page.get(), id)));
 const SHOW = (at, panel) => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), at, panel, card: null, notice: null, all: null, after: undefined, desk: null }));
 
 /** What a press opens: its own first line has to be seen. */
@@ -288,7 +292,7 @@ const NEWS = () => {
 const act = (action, id) => '#pages [data-action="' + action + '"]' + (id ? '[data-id="' + id + '"]' : "");
 
 /** For a script that takes pictures of the same states. */
-export const STEPS = { SETUP, SHOW, EXAMPLE, act };
+export const STEPS = { SETUP, SHOW, OPEN, EXAMPLE, act };
 
 /** All the scenes. Each gets a fresh page. */
 export const SCENES = {
@@ -341,7 +345,7 @@ export const SCENES = {
   },
   async first(page, report) {
     // The first press of a visit is on the guide of a sample: the list of checked sites is read only now, and the card grows.
-    await page.press('#land [data-action="open"]', { wait: 1200 });
+    await page.sample("kreuzberg", 1200);
     await page.press("#pages .guide summary");
     await page.press(act("register"), { wait: 600 });
     report("the guide's card, first of all", await page.run(JUDGE, null, null, null, "register", false));
@@ -421,7 +425,7 @@ export const SCENES = {
   async assistant(page, report, root) {
     if (!existsSync(join(root, "runtime/index.js"))) return console.log("The runtime of the assistant is not in this folder, so its card was not looked at.");
     page.model.push({ tool: "website_ask_owner", args: { flat: "kreuzberg", fact: "pets" } }, { text: "Sample words." });
-    await page.press('#land [data-action="open"][data-id="kreuzberg"]', { wait: 1000 });
+    await page.sample("kreuzberg", 1000);
     await page.run(() => { const box = document.querySelector("#q"); box.value = "Would you find out for me what the landlord thinks about a parrot?"; box.dispatchEvent(new Event("input", { bubbles: true })); });
     await page.press("#go", { scroll: null, wait: 800 });
     if (await page.run(() => Boolean(document.querySelector("#go.say")))) await page.press("#go", { scroll: null });
