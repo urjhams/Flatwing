@@ -71,7 +71,7 @@ test("BH-325 the card's own words are 24 at most", async () => {
     const rest = (html.slice(0, from) + html.slice(to)).replace(/<button\b[\s\S]*?<\/button>/g, " ").replace(/<details\b[\s\S]*?<\/details>/g, " ");
     return words(rest).split(" ").filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   };
-  assert.deepEqual([F2, F3, F5].map(own), [21, 23, 21]);
+  assert.deepEqual([F2, F3, F5].map(own), [20, 22, 20]);
   for (const sends of [{ group: "non_eu", activity: "other" }, { request: "My landlord does not give me the paper." }]) {
     const card = { to: ANKOMMEN, sends };
     assert.equal(words(element(consentCardView(card), /<h3\b/)), "Ask the Ankommen registration guide?");
