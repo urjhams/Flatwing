@@ -22,7 +22,7 @@ test("BH-316 the whole expected table shows on the running page", async (t) => {
   const toOwner = (from) => calls.slice(from).filter((c) => OWNER_KINDS.includes(c.kind));
   const yes = async () => (await page.click("consent-yes"), await soon());
   const lines = (ref, f) => EXPECTED.samples[ref][f].filter((l) => l.status !== "open");
-  const claimAt = (quote) => items(shown()).find((li) => /data-place=/.test(li) && words(li).includes(quote)) ?? "";
+  const claimAt = (quote) => items(shown()).find((li) => /data-result=/.test(li) && words(li).includes(quote)) ?? "";
   const paste = async (text) => {
     page.byId("reply").value = text;
     await page.press("read");

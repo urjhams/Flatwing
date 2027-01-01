@@ -51,7 +51,7 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 ## Tests
 
 - One run per commit. The builder or fixer runs `python3 scripts/studio/land.py verify` for its commit. Checkers and lenses read `land.py verify --show`. They may run single cases by name or a probe of their own, never a whole file again for the same commit.
-- The whole set runs once, after the last round and before the merge: `land.py verify --all`.
+- The whole set runs once at each checkpoint, and before `main` moves: `land.py verify --all` (D-121). The readers' browser files fail without `FLATWING_KIT`, so every run of them sets it (D-127).
 - The plan reader's quick set is `packages/plan-reader/tests/*.test.mjs`. Its full set (`packages/plan-reader/tests/full/`: the grids, the hard finds, the todos) runs once when a change touches `packages/plan-reader`, and once before `main` moves.
 - The fast loop (`profile.testing.fast_cmd`, budget 60 seconds) holds no Chrome file. It runs the tests of `sites/`, `eval/`, and of the plan reader `plan.test.mjs` and `bh_*.test.mjs`.
 - A waiting BH test lives in a file the fast loop runs, because `land.py` proves it with that loop. For the plan reader that is `packages/plan-reader/tests/bh_<name>.test.mjs`, with one or two sheets.
@@ -60,7 +60,10 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 
 ## Review and size
 
-- One fix round per pull request (`profile.review.fixer_rounds` is 1). After it, a medium finding left is a fix slice. A high one holds the pull request.
+- How we land from 1 January 2027 (D-121): an ordinary slice lands the short way, `land.py commit`, or `land.py auto` where the studio wants a pull request, with the fast tests plus the browser subjects of the area it changed. No lenses per slice and no full browser set.
+- The five lenses and the full browser set run once at the end of part 2 and once at the end of part 4, as a checkpoint (`land.py checkpoint`). Lenses run no browser tests.
+- A command that needs the builder's click (`land.py approved`, `land.py promote`) is never left open: it goes on his list, the work goes on, and it is asked when he writes.
+- One fix round per checkpoint (`profile.review.fixer_rounds` is 1). After it, a medium finding left is a fix slice. A high one holds the checkpoint.
 - Round 1: all lenses read the whole diff and report everything in one go.
 - Next round: only the fix, two questions. Is each finding closed? Did the fix break something? The tool can still make a lens read again (security always does).
 - Only high and medium findings block (the tool blocks on critical too). A high security finding always blocks.

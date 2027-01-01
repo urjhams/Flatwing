@@ -1,12 +1,12 @@
 // The staged site in headless Chrome, served with its own _headers on a port of this machine: the start page, the OCR
-// worker and pdf.js. Run it through readers_host.1of1.spec.mjs. Skips without Chrome, the challenge kit or a local port.
+// worker and pdf.js. Run it through readers_host.1of1.spec.mjs. Fails without FLATWING_KIT (D-127); skips without Chrome or a local port.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import test from "./browser_part_test.mjs";
 import { chromePath, startChrome } from "../scripts/check_view.mjs";
-import { KIT, LIMIT, applying, sleep, staged } from "./readers_stage.mjs";
+import { LIMIT, applying, sleep, staged } from "./readers_stage.mjs";
 
 const HEAVY = /(^|\/)js\/vendor\/(ocr|pdf)\/|(^|\/)plan-reader\/(sheet|pdf)\//;
 
@@ -16,7 +16,8 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 
 /** The staged folder in headless Chrome on a port of this machine, with the headers its _headers file gives each path. */
 async function browser(t) {
-  if (!chromePath() || !KIT) return t.skip("Chrome or the challenge kit is not on this machine");
+  assert.ok(process.env.FLATWING_KIT && existsSync(process.env.FLATWING_KIT), "FLATWING_KIT is not set to the challenge kit: these cases fail without it and do not skip");
+  if (!chromePath()) return t.skip("Chrome is not on this machine");
   const { out } = staged(), headers = readFileSync(join(out, "_headers"), "utf8"), asked = [];
   const server = createServer((request, reply) => {
     const path = new URL(request.url, "http://x").pathname, file = join(out, path === "/" ? "index.html" : path);

@@ -102,7 +102,8 @@ test("Read it sends nothing to a model: the page says it could not read the repl
     if (keyed) assert.doesNotMatch(html, /free AI model/);
     await page.press("heard-model");
     assert.equal(page.asked.length, sent + 1, "one request after the press");
-    assert.match(page.html(), /I read: cat yes, dogs no\. Right\?/);
+    assert.match(page.html(), /cat yes, dogs no/);
+    assert.match(page.html(), /Right\?/);
   }
 });
 

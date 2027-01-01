@@ -6,6 +6,7 @@
 //
 // What only a browser shows (nothing overlaps, the box stays put) a person judges.
 import test from "node:test";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -48,11 +49,11 @@ function bare() {
 const ORDER = ["money", "night", "sun", "rooms", "work", "safety", "food", "kids", "green"]; // the lead's ruling of 27 December
 const questions = (state) => [...new Set(buttons(page(state)).filter((b) => attribute(b.attrs, "data-action") === "panel").map((b) => attribute(b.attrs, "data-id")).filter((id) => ORDER.includes(id)))];
 
-// BH-084
-test("a flat's questions are nine buttons in one row, Cost first, and no grid of tiles", () => {
+// changed by the order of 1 January 2027, item a (D-122): nine tiles, three in a row, in the place of the row
+waiting("a flat's questions are nine tiles, Cost first, and no row of buttons (BH-084)", () => {
   for (const state of [kreuzberg(), bare()]) {
     assert.deepEqual(questions(state), ORDER);
-    assert.doesNotMatch(page(state), /class="tiles"/, "the grid is gone");
+    assert.doesNotMatch(page(state), /class="qrow"/, "the row is gone");
   }
 });
 
@@ -63,7 +64,7 @@ test("as today: each question has its figure and the words for it", () => {
     ["work", "13 min", "U8 to Alex"],
     ["food", "151 m", "Kraut & Rüben, organic"],
     ["kids", "19 Kitas", "within 500 m"],
-    ["safety", "6.3×", "Berlin's rate"], // 464 against 74, SPEC section 6
+    // safety: the figure of D-038 since 1 January 2027, held by BH-352 (bh_350_tiles.test.mjs)
     ["green", "233 m", "Çetin-Mert-Park"],
     ["money", "1,318 €", "a month, all in"],
   ];
