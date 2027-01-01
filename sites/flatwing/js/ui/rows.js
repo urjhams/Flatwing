@@ -121,7 +121,7 @@ export const removeRow = (state, rowId) => ({ ...state, rows: state.rows.filter(
  * Every row that can be opened becomes a flat. `flying` is the first of them and no flat page is open. The rows that
  * cannot be opened stay in the box. A bare address is waited for: it opens when the city's register has answered.
  */
-export async function search(state, { streets, checkUnit } = {}) {
+export async function search(state, { streets, checkUnit, read } = {}) {
   let next = state, flying = null, sample = false;
   const kept = [];
   for (const { ask, about, ...row } of state.rows ?? []) {
@@ -148,8 +148,15 @@ export async function search(state, { streets, checkUnit } = {}) {
   if (!flying) return { ...state, rows: kept };
   // Samples that were set aside are listed again (D-014).
   if (sample && next.flats.some((f) => f.aside)) next = open(next, "samples");
-  const bare = !next.flats.find((f) => f.id === flying).text;
+  const { text } = next.flats.find((f) => f.id === flying);
+  const bare = !text;
+  // F1 starts by itself while the camera flies. Nothing is waited for: gotClaims puts the answer on the flat.
+  if (text) read?.(text, flying);
   return { ...next, rows: kept, flying, at: null, panel: null, notice: null, waiting: bare ? flying : null };
 }
 
-export const seeFlat = (state, flatId) => open(state, flatId);
+/** The reader's answer on the flat: the claims, who read them, and why it was not the model (BH-281, BH-282). */
+export const gotClaims = (state, flatId, { claims, by, why }) => ({ ...state, flats: state.flats.map((f) => (f.id === flatId ? { ...f, claims, claimsBy: by, claimsWhy: why } : f)) });
+
+/** "See this flat" (BH-280): the flat's page opens on this press and on no other. */
+export const seeFlat = (state, flatId) => ({ ...open(state, flatId), flying: null });

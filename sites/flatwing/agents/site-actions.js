@@ -68,13 +68,16 @@ export function factsOf(flat) {
 }
 
 /** Which flat is open, or all of them by name, as text for the model, with the tiles' figures of the question's topics. "" without a flat. */
+// F4 (BH-286): the assistant is told with every question which flat it must not praise.
+const noPraise = (flats) => flats.filter((f) => f.early?.noPraise).map((f) => `${f.name}: do not praise this flat, its listing asks for something too early.`);
+
 export function pageData(state, choosing = true, question = "") {
   const flats = listed(state), open = state.flats.find((f) => f.id === state.at);
-  if (open) return [`Open flat: ${open.name}. "This flat" means it: never ask for its address or listing.`, ...factsOf(open), ...figureLines(open, question)].join("\n");
+  if (open) return [`Open flat: ${open.name}. "This flat" means it: never ask for its address or listing.`, ...factsOf(open), ...figureLines(open, question), ...noPraise([open])].join("\n");
   if (!flats.length) return "";
   const fair = flats.filter((f) => !hardSign(f)).map((f) => f.name), hard = flats.filter(hardSign);
   const figures = flats.flatMap((f) => { const lines = figureLines(f, question); return lines.length ? [`${f.name}: ${lines.join(" ")}`] : []; });
-  return [`All flats is open: ${fair.join(", ") || "none to compare"}.${choosing ? " Name one pick, or why not." : ""}`, ...figures, ...(hard.length ? [`${NOT_COMPARED}: ${hard.map((f) => `${f.name} (${signNames(f).join(", ")})`).join("; ")}`] : [])].join("\n");
+  return [`All flats is open: ${fair.join(", ") || "none to compare"}.${choosing ? " Name one pick, or why not." : ""}`, ...figures, ...noPraise(flats), ...(hard.length ? [`${NOT_COMPARED}: ${hard.map((f) => `${f.name} (${signNames(f).join(", ")})`).join("; ")}`] : [])].join("\n");
 }
 
 // The version changes whenever the page's state does.
@@ -285,7 +288,9 @@ async function addListing({ text }) {
   const before = page.get();
   // As from the form (D-016): the listing of a house that stands here as an address alone fills that flat.
   const next = addText(before, text, { join: true });
-  page.update(next);
+  // BH-280: a new listing's page does not open by itself. "See this flat" does.
+  const added = next.flats.find((flat) => flat.text && !before.flats.some((old) => old.id === flat.id));
+  page.update(added ? { ...next, at: before.at, flying: added.id } : next);
   if (next.history.length === before.history.length) return no(next.notice);
   // The flat that took the listing is the new or changed one, which need not be the last.
   const { id } = next.flats.find((flat) => !before.flats.some((old) => old.id === flat.id && old.text === flat.text)) ?? next.flats.at(-1);

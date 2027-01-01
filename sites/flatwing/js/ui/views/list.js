@@ -33,11 +33,14 @@ const moveIn = (state) => (answered(state) ? `<div class="pan"><p><b>Moving in?<
 
 const checkThere = (state, flat) => viewingView(state, flat, ["See the flat and meet the owner before you pay any money."]);
 
+/** No "go" at a flat whose listing asks too early (F4, BH-286): it is not praised. */
+const goTitle = (flat) => (flat.early?.noPraise ? `Too early to praise: ${esc(flat.name)}` : `Go and see it: ${esc(flat.name)}`);
+
 /** Under an open question: the flat in first place can be seen now. A flat with a red sign is never that flat (DS-08). */
 function goAndSee(state, flat) {
   if (!flat) return { up: "", after: moveIn(state) };
   const says = `<p class="src">It is in first place now. The question above could still change that.</p>${checkThere(state, flat)}`;
-  const title = `Go and see it: ${esc(flat.name)}`;
+  const title = goTitle(flat);
   if (!answered(state)) return { up: "", after: `<div class="pan"><p><b>${title}</b></p>${says}</div>` };
   // With a real answer the registration step is there (BH-025): one folded line above the ranking.
   return { up: `<details class="guide"><summary><b>${title}</b></summary>${says}${registerForm(state)}</details>`, after: registerPanel(state) };
@@ -79,7 +82,7 @@ function note(state, flatOf) {
     return parts(short("Don't pay and don't send your ID", "<p>Every flat left here has a red warning, so none of them is first.</p>"), moveIn(state));
   if (!top) return parts(short("No flat is left", `<p>${flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p>`));
   const flat = flatOf(top.id);
-  return parts(short(`Go and see it: ${esc(flat.name)}`, `<p>${alone ? "" : "No open question can move it from first place."}</p><details><summary>Before you go</summary>${checkThere(state, flat)}</details>${look(flat)}`), `<div class="pan">${registerForm(state)}</div>${registerPanel(state)}`);
+  return parts(short(goTitle(flat), `<p>${alone ? "" : "No open question can move it from first place."}</p><details><summary>Before you go</summary>${checkThere(state, flat)}</details>${look(flat)}`), `<div class="pan">${registerForm(state)}</div>${registerPanel(state)}`);
 }
 
 const want = (state) => ([key, weight]) => `<button class="pill" data-action="want" data-id="${key}" aria-pressed="${weight > 0}">${DEMANDS[key].label}</button>`;

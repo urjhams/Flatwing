@@ -329,6 +329,10 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     /** The sky a screen asks for. The day of the first flat may still be on its way: that counts as day. */
     setNight(want) { if (want !== (night && !dawn)) turn(want); },
     tap() { world?.faster(); },
+    /** The house of a flat as lane world's claim stops take it, or undefined while there is none. */
+    houseFor(flat) { return flat.sample ? shapes?.HOMES?.[flat.id] : shapes && flat.city?.house?.value ? houseOf(flat) : undefined; },
+    /** F1: the camera goes from claim to claim while the listing is read (js/world/claim_stops.js). */
+    showClaims(flat, stops) { world?.showClaims?.(flat.id, stops); },
     sheet(pixels) {
       if (pixels === sheet) return;
       sheet = pixels;

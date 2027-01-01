@@ -5,6 +5,7 @@ import { span } from "../../cost.js";
 import { rentVerdict, sourceOf as rentSource, span as rentSpan } from "../../rent_agent.js";
 import { checkFlat, floorOf, hardSign, listed, listedSide, OFFLINE, ranking, unclearMonth } from "../store.js";
 import { cityPanel } from "./city.js";
+import { claimsView, earlyView, toAsk } from "./claims.js";
 import { day, esc, eur } from "./html.js";
 import { ladderView } from "./ladder.js";
 import { ownerView } from "./owner.js";
@@ -47,6 +48,8 @@ function headline(state, flat, check) {
   // D-017: a red flat gets its warning, never praise. The floor, the sign the house itself shows, goes first.
   const red = check?.signs.filter((s) => s.kind === "hard") ?? [];
   if (red.length) return tell(red.some((s) => s.check === "floor") ? "The listing names a floor that isn't there." : red[0].says);
+  if (toAsk(flat)) return tell(toAsk(flat));
+  if (flat.early?.noPraise) return tell("Read what the listing asks for first.");
   const night = flat.facts.night_db?.value;
   // What the listing says about the bedroom stands as its word, until somebody else answers.
   const given = flat.got?.side ?? listedSide(flat);
@@ -127,6 +130,7 @@ ${flat.matches ? "" : questionRow(state.panel)}
 ${state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || ""}
 <h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : ""}
 ${pictureSource(flat, state.no3d)}
+${claimsView(flat)}${earlyView(flat)}
 ${ownerView(flat)}
 ${viewingView(state, flat)}
 <button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}

@@ -3,6 +3,7 @@ import { esc, WINGS } from "./html.js";
 import { icon } from "./icons.js";
 import { clearView } from "./device.js";
 import { rowView } from "./rows.js";
+import { claimsView } from "./claims.js";
 import { PICTURES } from "../read_file.js";
 import { addressOf, lineOf } from "../../directory.js";
 import { askingLine, LOOKING_UP } from "../asking.js";
@@ -70,6 +71,13 @@ export function trialForm() {
 export const BUILDERS = { url: "https://github.com/urjhams/Flatwing/blob/main/docs/TOOLS.md", words: "For builders: four tools you can reuse" };
 const BUILDERS_LINK = `<a class="builders" href="${BUILDERS.url}" target="_blank" rel="noopener noreferrer">${BUILDERS.words}</a>`;
 
+/** The flat the camera flies to: its claims as they arrive, and the one press that opens its page (BH-280). */
+function flight({ flats, flying, waiting }) {
+  const flat = flats.find((f) => f.id === flying);
+  return flat && flat.id !== waiting ? `${claimsView(flat)}${seeButton(flat.id)}` : "";
+}
+export const seeButton = (id) => `<button type="button" class="big a" data-action="see-flat" data-id="${id}">See this flat</button>`;
+
 export function startView(state, { modelReads = MODEL_READS } = {}) {
   // Kept flats of the visitor: samples do not count, nor one that is still waited for.
   const mine = state.flats.filter((f) => !f.sample && f.id !== state.waiting).length;
@@ -78,7 +86,7 @@ export function startView(state, { modelReads = MODEL_READS } = {}) {
   return `<div class="brand">${WINGS(34)}Flatwing</div>
 <h1>Drop in the flats you saved.</h1><p>I fly to each building, check what the listing says, and ask what only the owner knows.</p>
 ${startBox(state.rows)}
-${status(state)}${back}<p class="enough">${reading}</p>
+${status(state)}${flight(state)}${back}<p class="enough">${reading}</p>
 <p class="enough"><span class="wide">No listing at hand? </span><button type="button" class="lnk on-night" data-action="samples">Try three samples</button></p>
 <details id="more"><summary>More<span class="vh">, settings</span></summary>
 <p><b>Use your own AI key</b></p>

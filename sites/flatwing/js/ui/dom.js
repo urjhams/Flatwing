@@ -15,7 +15,7 @@ import { noteSpent, spentDay } from "../keep.js";
 import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
-import { hardSign, setFloor, setWall } from "./store.js";
+import { floorOf, hardSign, setFloor, setWall } from "./store.js";
 import { addressOnly, addText, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { LOOKING_UP, noModel, tooLate } from "./asking.js";
@@ -37,9 +37,13 @@ import { icon } from "./views/icons.js";
 import { readListing } from "../listing/read/read_listing.js";
 import { modelOf } from "../listing/read/model.js";
 import { send as askModel } from "./read_send.js";
-import { addSamples, askOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, stepRow, stopRow } from "./rows.js";
+import { checkClaims } from "../listing/check/check_claims.js";
+import { clean } from "../listing/read/clean.js";
+import { tooEarly } from "../tasks/too_early.js";
+import { claimData } from "./claim_data.js";
+import { addSamples, askOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, seeFlat, stepRow, stopRow } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
-import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
+import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, seeButton, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
 import { hearWall, stopSound } from "./sound.js";
 import { rentFacts } from "../rent_agent.js";
@@ -747,7 +751,7 @@ function render() {
     putStrip(drawnAnew?.querySelector?.("nav"));
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
-    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* Cost is how a flat opens: what stands above a flat stays */}${state.at === "list" ? withGuide(listView({ ...state, talked: answers.asked.length > 0 }), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${state.flying && state.flying !== state.at && state.flats.some((f) => f.id === state.flying) ? seeButton(state.flying) : ""}${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* Cost is how a flat opens: what stands above a flat stays */}${state.at === "list" ? withGuide(listView({ ...state, talked: answers.asked.length > 0 }), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
     putStrip($("pages").querySelector?.(".tabs"));
     slide(move);
     for (const [id, value] of kept) if (value) $(id).value = value;
@@ -1595,14 +1599,18 @@ function add(text, field) {
     box.value = ""; // free for the next flat
     paintGo();
   }
-  update(said ? { ...added, notice: null, missed: null } : added);
+  // BH-280: a new listing does not open its page by itself. "See this flat" does.
+  const listing = opened && added.next > kept.next && added.flats.find((f) => f.id === added.at)?.text;
+  const flying = listing ? added.at : null;
+  update(said ? { ...added, notice: null, missed: null } : flying ? { ...added, at: kept.at, flying } : added);
   offerStreets(added);
   if (added.waiting && state.at !== null && !state.adding) say(LOOKING_UP); // the form says it in place
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
   // A reply noted at the open flat changed no listing: its code was dealt with when the listing came.
-  const now = opened ? openFlat().text ?? "" : "";
+  const now = opened && !flying ? openFlat().text ?? "" : "";
   const code = opened && now !== kept.flats.find((f) => f.id === state.at)?.text && cardCode(now);
-  if (opened) (state.panel === "offer" ? showOpened : showHeadline)();
+  if (opened && !flying) (state.panel === "offer" ? showOpened : showHeadline)();
+  if (flying) readFlat(flying);
   if (now && now !== kept.flats.find((f) => f.id === state.at)?.text) readFlat(state.at);
   if (code || said) openLadder("genuine", code || said);
 }
@@ -1868,27 +1876,49 @@ async function answerRow(id, yes) {
   const { reply, said } = await reach(row.owner.name, () => partners.ask({ domain: row.owner.domain, refs: row.ask }));
   return fly(() => ({ units: reply, said }));
 }
-// F1 (BH-264): the listing's text goes to the model; what is cleaned away first and what stands in for a failed call is
-// read_listing.js's. A visitor with an own key is told that their facts go to that company, so the relay gets nothing.
+// F1 (BH-264, BH-310): it starts by itself. The listing's text goes to the model; what is cleaned away first and what
+// stands in for a failed call is read_listing.js's. A visitor with an own key is told that their facts go to that
+// company, so the relay gets nothing. Code holds every claim against what the page holds (lane check), F4 looks for what
+// may not be asked yet (lane tasks), and the claim stops get each claim (lane world).
 async function readFlat(flatId) {
-  const { text } = state.flats.find((f) => f.id === flatId);
-  const { claims, by } = await readListing(text, { model: AssistantMount.keyed ? undefined : modelOf(askModel) });
-  // ponytail: kept on the flat and not drawn; BH-281 shows them
-  state = { ...state, flats: state.flats.map((f) => (f.id === flatId && f.text === text ? { ...f, claims, claimsBy: by } : f)) };
+  const find = () => state.flats.find((f) => f.id === flatId);
+  const flat = find(), { text } = flat;
+  const put = (changes) => find()?.text === text && keepTyping({ ...state, flats: state.flats.map((f) => (f.id === flatId ? { ...f, ...changes } : f)) });
+  let stops;
+  try {
+    const { createClaimStops } = await import("../world/claim_stops.js"); // no static import of lane world
+    stops = createClaimStops(world.houseFor(flat), floorOf(flat));
+    world.showClaims(flat, stops);
+  } catch {} // no house in the picture: the claims stand on the page only
+  const arrived = [];
+  const { claims, by, why } = await readListing(text, { model: AssistantMount.keyed ? undefined : modelOf(askModel), onClaim: (claim) => {
+    stops?.add(claim);
+    arrived.push(claim);
+    put({ claims: [...arrived] });
+  } });
+  let cleaned = text;
+  try { cleaned = clean(text); } catch {} // no model gets it here: the word list runs on this device
+  const early = await tooEarly(cleaned);
+  if (!find()) return;
+  const checked = await checkClaims(claims, claimData(state, find(), { claims, early }));
+  checked.forEach((claim) => stops?.add(claim));
+  put({ claims: checked, claimsBy: by, claimsWhy: why, early });
 }
 async function fly(checkUnit) {
   const next = await search(state, { streets: streetList(), checkUnit });
   if (!next.flying) return update(next); // the row's line says what to do
-  // A bare address opens when the register has answered; a listing opens now. "See this flat" comes with F1 (BH-280).
+  // A bare address opens when the register has answered; there is nothing to read at it (BH-280).
   awaited = next.waiting;
   const fresh = next.flats.filter((f) => f.text && (f.id === next.flying || !state.flats.some((g) => g.id === f.id)));
-  const had = state.flats.find((f) => f.id === next.flying)?.text;
-  update(next.waiting ? next : open(next, next.flying));
+  const read = Boolean(next.flats.find((f) => f.id === next.flying).text);
+  update(next.waiting || read ? next : open(next, next.flying));
   fresh.forEach((f) => readFlat(f.id));
-  if (next.waiting) return;
+}
+/** "See this flat" (BH-280). BH-032: the code of the listing that opens brings its card, as in add(). */
+function see(id) {
+  update(seeFlat(state, id));
   showHeadline();
-  // BH-032: as in add(), the code of the listing that opens brings its card.
-  const now = openFlat().text ?? "", code = now !== had && cardCode(now);
+  const code = cardCode(openFlat()?.text ?? "");
   if (code) openLadder("genuine", code);
 }
 // An owner's link is known only with the checked list, which is read when a link with a flat number asks for it.
@@ -1997,6 +2027,9 @@ function clicked(event) {
     update(stopRow(state, id));
   } else if (action === "plan-pick") update(pickPlan(state, id, button.dataset.n === undefined ? null : Number(button.dataset.n)));
   else if (action === "samples") update(addSamples(state));
+  else if (action === "see-flat") see(id);
+  // ponytail: no owner's agent offers a tool for a claim yet, so the press says so and nothing goes out
+  else if (action === "clear-up") say("The owner's agent cannot be asked this yet. Nothing was sent.");
   else if (action === "row-send" || action === "row-decline") answerRow(id, action === "row-send");
   else if (action === "list") {
     update(open(state, "list"));
@@ -2128,7 +2161,11 @@ document.addEventListener("change", (event) => {
 // question would go to, and send() asks them after the press.
 connect({
   get: () => state,
-  update: keepTyping,
+  update: (next) => {
+    const flying = next.flying !== state.flying && next.flying;
+    keepTyping(next);
+    if (flying) readFlat(flying); // F1 starts by itself for the assistant's add_listing too (BH-310)
+  },
   askOne: (id, fact) => (keepTyping(open(state, id)), openLadder(fact)),
   askEvery: (fact) => (keepTyping(open(state, "list")), askEveryFlat(fact)),
   cards: async (fact, id) => (await forAll(fact, {}, flatsAsked(id))).cards,

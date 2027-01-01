@@ -1,5 +1,6 @@
 // "Really on offer?": (state) -> HTML, the listing check of the flat in state.at. The behaviour is in ../../../flows/fit.test.mjs.
 import { readInput, thisFlat } from "../../read_input.js";
+import { toAsk } from "./claims.js";
 import { lineOf as siteOf } from "../../directory.js";
 import { checkFlat, deskOffers, fieldsOf, noData } from "../store.js";
 import { choice, tabs, undoButton } from "./flat.js";
@@ -75,7 +76,7 @@ const DOUBTS = [
 ];
 export function headlineOf(state, flat, result) {
   const said = Object.values(state.doubts?.[flat.id] ?? {});
-  return (result.level !== "hard" && DOUBTS.find(([answer]) => said.includes(answer))?.[1]) || result.headline;
+  return (result.level !== "hard" && DOUBTS.find(([answer]) => said.includes(answer))?.[1]) || (result.level === "none" && toAsk(flat)) || result.headline;
 }
 
 // What the signs add up to stands first, so it is on the first screen of a phone, then the signs; under them the one thing to do: ask.

@@ -342,3 +342,7 @@ body.night #sheet:has(#pages .page:not(.l,.r) [data-d=allow]:not([hidden] *)) .p
 .narrow{display:none}@media(max-width:859px){#land .wide{display:none}#land .narrow{display:inline}}
 #more{margin-top:var(--s2);font-size:15px;color:#dbe3fb}#land #more p{font-size:15px;margin:var(--s2) 0 0}#more .builders{display:flex;align-items:center;min-height:var(--h-tap);margin-top:var(--s2);font-size:14px;color:#dbe3fb;text-decoration:underline;text-underline-offset:3px}
 @media(min-width:860px){#land>:is(.drop,#more){width:min(560px,46vw)}#more{margin-bottom:auto}}
+/* The claims of a listing and "Too early to ask" (views/claims.js) */
+:is(.claims, .early) ul { list-style: none; padding: 0; }
+:is(.claims, .early) li { margin: 0 0 10px; overflow-wrap: anywhere; }
+:is(.claims, .early) .src { display: block; }
