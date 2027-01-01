@@ -36,9 +36,18 @@ async function visit(size = 390, { model = [] } = {}) {
   return page;
 }
 const sample = async (page, id = "kreuzberg") => page.sample(id, 700);
+/** A question's panel on a sample. Its offered questions open the owner's card, which has no × (BH-325, BH-326): the panel is reached from the rent check. */
+async function askPanel(page) {
+  await page.click(inRow("money"));
+  await page.click(inRow("rent"));
+  await page.click(act("ask", "built"));
+}
 /** A listing without a size and without an address the city knows: no plan yet, and the field for the listed size. */
 async function added(page) {
   await page.run(() => { const box = document.querySelector("#q"); box.value = "Cozy flat in a quiet street, 900 € warm, 3rd floor"; box.form.requestSubmit(); });
+  await page.until(() => Boolean(window.view.find('[data-action="see-flat"]'))); // BH-280
+  await sleep(1500); // the flight and the words read on the way draw the button anew
+  await page.click(act("see-flat", "added-1"));
   await page.until(() => Boolean(document.querySelector('[data-action="open"][data-id="added-1"]') && document.querySelector('#pages [data-action="panel"]')));
   await page.still(700);
 }
@@ -177,7 +186,7 @@ describe("no two kinds of block of any panel can touch, and no gap is doubled", 
       await page.click(act("offer"));
       wrong.push(...(await apart(page, "Really on offer?")));
       await page.click(act("open", "kreuzberg"), { scroll: null });
-      await page.click(act("ask", "pets"));
+      await askPanel(page);
       wrong.push(...(await apart(page, "a consent card")));
       await page.click(act("decline"));
       wrong.push(...(await apart(page, "the card refused")));
@@ -196,7 +205,7 @@ describe("no two kinds of block of any panel can touch, and no gap is doubled", 
     test(`at ${size}: "Send it" and "Do not send" stand ${beside ? "side by side" : "one under the other"}, as today`, LIMIT, async () => {
       const page = await visit(size);
       await sample(page);
-      await page.click(act("ask", "pets"));
+      await askPanel(page);
       const [send, decline, panel] = await page.run(() => ['.pan [data-action="send"]', '.pan [data-action="decline"]', "#pages .pan"].map((s) => window.view.find(s).getBoundingClientRect().toJSON()));
       assert.ok(send.height >= 44 && decline.height >= 44);
       if (beside) assert.ok(Math.abs(send.top - decline.top) < 1 && decline.left - send.right >= 7.5, "side by side");
@@ -279,7 +288,7 @@ describe("there is one drawing of the ×", () => {
     await page.click(act("offer"));
     await look("really on offer");
     await page.click("#pages .pan header .x");
-    await page.click(act("ask", "pets"));
+    await askPanel(page);
     await look("a question");
     await page.click("#pages .pan header .x");
     assert.deepEqual(await panels(page), [], "each × closes its panel, as today");
@@ -387,12 +396,12 @@ describe("Escape closes the open panel and the focus goes back to the button tha
   test("a question to the owner, once no consent card waits, also from its empty field for the reply", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
-    await page.click(act("ask", "pets"));
+    await askPanel(page);
     await page.click(act("decline"));
     await page.run(() => { document.querySelector("#reply").closest("details") && (document.querySelector("#reply").closest("details").open = true); });
     assert.ok(await focus(page, "#reply"));
     await escape(page);
-    await closedTo(page, act("ask", "pets"));
+    await closedTo(page, ".lead"); // the button that opened it was in the rent check, which this panel replaced
   });
   // BH-081
   test("the answers to one question for all flats, once it is refused", LIMIT, async () => {
@@ -603,7 +612,7 @@ describe("Escape keeps what it does today", () => {
   test("in the field for the owner's reply that holds words: the panel and the words stay", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
-    await page.click(act("ask", "pets"));
+    await askPanel(page);
     await page.click(act("decline"));
     await page.run(() => { const fold = document.querySelector("#reply").closest("details"); if (fold) fold.open = true; });
     await focus(page, "#reply");
@@ -624,7 +633,7 @@ describe("Escape keeps what it does today", () => {
     test(`on a consent card, the keyboard on ${name}: the card stays and nothing is sent`, LIMIT, async () => {
       const page = await visit(390);
       await sample(page);
-      await page.click(act("ask", "pets"));
+      await askPanel(page);
       if (where) await focus(page, where);
       else assert.ok(await holds(page, "[data-card]"), "premise");
       const sent = page.outside.length;
@@ -798,7 +807,9 @@ describe("the flats of one question for all flats add no space of their own at e
         const inside = (lane) => [...lane.children].map((e) => e.getBoundingClientRect()).filter((box) => box.height);
         return [
           Math.min(...inside(lanes[0]).map((box) => box.top)) - all.previousElementSibling.getBoundingClientRect().bottom,
-          all.nextElementSibling.getBoundingClientRect().top - Math.max(...inside(lanes[lanes.length - 1]).map((box) => box.bottom)),
+          // Where nothing follows the flats (no message to copy any more, BH-326), the panel's own padding is all that stands under them: counted as the 12 of a following block.
+          (all.nextElementSibling ? all.nextElementSibling.getBoundingClientRect().top : all.parentElement.getBoundingClientRect().bottom - parseFloat(getComputedStyle(all.parentElement).paddingBottom) + 12)
+            - Math.max(...inside(lanes[lanes.length - 1]).map((box) => box.bottom)),
         ].map(Math.round);
       });
       for (const when of ["asked", "refused"]) {
@@ -816,7 +827,7 @@ describe("a closed text row of a question has its words in the middle of its hei
     test(`at ${size}`, LIMIT, async () => {
       const page = await visit(size);
       await sample(page);
-      await page.click(act("ask", "pets"));
+      await askPanel(page);
       const off = () => page.run(() => [...document.querySelectorAll(".pan summary.lnk")].filter(window.view.seen).map((row) => {
         const words = document.createRange();
         words.selectNodeContents(row);
@@ -833,23 +844,16 @@ describe("a closed text row of a question has its words in the middle of its hei
   }
 });
 
-// "Moving in?" has no × of its own. Escape from there used to press the × of another panel, and that answers a waiting card
-// of the kit with a no.
+// The owner's card (BH-325) has no × of its own. Escape from there must not press the × of another panel, and so answer a
+// waiting card of the kit with a no. ("Moving in?", which this case used before, is gone from All flats: BH-314.)
 describe("Escape in a panel without a ×", () => {
   for (const size of [390, 1280]) {
     // BH-081
     test(`at ${size}, while a card waits in the assistant's panel: nothing is pressed`, LIMIT, async () => {
       const page = await visit(size, { model: [{ text: "Sample words." }] });
-      await added(page);
-      await page.click(act("keep-yes"));
-      await page.run(() => {
-        const key = Object.keys(localStorage).find((k) => JSON.parse(localStorage[k])?.flats), entry = JSON.parse(localStorage[key]);
-        entry.flats[0].got = { pets: { value: "yes", source: "message", date: new Date().toISOString().slice(0, 10) } };
-        entry.at = "list";
-        localStorage[key] = JSON.stringify(entry);
-      });
-      await page.load();
-      await page.until(() => Boolean(window.view.find(".pan select")));
+      await sample(page);
+      await page.click(act("register-owner"));
+      await page.until(() => Boolean(window.view.find("#ask-card")));
       await page.run(() => {
         const panel = document.querySelector("#assistant");
         panel.hidden = false;
@@ -858,11 +862,11 @@ describe("Escape in a panel without a ×", () => {
         panel.querySelector("header .x").addEventListener("click", () => window.pressed++);
       });
       assert.ok(await page.run(() => Boolean(window.view.find("#assistant header .x"))), "premise: the card's panel is on the screen");
-      assert.ok(await focus(page, ".pan select"));
+      assert.ok(await focus(page, '#ask-card [data-action="consent-no"]'));
       await escape(page);
       await sleep(700); // fixed: the assertion is that nothing happens
       assert.equal(await page.run(() => window.pressed), 0, "the × of the card's panel is not pressed");
-      assert.ok(await holds(page, "select"), "the focus stays");
+      assert.ok(await holds(page, '[data-action="consent-no"]'), "the focus stays");
     });
   }
 });

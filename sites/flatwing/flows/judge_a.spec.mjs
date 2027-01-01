@@ -156,34 +156,32 @@ test("the start screen begins with its name again after another screen, and afte
 });
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-const ROW = /After you have chosen(?:: what you need to register at this address| a flat: what you need to register there)\. Asks the Ankommen registration guide, a site by another team\./;
-
-// BH-025
-test("every flat and All flats show the way to the registration guide from the start, once, after the flat's own questions", LIMIT, async (t) => {
+// BH-314, BH-324
+test("every flat shows the way to the registration guide from the start, once, after the flat's own questions, and All flats has none", LIMIT, async (t) => {
   const { page, press } = await laidOut(t);
   for (const id of ["kreuzberg", "karlshorst", "marzahn", "list"]) {
     await (id === "list" ? press("list") : press("open", id));
     const html = page.html();
-    assert.match(words(html), ROW, id);
-    assert.equal(html.split('data-action="register"').length, 2, id + ": the choices are there once");
-    assert.ok(html.indexOf('class="guide"') > html.lastIndexOf(id === "list" ? 'data-action="all"' : 'class="tile'), id + ": under the questions");
+    assert.doesNotMatch(html, /data-action="register"/, id);
+    assert.doesNotMatch(words(html), /After you have chosen|What do I need to register there\?/, id);
+    assert.equal(html.split('data-action="register-papers"').length, id === "list" ? 1 : 2, id + ": the way is there once on a flat");
+    if (id !== "list") assert.ok(html.indexOf('id="register-here"') > html.lastIndexOf('class="tile'), id + ": under the questions");
   }
   assert.deepEqual(page.seen.asked, []);
 });
 
-// BH-021
-test("on a flat the guide's card stands under the row, and it neither follows to another flat nor moves All flats", LIMIT, async (t) => {
-  const { page, press, put, sheet } = await laidOut(t);
+// BH-324
+test("on a flat the guide's card stands in the entry, and it neither follows to another flat nor moves All flats", LIMIT, async (t) => {
+  const { page, press, sheet } = await laidOut(t);
   await press("open", "kreuzberg");
-  await press("register");
-  assert.match(words(page.html()), /Ask the Ankommen registration guide\?.*Only these three choices are sent\. Nothing is sent before you agree\./);
+  await press("register-papers");
+  await press("register-group", "non_eu");
+  for (let i = 0; i < 200 && !page.html().includes('data-action="consent-yes"'); i++) await new Promise((done) => setTimeout(done, 10));
+  assert.match(words(page.html()), /Ask the Ankommen registration guide\?.*Exactly this is sent\./);
   await press("open", "marzahn");
-  assert.doesNotMatch(page.html(), /register-send/);
-  const heading = cardIn(put, 560);
-  heading.parentElement.querySelector = () => ({});
+  assert.doesNotMatch(page.html(), /consent-yes/);
   await press("list");
-  assert.match(page.html(), /register-send/, "premise: it still waits there");
-  assert.equal(page.html().split('data-action="register"').length, 2, "the choices are there once");
+  assert.doesNotMatch(page.html(), /consent-yes|register-group/);
   assert.equal(sheet.scrollTop, 0);
 });
 

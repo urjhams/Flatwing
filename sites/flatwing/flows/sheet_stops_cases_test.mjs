@@ -560,13 +560,13 @@ const TOLD = () => [...document.querySelectorAll("#pages .page :is(.asking, [rol
   return r.height > 0 && r.top >= p.top - 1 && r.bottom <= Math.min(p.bottom, window.s.box(document.querySelector("#dock")).top) + 1;
 });
 
-// BH-022
-test("on All flats, what happened to the registration guide's card is in view after Send it and after Do not send", LIMIT, async (t) => {
-  for (const act of ["register-decline", "register-send"]) {
-    const page = await visit(t, { at: "list" });
+// BH-022, BH-314: the guide's way is on a flat now, All flats has none
+test("on a flat, what happened to the registration guide's card is in view after Send it and after Do not send", LIMIT, async (t) => {
+  for (const act of ["consent-no", "consent-yes"]) {
+    const page = await visit(t);
     if (!page) return;
-    await page.press("#pages .guide summary");
-    await press(page, "register");
+    await press(page, "register-papers");
+    await page.press('#pages [data-action="register-group"][data-id="non_eu"]', { wait: 1000 });
     await press(page, act);
     assert.ok(await page.run(TOLD), act);
   }

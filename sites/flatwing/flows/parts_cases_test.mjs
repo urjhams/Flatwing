@@ -260,6 +260,8 @@ for (const [width, height] of SIZES) atSize(width === 320, () => {
         await page.run(SHOW, id, panel);
         await sleep(400);
         if (panel === "ask" && !state.bare) { // a bare address has nothing to ask by
+          // a sample's owner has an agent: "Really on offer?" holds its card (BH-325), so a question's panel is reached from the rent check
+          if (!state.added) { await page.run(SHOW, id, "rent"); await sleep(400); }
           await page.press('#pages [data-action="ask"]', { wait: 500 }).catch((error) => faults.push("ask: " + error.message));
         }
         // the sheet at its full height, so that the whole panel can be pressed
