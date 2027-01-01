@@ -134,7 +134,7 @@ function notYet(flat) {
   if (!notReady(ready)) return "";
   const [year, month, date] = ready.split("-");
   const words = date ? day(ready) : month ? day(`${ready}-01`).replace(/^1 /, "") : year;
-  return `<p class="sub">Not ready yet: ${words}</p>`;
+  return `<p class="sub ready">Not ready yet: ${words}</p>`;
 }
 
 /** Two files of one flat that say two things (BH-389): both stand with their file. */

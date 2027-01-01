@@ -21,7 +21,8 @@ const isHeating = (claim) => claim.kind === "heating" && claim.result === "ask" 
 /** A house that is not ready yet gets one question (BH-392), with the listing's own words. */
 function ready(text = "") {
   const date = readyDate(text);
-  if (!notReady(date)) return [];
+  // An old house that is free from a later day is built already: the question is for new houses (addition 3, part G).
+  if (!notReady(date) || +/Baujahr\s*:?\s*((?:19|20)\d\d)/i.exec(text)?.[1] < 2025) return [];
   const line = text.split("\n").find((one) => readyDate(one) === date) ?? "";
   return [{ question: READY, why: `The listing says "${line.trim()}".` }];
 }

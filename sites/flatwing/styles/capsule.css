@@ -8,7 +8,7 @@ body.night .qrow [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--rim)}
 /* the rent check, a row of the Cost panel */
 .pan .tile.wide{width:100%;min-height:0;margin-top:12px;background:var(--fill);display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px}.tile.wide svg{grid-row:1/3;margin:0}.tile.wide :is(b,em){margin:0}
 /* as before the row: an open panel stands for the facts, the address stays. A flat with a hard sign keeps them. */
-:not([data-warn])+.lead:has(~.pan) .sub:not(h2+.sub){display:none}
+:not([data-warn])+.lead:has(~.pan) .sub:not(h2+.sub,.ready){display:none}
 .lead:has(~.pan) h2{font-size:22px}
 /* only a plain summary of good facts makes room, and only on a low screen: a warning, or what to do, is never taken away */
 @media(max-height:600px){[data-plain]+.lead:has(~.pan) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* still read out, and found by its heading */
