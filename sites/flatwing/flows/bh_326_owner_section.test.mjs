@@ -41,6 +41,14 @@ test("BH-326 one section Only the owner knows holds its parts in his order", () 
   assert.doesNotMatch(section(flat("kreuzberg"), three), /id="owner-said"/);
   assert.doesNotMatch(section(flat("kreuzberg"), []), /id="offered"/);
   assert.doesNotMatch(section(flat("marzahn"), three), /id="ask-owner"|id="see-it"/);
+  // picture 04: answered lines with a check, open ones with an empty ring, one line why
+  const marks = (li, kind) => li.match(new RegExp(`<i\\b[^>]*class="mark ${kind}"`, "g"))?.length ?? 0;
+  assert.equal(marks(said[0], "check"), 1);
+  for (const li of items(byId(html, "offered"))) {
+    assert.equal(marks(li, "ring"), 1, words(li));
+    assert.equal(three.filter((o) => words(li).includes(o.why)).length, 1, words(li));
+  }
+  for (const li of items(byId(html, "viewing-check"))) assert.equal(marks(li, "ring"), 1, words(li));
 });
 
 test("BH-326 the row of five buttons and the line Solid buttons show are gone, and the nine buttons stay", () => {
@@ -57,8 +65,9 @@ test("BH-326 the row of five buttons and the line Solid buttons show are gone, a
     for (const em of part.match(/<em\b[^>]*>[\s\S]*?<\/em>/g) ?? []) assert.ok(!["ask owner", "by message", "Frau Weber"].includes(words(em)), words(em));
     for (const b of part.match(/<b\b[^>]*>[\s\S]*?<\/b>/g) ?? []) assert.ok(!["Bedroom side", "Pets allowed?", "See it", "Heating works?"].includes(words(b)), words(b));
     const before = buttons(html.slice(0, html.indexOf(part)));
+    // nine tiles (BH-084): each button holds its name and its value
     for (const name of ["Cost", "Night noise", "Sun", "Rooms", "Way", "Safety", "Groceries", "Kitas", "Park"]) {
-      const found = before.find((b) => b.text === name);
+      const found = before.find((b) => b.attrs.includes('data-action="panel"') && b.text.startsWith(`${name} `));
       assert.ok(found, name);
       assert.doesNotMatch(found.attrs, /class="[^"]*\bq\b/);
     }

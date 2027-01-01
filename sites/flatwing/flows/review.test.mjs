@@ -131,8 +131,7 @@ waiting("going to the start screen keeps the flats, a second one joins the first
 test("every tile opens its panel, and every figure stands with its source and date", async (t) => {
   const page = await visit(t);
   await page.press(/data-id="kreuzberg"/);
-  // PG-19: the safety tile shows the rate against Berlin (464 against 74), as flat.test.mjs allows already.
-  for (const [id, figure, date] of [["night", /39 or 60 dB/, /2022/], ["sun", /6\.8 h/, /2026-12-22|22 Dec 2026/], ["work", /13 min/, /2026-12-22|22 Dec 2026/], ["food", /151 m/, /2026-12-22|22 Dec 2026/], ["kids", /19/, /2026-12-22|22 Dec 2026/], ["safety", /464|6\.3/, /2025/]]) {
+  for (const [id, figure, date] of [["night", /39 or 60 dB/, /2022/], ["sun", /6\.8 h/, /2026-12-22|22 Dec 2026/], ["work", /13 min/, /2026-12-22|22 Dec 2026/], ["food", /151 m/, /2026-12-22|22 Dec 2026/], ["kids", /19/, /2026-12-22|22 Dec 2026/]]) { // safety: D-038's figure, held by BH-352
     assert.match(figureOf(id), figure, id);
     await page.press(new RegExp('data-id="' + id + '"'));
     const panel = words(page.html().slice(page.html().indexOf('class="pan"')));

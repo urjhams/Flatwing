@@ -195,7 +195,8 @@ test("every question of the row is named in words on its button", () => {
     const html = flatView(open(createState(), id));
     for (const [question, name] of NAMES) {
       const inside = new RegExp(`<button[^>]*data-action="panel" data-id="${question}"[^>]*>([\\s\\S]*?)</button>`).exec(html)?.[1] ?? "";
-      assert.match(inside.replace(/<svg[^]*?<\/svg>/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(), name, `${id} ${question}`);
+      // a tile holds its value in b beside its name (BH-084)
+      assert.match(inside.replace(/<svg[^]*?<\/svg>|<b>[^]*?<\/b>|<i [^>]*aria-hidden[^]*?<\/i>/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(), name, `${id} ${question}`);
     }
   }
 });

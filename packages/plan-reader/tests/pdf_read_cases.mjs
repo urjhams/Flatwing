@@ -776,7 +776,14 @@ test("a canvas size that is not a number cannot switch the budget off: neither p
 });
 
 // BH-006
+// In a process of its own, which reads nothing else: the load of the machine and the cases before it do not count (D-127).
 test("the bombs of the earlier rounds are refused or not drawn, and stay small", async () => {
+  if (!process.env.BOMBS_ALONE) {
+    const { NODE_TEST_CONTEXT, ...env } = process.env;
+    const alone = execFileSync(process.execPath, ["--test-name-pattern=^the bombs of the earlier rounds", "--test-reporter=tap", process.argv[1]], { env: { ...env, BOMBS_ALONE: "1" }, encoding: "utf8" });
+    assert.match(alone, /^# pass 1$/m, alone);
+    return;
+  }
   for (const bytes of [softMasks(100), softMasks(200), nested(9, "0 0 m 9 9 l S ".repeat(20)), nested(9, ""), images(300, 3000), await deflatedTwice(1024)]) {
     const got = await bounded(bytes, SMALL);
     assert.ok(got.no || got.pages.every((p) => !p.image && p.no === REASON), JSON.stringify(got.no));

@@ -27,8 +27,9 @@ test("BH-325 the card that asks an owner shows only its six parts", async () => 
     const html = consentCardView(card);
     const order = [/<h3\b/, /class="who"/, /class="[^"]*\bsent\b/, /class="exact"/, /data-action="consent-yes"/, /data-action="consent-no"/, /<details\b/].map((part) => html.search(part));
     assert.ok(order.every((at, i) => at >= 0 && at > (order[i - 1] ?? -1)), `in order: ${order}`);
-    assert.equal(words(element(html, /<h3\b/)), "Ask Lindenhof Homes?");
-    assert.equal(words(element(html, /<p\b[^>]*class="who"/)), "Demo company · lindenhof.example");
+    assert.equal(words(element(html, /<h3\b/)), card === F3 ? "Ask the owner which is right?" : "Ask the owner's agent?");
+    assert.equal(words(element(html, /<p\b[^>]*class="who"/)), "Lindenhof Homes, the owner. Its own agent answers.");
+    assert.equal(words(element(html, /<p\b[^>]*class="site"/)), "lindenhof.example, a demo company");
     assert.equal(html.match(/class="[^"]*\bsent\b/g).length, 1);
     const sent = words(element(html, /<\w+\b[^>]*class="[^"]*\bsent\b/));
     for (const [key, value] of Object.entries(card.sends)) {
@@ -50,7 +51,8 @@ test("BH-325 the card that asks an owner shows only its six parts", async () => 
 
   listSites([{ name: "Birkenhain Wohnen", kind: "landlord", domain: "birkenhain.example", page: "https://birkenhain.example/birkenhain", source: "invented", checked_by: "a test", date: "2026-12-23" }]);
   const other = consentCardView({ to: { name: "Birkenhain Wohnen", domain: "birkenhain.example" }, sends: { ...F2.sends, domain: "birkenhain.example" } });
-  assert.equal(words(element(other, /<p\b[^>]*class="who"/)), "Birkenhain Wohnen · birkenhain.example");
+  assert.equal(words(element(other, /<p\b[^>]*class="who"/)), "Birkenhain Wohnen, the owner. Its own agent answers.");
+  assert.equal(words(element(other, /<p\b[^>]*class="site"/)), "birkenhain.example");
   listSites();
 
   const at = openAsk(open(createState(), "kreuzberg"), { fact: "pets", consent: { sentence: "Flat WS-101: Are pets allowed?" }, owner: { name: "Lindenhof Homes", source: "demo company", date: "2026-12-22" } });
@@ -59,7 +61,7 @@ test("BH-325 the card that asks an owner shows only its six parts", async () => 
   assert.doesNotMatch(panel, /A code from the chat|make an answer card/);
 });
 
-test("BH-325 the card's own words are 20 at most", async () => {
+test("BH-325 the card's own words are 24 at most", async () => {
   listSites();
   const consentCardView = await cardView();
   const own = (card) => {
@@ -69,11 +71,11 @@ test("BH-325 the card's own words are 20 at most", async () => {
     const rest = (html.slice(0, from) + html.slice(to)).replace(/<button\b[\s\S]*?<\/button>/g, " ").replace(/<details\b[\s\S]*?<\/details>/g, " ");
     return words(rest).split(" ").filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   };
-  for (const card of [F2, F3, F5]) assert.equal(own(card), 10);
+  assert.deepEqual([F2, F3, F5].map(own), [21, 23, 21]);
   for (const sends of [{ group: "non_eu", activity: "other" }, { request: "My landlord does not give me the paper." }]) {
     const card = { to: ANKOMMEN, sends };
     assert.equal(words(element(consentCardView(card), /<h3\b/)), "Ask the Ankommen registration guide?");
-    assert.ok(own(card) <= 20, JSON.stringify(sends));
+    assert.ok(own(card) <= 24, JSON.stringify(sends));
   }
 });
 

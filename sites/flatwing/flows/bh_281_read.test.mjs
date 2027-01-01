@@ -22,7 +22,7 @@ const CLAIMS = [
 ];
 const wordsOfResult = async () => (await import("../js/tasks/claim_words.js")).resultWords;
 
-test("BH-281 reading starts by itself at Search, and each claim shows its words, place, result, source and date", async () => {
+test("BH-281 reading starts by itself at Search, and each claim shows its words, result, source and date", async () => {
   const { putInBox, search, gotClaims } = await rows();
   const claimsView = await claimsHtml();
   const calls = [];
@@ -38,9 +38,9 @@ test("BH-281 reading starts by itself at Search, and each claim shows its words,
   const items = claimsView(flat()).match(/<li\b[\s\S]*?<\/li>/g) ?? [];
   assert.equal(items.length, CLAIMS.length);
   const resultWords = await wordsOfResult();
-  for (const [i, claim] of CLAIMS.entries()) {
-    assert.ok(items[i].includes(`data-place="${claim.place}"`), claim.place);
-    const said = words(items[i]);
+  // the order and the fold are BH-355's; a claim is no longer marked with its place
+  for (const claim of CLAIMS) {
+    const said = words(items.find((li) => words(li).includes(claim.quote)) ?? "");
     const result = claim.kind === "rent" ? resultWords(claim) : claim.result;
     for (const part of [claim.quote, result, claim.source, claim.date && day(claim.date)]) if (part) assert.ok(said.includes(part), `${part} in "${said}"`);
     if (claim.kind === "rent") assert.ok(said.includes("above your rent limit") && !/\bdiffers\b/.test(said), said);

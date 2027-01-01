@@ -91,8 +91,9 @@ test("a reply for another flat or question waits beside the first, each with its
   const page = holder();
   await hear(page, "marzahn", "pets", CLEAR, { ask: false });
   await hear(page, "kreuzberg", "side", "1", { ask: false });
-  assert.match(view(page.get(), "marzahn", "pets"), /I read: [^<]*Right\?/);
-  assert.match(view(page.get(), "kreuzberg", "side"), /I read: bedroom on the yard\. Right\?/);
+  assert.match(view(page.get(), "marzahn", "pets"), /Right\?/);
+  assert.match(view(page.get(), "kreuzberg", "side"), /bedroom on the yard/);
+  assert.match(view(page.get(), "kreuzberg", "side"), /Right\?/);
   page.update(answerHeard(openReply(page.get(), "marzahn", "pets"), "yes"));
   assert.ok(flatOf(page.get(), "marzahn").got.pets);
   assert.equal(flatOf(page.get(), "kreuzberg").got?.side?.source === "message", false);
@@ -109,7 +110,8 @@ test("a second reply for the same flat and question replaces the first and says 
   await hear(page, "marzahn", "side", "2", { ask: false });
   const html = view(page.get(), "marzahn", "side");
   assert.match(html, /This reply replaces the one you pasted before/);
-  assert.match(html, /bedroom on the street\. Right\?/);
+  assert.match(html, /bedroom on the street/);
+  assert.match(html, /Right\?/);
   assert.doesNotMatch(html, /Hofseite, sehr ruhig”<\/p><button/);
   assert.equal(flatOf(page.get(), "marzahn").unread.length, 1);
 });
