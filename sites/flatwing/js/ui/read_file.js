@@ -130,6 +130,7 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
     scan ??= pdf.pages.find((page) => page.image)?.image;
     if (!use.pictures) out.why = NO_PICTURES;
     else if (scan) await readWords(scan);
+    else out.why = pdf.pages.find((page) => page.no)?.no ?? null;
   };
 
   try {

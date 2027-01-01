@@ -321,3 +321,10 @@ test("after Stop during the search for the plan no words reading starts and no s
     assert.deepEqual(after, [], input.name);
   }
 });
+
+test("BH-250 a PDF with no text and no usable picture says the page's reason", async () => {
+  for (const no of ["not a plain scan", "too large"]) {
+    const given = standIns({ pdf: { no: null, pages: [{ ...scanPage(null), no }] } });
+    assert.equal((await readWith(file("scan.pdf", "application/pdf"), given)).why, no);
+  }
+});
