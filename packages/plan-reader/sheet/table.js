@@ -6,20 +6,40 @@ import { toLines, union } from "./lines.js";
 
 // What the OCR makes of a small "m²" and of "sqm": believed only behind a number with two decimals.
 export const MISREAD_UNIT = /^(?:m ?[*?'’‘"“”„]|sqm|sam)$/i;
-const ROW = /^(\d{1,2})[.)]?\s+(\p{L}.*?)\s+(?:ca\.\s*)?(\d{1,3}[.,]\d{1,2})(?:\s*(?:m ?[^\p{L}\d\s]?|m2|qm|sqm|sam))?$/iu;
+const UNIT = "(?:m ?[^\\p{L}\\d\\s]?|m2|qm|sqm|sam)", AREA = `(\\p{L}.*?)\\s+(?:ca\\.\\s*)?(\\d{1,3}[.,]\\d{1,2})(?:\\s*${UNIT}(?:\\s*[|/]\\s*${UNIT})?)?$`;
+const ROW = new RegExp(`^(\\d{1,2})[.)]?\\s+${AREA}`, "iu"), NO_NUMBER = new RegExp(`^()${AREA}`, "iu");
 const near = (a, b) => Math.abs(a - b) <= 0.06;
+
+/** The last row in these words of one line: a headline can stand left of the table. `from`: the first word that may begin it. */
+function rowIn(words, form, from = words.length - 1) {
+  for (let i = from; i >= 0; i--) {
+    const own = words.slice(i), m = form.exec(own.map((w) => w.text).join(" "));
+    if (m) return [{ n: m[1], name: m[2].split(/[/|]/)[0].replace(/[^\p{L}\d)]+$/u, ""), m2: Number(m[3].replace(",", ".")), box: union(own), at: own[0].box }];
+  }
+  return [];
+}
 
 /** { rows: [{ n, name, m2, box }], indoor } or null. indoor: the rooms' sum, where the rows add up to the printed size. */
 export function readTable(words, printed) {
-  const rows = toLines(words).flatMap((line) => {
-    const m = ROW.exec(line.map((c) => c.text).join(" "));
-    return m ? [{ n: m[1], name: m[2].split("/")[0].replace(/[^\p{L}\d)]+$/u, ""), m2: Number(m[3].replace(",", ".")), box: union(line), at: line[0].box }] : [];
-  }).filter(({ at }, i, all) => Math.abs(at[0] - all[0].at[0]) < 2 * (at[3] - at[1]));
+  const lines = toLines(words).map((line) => line.flatMap((c) => c.words)), all = lines.flatMap((line) => rowIn(line, ROW));
+  // the numbers of a table stand under each other
+  const column = ({ at }) => all.filter((r) => Math.abs(at[0] - r.at[0]) < 2 * (at[3] - at[1]));
+  const rows = all.map(column).reduce((a, b) => (b.length > a.length ? b : a), []).sort((a, b) => a.at[1] - b.at[1]);
   if (rows.length < 3 || new Set(rows.map((r) => r.n)).size < rows.length) return null;
-  const sum = (list) => list.reduce((a, r) => a + r.m2, 0), inside = sum(rows.filter((r) => !isOutdoor(r.name))), outside = sum(rows.filter((r) => isOutdoor(r.name)));
-  // a balcony counts a quarter to a half, and is printed whole or as it counts
-  const adds = [1, 1 / 2, 1 / 4].some((f) => near(printed - inside, outside * f));
-  return { rows, indoor: adds ? +inside.toFixed(2) : null };
+  const sum = (list) => list.reduce((a, r) => a + r.m2, 0);
+  const table = (rows) => {
+    const inside = sum(rows.filter((r) => !isOutdoor(r.name))), outside = sum(rows.filter((r) => isOutdoor(r.name)));
+    // a balcony counts a quarter to a half, and is printed whole or as it counts
+    const adds = [1, 1 / 2, 1 / 4].some((f) => near(printed - inside, outside * f));
+    return { rows, indoor: adds ? +inside.toFixed(2) : null };
+  };
+  const found = table(rows), lost = rows.findIndex((r, i) => i && Number(r.n) === Number(rows[i - 1].n) + 2);
+  if (found.indoor || lost < 0) return found;
+  // one number was not read: the line between its neighbours is that row, if the table then adds up
+  const [above, below] = [rows[lost - 1], rows[lost]];
+  const between = lines.map((line) => line.filter(({ box }) => box[0] > above.at[2] && box[1] > above.at[3] - 2 && box[3] < below.at[1] + 2)).flatMap((line) => rowIn(line, NO_NUMBER, 0));
+  const whole = between.length === 1 && table(rows.toSpliced(lost, 0, { ...between[0], n: String(Number(below.n) - 1) }));
+  return whole?.indoor ? whole : found;
 }
 
 /**

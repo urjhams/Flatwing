@@ -5,8 +5,8 @@
 //     (scanned pages need them). A browser passes them; Node leaves them out and takes the installed package.
 //   deadline: milliseconds for the whole file, the time onPicture takes included. Left out: 60000 with onPicture,
 //     8000 without.
-//   onPicture(image, page): when given, each picture is handed to it as it is made, in the order of the pages, and the
-//     next one is made only after its answer; true ends the search. At most MOST_HANDED pictures, and none is kept:
+//   onPicture(image, page): when given, each picture is handed to it as it is made, in the order of the pages (those
+//     of one page from its top), and the next one is made only after its answer; true ends the search. At most MOST_HANDED pictures, and none is kept:
 //     the pages have image null. page is the page's entry in pages. If it throws, the reading ends there.
 //     With it a page with more text also gives its embedded pictures that are large by their own pixels (isLarge), each
 //     whole and by itself, also where the page shows only a part of it.
@@ -29,7 +29,7 @@
 //
 // The file is untrusted: an arbitrary page is never drawn, and it is read in a worker of this module's own, which is
 // ended at the deadline. Typed arrays made with new and canvases (those not yet destroyed) may take MOST_TAKEN
-// bytes together for one page and MOST_ALL for the file (not counted: the copies that slice, map and the other methods
+// bytes together for one page, or for one of its pictures with onPicture, and MOST_ALL for the file (not counted: the copies that slice, map and the other methods
 // of an array make, arrays made from something without a length, and plain ArrayBuffers), and a page may list MOST_OPERATORS operators; past one of
 // these, or for a canvas over MOST_ONE_CANVAS, the reading ends as "too large" (see above for what is kept).
 // Accepted risk: before it is known what a page paints, pdf.js has to open the file, read its text and list the page,
@@ -216,11 +216,13 @@ async function readFile({ data, lib, worker, wasm, ask, ends }, noted, post) {
       if (ask && !little(sheet)) {
         if (end && i > end.page) continue;
         const list = await page.getOperatorList({ intent: "print" }).catch(() => null);
-        const all = list ? embedded(pdfjs, page, list) : [], own = all.filter((p) => isLarge(p.w, p.h));
+        const all = list ? embedded(pdfjs, page, list) : [], own = all.filter((p) => isLarge(p.w, p.h))
+          .sort((a, b) => a.box[1] - b.box[1] || a.box[0] - b.box[0]); // as the page shows them: a print's own gallery can come last in the file
         for (const { nth, box, w, h } of own) {
           if (pictures >= MOST_HANDED) break;
           if (end?.page === i && box[1] >= end.y) continue;
           pictures++;
+          noted.page(); // each drawing lists the page anew: the limit of one page counts for each, MOST_ALL for all of them
           noted.leftOut = null;
           const image = await drawOne(pdfjs, doc, page, nth, box, Math.min(1, LONG_SIDE / Math.max(w, h)) * Math.max(w / (box[2] - box[0]), h / (box[3] - box[1]))).catch(() => null);
           if (noted.tooLarge) return "too large";

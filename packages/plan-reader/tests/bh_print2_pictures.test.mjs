@@ -34,8 +34,16 @@ test("real print 2: of twelve pictures only the plan looks like one: no advert, 
   assert.deepEqual(said.map((n) => n > 0), Array.from({ length: 12 }, (_, i) => i === 7), String(said));
 });
 
-test("real print 2: in a print without a plan no picture looks like one", LIMIT, async () => {
-  assert.deepEqual(await likes(OTHERS), OTHERS.map(() => 0));
+test("real print 2: in a print without a plan no picture looks like one, after a JPEG", LIMIT, () => {
+  assert.deepEqual(OTHERS.map((canvas) => looksLikePlan(asJpeg(canvas))), OTHERS.map(() => 0));
+});
+
+test("real print 2: the gallery at the top of a print comes first, also where it is last in the file behind many pictures", LIMIT, async () => {
+  const others = Array.from({ length: 18 }, (_, i) => ({ canvas: room(i % 3), at: [80 + (i % 5) * 320, 2600 + Math.floor(i / 5) * 220, 300, 200] }));
+  const text = Array.from({ length: 30 }, (_, i) => ({ t: "Die Wohnung liegt ruhig zum Hof, Zeile " + i, x: 80, y: 1000 + i * 30 }));
+  const handed = [];
+  await readPdf(new Uint8Array(pdf([1800, 4000], text, [...others, { canvas: thickWalls([20, 15]), at: [700, 120, 200, 304] }])), { onPicture: ({ width, height }) => { handed.push(width < height); return false; } });
+  assert.deepEqual(handed, [true, ...Array(15).fill(false)], "sixteen pictures, the plan first");
 });
 
 test("real print 2: every plan drawn for the tests looks like one", LIMIT, () => {
@@ -58,6 +66,22 @@ test("real print 2: a table is read with the unit as the OCR misreads it, behind
   }
   assert.equal(readTable(misread("kg"), 52.62), null);
   assert.equal(readTable(misread("sam").map((w) => ({ ...w, text: w.text.replace(/^(\d+),\d\d$/, "$1") })), 52.62), null, "a whole number is no area");
+});
+
+test("real print 2: a table beside a headline, in two languages and with two units, is read, also where one number was lost", () => {
+  const rows = SHEET.words.filter((w) => w.text === "m²").map((w) => w.box);
+  const beside = (text, y) => ({ text, box: [8, y, 50, y + 12], confidence: 90 });
+  const words = [
+    ...SHEET.words.toReversed().map((w) => ({ ...w, text: { "/": "|", "m²": "m*" }[w.text] ?? w.text })), // in no order
+    ...rows.slice(0, 6).flatMap(([, y, x, b]) => ["|", "sqm"].map((text, i) => ({ text, box: [x + 6 + i * 10, y, x + 12 + i * 30, b], confidence: 90 }))),
+    beside("WOHNUNG", rows[0][1]), beside("20", rows[1][1]), beside("3", rows[2][1]),
+  ];
+  const names = (table) => table?.rows.map((r) => [r.n, r.name, r.m2]);
+  const all = SHEET.areas.map(([n, german, , m2]) => [String(n), german, m2]);
+  assert.deepEqual(names(readTable(words, 52.62)), all);
+  const lost = (n) => words.filter((w) => !(w.text === n && w.box[1] > 540));
+  assert.deepEqual(names(readTable(lost("4"), 52.62)), all, "the line between 3 and 5 is 4: the table then adds up");
+  assert.equal(names(readTable(lost("4"), 60)).length, 5, "where it does not add up, the row stays out");
 });
 
 /** The sheet with the grain of a poor copy, and its OCR. */
