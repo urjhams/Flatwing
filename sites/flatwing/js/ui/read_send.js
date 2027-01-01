@@ -2,6 +2,14 @@
 const MODEL = "@cf/google/gemma-4-26b-a4b-it"; // the only model the relay answers for (sites/relay)
 const MANIFEST = new URL("../../agent-manifest.json", import.meta.url).href;
 
+/** The relay's task "read a listing" (sites/relay, POST /read-listing): the answer's text. The relay alone chooses the model. */
+export async function askListing(system, lines, signal) {
+  const { base_url } = (await (await fetch(MANIFEST, { signal })).json()).llm_router;
+  const reply = await fetch(`${base_url}/read-listing`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system, lines }), signal });
+  if (!reply.ok) throw Object.assign(new Error("the model call failed"), { httpStatus: reply.status });
+  return (await reply.json()).content;
+}
+
 /** The `send` of modelOf (js/listing/read/model.js): the answer's text in pieces. A failed call throws with `httpStatus`. */
 export async function* send(messages) {
   const { base_url } = (await (await fetch(MANIFEST)).json()).llm_router;

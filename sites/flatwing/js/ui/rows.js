@@ -49,7 +49,7 @@ const WHY = { password: "This PDF has a password. Add a copy without one.", "pic
 const NO_WALLS = "I can see the picture, but not its walls.";
 
 /** What one line says about a file that was read (BH-267, BH-254, BH-383). */
-function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, elsewhere, kept, two }) {
+function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, elsewhere, kept, two, quotes = {} }) {
   if (elsewhere) return `This flat is in ${elsewhere.town}. I only know Berlin.`;
   const asks = pictures?.length > 0 && !plan;
   const nothing = !Object.keys(facts).length && !Object.keys(unsure).length && !streets.length && !address;
@@ -57,6 +57,8 @@ function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, el
   const opened = (plan || asks) && (!WHY[why] || why === "could not be read");
   const said = [opened ? (why && asks ? NO_WALLS : "") : WHY[why] ?? (why && nothing ? WHY["could not be read"] : "")];
   for (const [name, values] of Object.entries(unsure)) said.push(`${name[0].toUpperCase()}${name.slice(1)} not sure: ${values.join(" or ")}${name === "size" ? " m²" : ""}.`);
+  // What only the AI model read stands with the words it read it from (js/listing/read/second_reader.js).
+  for (const [name, quote] of Object.entries(quotes)) if (facts[name] !== undefined) said.push(`${WORDS[name][0]}: ${figure(facts[name])}${WORDS[name][1]}, read by the AI model from "${quote}".`);
   if (address && plan) said.push("Address and floor plan found");
   else {
     if (address) said.push("Address found.");
@@ -104,6 +106,13 @@ export function fileRow(state, name, { facts, unsure = {}, streets, plan, pictur
   return asked(rowId ? change(state, rowId, () => ({ id: rowId, ...row })) : push(state, row));
 }
 
+/** The model's second reading of a row's file (secondRead), unless the row was joined with another file meanwhile. `before`: the result the row was made from. An address he chose or typed stays. */
+export const secondRow = (state, rowId, before, { facts, unsure, streets, quotes }) => asked(change(state, rowId, (row) => {
+  if (row.facts !== before.facts) return row;
+  const chosen = row.address !== before.facts.address ? row.address : undefined;
+  return told({ ...row, facts, unsure, quotes, streets: chosen ? [] : streets, address: chosen ?? facts.address });
+}));
+
 // ---- several files of one flat are one flat (BH-389) ----
 
 /** "Gartenstraße 9-10, 10115 Berlin" as its street, its house numbers and its letter, or null. */
@@ -141,7 +150,8 @@ function asked(state) {
 }
 
 const FIELD = { rent: ["Rent", " €"], warm: ["Total rent", " €"], service: ["Service charges", " €"], heat: ["Heating", " €"], size: ["Size", " m²"], rooms: ["Rooms", ""], floor: ["Floor", ""], year: ["Year built", ""] };
-const figure = (value) => String(value).replace(".", ",");
+const WORDS = { ...FIELD, floors: ["Floors", ""], ready: ["Ready", ""], address: ["Address", ""] };
+const figure = (value) => (typeof value === "number" ? String(value).replace(".", ",") : value);
 
 /** The two rows as one: the first file's figure counts, and where the second says another, both stand with their file. */
 function joined(first, second) {

@@ -8,6 +8,7 @@ import { PICTURES } from "../read_file.js";
 import { addressOf, lineOf } from "../../directory.js";
 import { askingLine, LOOKING_UP } from "../asking.js";
 import { MODEL_READS } from "../../listing/read/read_listing.js";
+import { PROVIDERS } from "../../listing/read/second_reader.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
 const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<textarea id="q" name="q" rows="1" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>${go}</form>`;
@@ -92,6 +93,7 @@ ${status(state)}${flight(state)}${back}<p class="enough">${reading}</p>
 <p><b>Use your own AI key</b></p>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p>
+${modelReads ? `<p>The text of a listing goes to an AI model of ${PROVIDERS.join(" or ")} through Flatwing's relay: of a file only the lines with a figure, never a name or a contact box.</p>` : ""}
 ${clearView(state)}
 ${BUILDERS_LINK}</details>`;
 }
