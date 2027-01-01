@@ -52,13 +52,24 @@
     </article>
   </section>
   <section id="viewing" class="viewing" aria-labelledby="viewing-heading">
-    <h2 id="viewing-heading">Book a viewing <span class="demo">(demo, nothing real happens)</span></h2>
+    <!-- The owner's own window: name and contact are typed here and only here. page.js puts the page's real host in the address line. -->
+    <p class="own-address"><span data-own-address>lindenhof.example</span></p>
+    <p class="owner-name">Lindenhof Homes</p>
+    <h2 id="viewing-heading">See flat WS-101 <span class="demo">(demo, nothing real happens)</span></h2>
+    <p id="flat-says" role="status"></p>
     <form id="booking">
-      <label>Flat <select name="ref"><option>WS-101</option></select></label>
-      <label>Time <select name="slot"><option>Thursday 7 January 17:30</option><option>Saturday 9 January 11:00</option></select></label>
-      <button>Book a viewing</button>
+      <input type="hidden" name="ref" value="WS-101">
+      <fieldset class="slots">
+        <legend>Time</legend>
+        <label><input type="radio" name="slot" value="Thursday 7 January 17:30" checked><span>Thursday 7 January 17:30</span></label>
+        <label><input type="radio" name="slot" value="Saturday 9 January 11:00"><span>Saturday 9 January 11:00</span></label>
+      </fieldset>
+      <label>Your name <input type="text" name="name" data-thing="name" placeholder="Name" maxlength="80" autocomplete="name" required></label>
+      <label>Phone or email <input type="text" name="contact" data-thing="contact" placeholder="One is enough" maxlength="120" autocomplete="off" required></label>
+      <button>Book this time</button>
     </form>
     <p id="booking-result" role="status"></p>
+    <p class="own-window">This is Lindenhof's own window. Flatwing does not see what is typed here.</p>
   </section>
 </div>
 <section id="address" class="city" data-city aria-labelledby="city-heading">
