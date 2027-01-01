@@ -27,8 +27,8 @@ const element = () => {
 
 let visits = 0;
 /** Open the page. `features` is what the register answers, `hold` keeps the answer back until release(). */
-async function visit(t, { features = [HOUSE], status = 200, hold = false, clipboard = null } = {}) {
-  const elements = { land: element(), pages: element(), isle: element(), q: element(), go: element() };
+async function visit(t, { features = [HOUSE], status = 200, hold = false, clipboard = null, more = false } = {}) {
+  const elements = { land: element(), pages: element(), isle: element(), q: element(), go: element(), ...(more && { more: element(), "ai-key": element() }) };
   // Drawing the start screen again gives a new, empty box.
   let start = "";
   Object.defineProperty(elements.land, "innerHTML", {
@@ -37,6 +37,7 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false, clipbo
       start = html;
       elements.q.value = "";
       elements.go.textContent = "Paste";
+      if (more) (elements.more.open = false), (elements["ai-key"].value = ""); // a redraw takes them too
     },
   });
   const meta = { content: "" };
@@ -67,6 +68,7 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false, clipbo
   const event = (more) => ({ prevented: false, preventDefault() { this.prevented = true; }, ...more });
   const page = {
     ...elements,
+    elements,
     body: document.body,
     meta,
     asked,
@@ -79,6 +81,11 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false, clipbo
     shown: () => words(elements.land.innerHTML + elements.pages.innerHTML),
     async submit() {
       await seeing(async () => { await listeners.submit(event({})); await soon(); });
+    },
+    /** Search alone: without "See this flat", which submit() presses on the last listing. */
+    async search() {
+      await listeners.submit(event({}));
+      await soon();
     },
     async add(text) {
       elements.q.value = text;
@@ -245,4 +252,47 @@ test("pasting next to what is already typed is left to the browser", async (t) =
   page.type("Turmstr. 21, ");
   assert.ok(!page.paste("10559 Berlin").prevented);
   assert.equal(page.q.value, "Turmstr. 21, 10559 Berlin");
+});
+
+const OTHER_LISTING = LISTING.replace("Turmstraße 21", "Turmstraße 23");
+
+test("Search with two rows opens the first flat, lists the other and empties the box (BH-266, BH-271)", async (t) => {
+  const page = await visit(t);
+  page.paste(LISTING);
+  page.paste(OTHER_LISTING);
+  assert.equal(page.land.innerHTML.match(/data-action="remove-row"/g).length, 2, "two rows");
+  await page.search();
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 21<\/span>/);
+  assert.match(page.pages.innerHTML, /<span>Turmstraße 23<\/span>/);
+  await page.press(/data-action="home"/);
+  assert.doesNotMatch(page.land.innerHTML, /data-action="remove-row"/);
+});
+
+test("Start over on All flats stays there, with Undo (BH-276)", async (t) => {
+  const page = await visit(t);
+  await page.add("Turmstr. 21, 10559 Berlin");
+  await allIn(page);
+  await page.press(/data-action="list"/);
+  await page.press(/data-action="restart"/);
+  assert.match(page.body.className, /\bwork\b/);
+  assert.match(page.pages.innerHTML, /data-action="undo"/);
+});
+
+test("a question typed beside two rows goes to the assistant, not to Search (BH-270)", async (t) => {
+  const page = await visit(t);
+  page.paste(LISTING);
+  page.paste(OTHER_LISTING);
+  await page.add("Which one has more light in winter?");
+  assert.equal(page.pages.innerHTML, "", "no flat was opened");
+  assert.equal(page.land.innerHTML.match(/data-action="remove-row"/g).length, 2, "the rows stay");
+  assert.equal(page.q.value, "Which one has more light in winter?", "it waits under the line about the free model");
+});
+
+test("More stays open with the typed key when the start page is drawn again (BH-265)", async (t) => {
+  const page = await visit(t, { more: true });
+  page.elements.more.open = true;
+  page.elements["ai-key"].value = "sk-typed";
+  page.paste(LISTING);
+  assert.equal(page.elements.more.open, true);
+  assert.equal(page.elements["ai-key"].value, "sk-typed");
 });

@@ -20,3 +20,16 @@ test("a listing that starts with a portal link is a listing, not the portal's ro
   const [row] = add(`${PORTAL_LINK}\n${LISTING}`).rows;
   assert.equal(row.opens, true, row.line);
 });
+
+test("the same text with other white space is one row (BH-270)", () => {
+  assert.equal(add(LISTING, `  ${LISTING.replaceAll("\n", " \n ")}  `).rows.length, 1);
+});
+
+test("a row that Search cannot open stays, with a new line that says why (BH-271)", async () => {
+  const state = add(LISTING);
+  // a row that read well alone, and that the page as it is then refuses
+  const after = await search({ ...state, rows: [{ ...state.rows[0], text: "nice sunny home" }] });
+  const [row] = after.rows;
+  assert.equal(row.opens, false);
+  assert.notEqual(row.line, state.rows[0].line);
+});
