@@ -13,6 +13,7 @@ import { tabs, undoButton } from "./flat.js";
 import { esc, eur } from "./html.js";
 import { deviceView } from "./device.js";
 import { viewingView } from "./viewing.js";
+import { standView } from "./stand.js";
 
 // What an open question asks, the most telling first: [id, the question about a flat].
 const ASKS = [
@@ -184,9 +185,11 @@ function startOverLink({ history, kept, talked, plans, flats, waiting }) {
 export function listView(state) {
   const flatOf = (id) => state.flats.find((f) => f.id === id);
   const { line, after } = note(state, flatOf);
+  const stand = standView(state), aside = new Set(state.setAside);
   return `${tabs(state)}${allView(state)}${line}${state.twin && !state.adding ? twinAsk() : ""}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}
+${stand.map}${stand.first}
 <div class="lead wants"><h2>What matters to you?</h2></div><div class="wishrow"><div class="chips wishes" role="group" aria-label="What matters to you">${Object.entries(state.wants).map(want(state)).join("")}</div><span class="more" aria-hidden="true">›</span></div>${listed(state).length > 1 ? `<h3 class="rank">Your ranking</h3>` : ""}
-<div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants, listed(state))).join("")}</div>${after}${quietNote(state, flatOf)}
+<div class="flats">${ranking(state).filter((r) => !aside.has(r.id)).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants, listed(state))).join("")}</div>${stand.later}${after}${quietNote(state, flatOf)}
 ${samplesLine(state)}
 ${askForm()}
 ${undoButton(state)}

@@ -364,7 +364,7 @@ body.night #sheet:has(#pages .page:not(.l,.r) [data-d=allow]:not([hidden] *)) .p
 #offered li>.src{grid-column:2;margin:4px 0 0}
 #viewing-check li>.tile{display:inline-flex;vertical-align:middle}
 /* a heading with nothing under it is none */
-.page h3:has(+[data-action=remove]){display:none}
+.page h3:has(+.end){display:none}
 /* picture 04: the open questions are rows, not dashed tiles; a scam flat's red tile keeps its red edge */
 #offered .tile,#viewing-check .tile{min-height:0;background:none;padding:8px 0;width:100%}
 #offered .tile:not(.bad),#viewing-check .tile:not(.bad){border:0}

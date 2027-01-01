@@ -11,7 +11,7 @@ import { consentCardView } from "./consent_card.js";
 import { evidence } from "../../listing/check/which_fits.js";
 import { claimData } from "../claim_data.js";
 import { signsState } from "../../tasks/register.js";
-import { day, esc, eur } from "./html.js";
+import { day, esc, eur, SAMPLES_WORDS } from "./html.js";
 import { ladderView } from "./ladder.js";
 import { openOn, ownerView } from "./owner.js";
 import { offeredQuestions } from "../../tasks/questions.js";
@@ -19,7 +19,8 @@ import { notReady } from "../../read_input.js";
 import { listedSigns } from "./signs.js";
 import { questionOf, tilesView } from "./questions.js";
 import { rentPanel } from "./rent.js";
-import { SAMPLES_NOTE } from "./signs.js";
+import { icon } from "./icons.js";
+import { ownerOf } from "../owner_line.js";
 import { twinAsk } from "./start.js";
 import { viewingView } from "./viewing.js";
 import { waitingView } from "./waiting.js";
@@ -168,9 +169,10 @@ function rentNormal(flat, marks) {
 }
 
 /** The white warning card of a scam flat, first on its page (BH-356, D-043). */
-function scamCard(check) {
+function scamCard(check, flat) {
   const signs = check?.signs.filter((s) => s.kind === "hard") ?? [];
-  return signs.length ? `<section id="scam-card"><p class="label">Warning signs of a scam</p><p class="big-words">Don't pay. Don't send your ID.</p><ul>${signs.map((s) => `<li>${esc(s.says)}</li>`).join("")}</ul></section>` : "";
+  const check_ = ownerOf(flat) ? `<button data-action="offer" data-id="genuine" class="big q">Check the company</button>` : "";
+  return signs.length ? `<section id="scam-card"><p class="label">Warning signs of a scam</p><p class="big-words">Don't pay. Don't send your ID.</p><ul>${signs.map((s) => `<li>${esc(s.says)}</li>`).join("")}</ul></section><button data-id="${flat.id}" data-action="remove" class="big">Leave this flat</button>${check_}` : "";
 }
 
 /** Lane tasks' offer for this flat (BH-283, BH-243). */
@@ -201,7 +203,7 @@ export function flatView(state, { questions = offered } = {}) {
   const card = state.consent && state.consent.at === state.at ? `<div id="ask-card" class="pan">${consentCardView(state.consent.card)}</div>` : "";
   // While an owner's agent is asked, and what came of it (BH-357): where the card stood.
   const wait = !card && state.wait?.at === flat.id ? waitingView(state.wait) : "";
-  return `${tabs(state)}${scamCard(hard)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
+  return `${tabs(state)}${scamCard(hard, flat)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
 ${plain ? "" : "<i hidden data-says></i>"}${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${summary ? "<i hidden data-plain></i>" : ""}<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${notYet(flat)}${twoFiles(flat)}${table}</div>${card}${wait}${guess}${noPicture(flat, state.no3d)}${choice(state)}
 ${claimsView(flat, evidenceFor, marks)}${earlyView(flat)}${rentNormal(flat, marks)}
 ${flat.matches ? "" : tilesView(flat, state.panel, planOf(state, flat.id), mine ? panel : "")}
@@ -209,6 +211,5 @@ ${mine ? "" : panel}
 ${ownerView(flat, state, { questions, evidenceFor, list: (entries) => viewingView(state, flat, [], entries) })}
 <h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : ""}
 ${pictureSource(flat, state.no3d)}
-<button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}
-${SAMPLES_NOTE}`;
+<div class="end"><button class="end-btn" data-action="remove" data-id="${flat.id}">${icon("trash")}Remove this flat</button><details class="samples"><summary class="end-btn">${icon("house")}Samples</summary><p class="src">${SAMPLES_WORDS}</p></details></div>${undoButton(state)}`;
 }

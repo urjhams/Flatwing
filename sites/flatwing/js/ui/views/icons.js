@@ -1,6 +1,7 @@
 // The icons of the flat screen: the paths of prototype/icons.js that the page uses (the site cannot import from prototype/).
 const P = {
   play: "M8 5.5v13l11-6.5z",
+  trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
   chat: "M4 5h16v11H11l-5 4v-4H4z",
   moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
   sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5",

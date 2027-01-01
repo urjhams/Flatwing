@@ -43,7 +43,7 @@ test("Really on offer: the warning first, then the signs with the floor first, t
 test("the note that the samples are invented is at the end of a flat and of Really on offer", () => {
   const about = words(SAMPLES_WORDS);
   for (const html of [flatView(at("kreuzberg")), flatView(openPanel(at("kreuzberg"), "food")), fitView(openFit(at("karlshorst")))]) {
-    const note = /<details class="samples"><summary class="lnk">Samples<\/summary>(.*?)<\/details>/s.exec(html);
+    const note = /<details class="samples"><summary class="(?:lnk|end-btn)">(?:<svg(?:(?!<\/svg>).)*<\/svg>)?Samples<\/summary>(.*?)<\/details>/s.exec(html);
     assert.ok(note, "a Samples link");
     assert.equal(words(note[1]), about, "the note about the samples");
   }

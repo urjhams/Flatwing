@@ -16,7 +16,7 @@ import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { floorOf, hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo, useNextDoor } from "./store.js";
+import { addressOnly, addText, answer, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo, useNextDoor } from "./store.js";
 import { addView } from "./views/add.js";
 import { LOOKING_UP, noModel, tooLate } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -40,6 +40,7 @@ import { flatView, tabs } from "./views/flat.js";
 import { keepView } from "./views/keep.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
+import { standing } from "./views/stand.js";
 import { mountSheet } from "./sheet.js";
 import { bring, fadeEdges } from "./fade_row.js";
 import { questionOf } from "./views/questions.js";
@@ -2272,7 +2273,17 @@ function clicked(event) {
     else if (!field.value) field.value = lost;
     addFromForm(which);
   }
-  else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
+  else if (action === "want") update({ ...setWeight(state, id, state.wants[id] ? 0 : 1), chose: true });
+  // All flats (views/stand.js): nothing is set aside before his press, and each flat can be brought back (BH-370).
+  else if (action === "keep") update({ ...state, stays: [...(state.stays ?? []), id] });
+  else if (action === "set-aside") update({ ...state, setAside: [...(state.setAside ?? []), ...standing(state).canGo.map((g) => g.id)] });
+  else if (action === "unaside") update({ ...state, setAside: id ? state.setAside.filter((one) => one !== id) : [] });
+  else if (action === "compare-now") update({ ...state, compareNow: true });
+  else if (action === "decide") {
+    const [flat, fact, value] = id.split(" ");
+    update(answer(state, flat, { [fact]: value }, "you"));
+  } else if (action === "limit-open") update({ ...state, changing: true });
+  else if (action === "limit") update({ ...state, changing: false, limit: Number($("rent-limit").value.replace(/\D/g, "")) || undefined });
   else if (action === "choose") update(choose(state, id));
   else if (action === "twin") {
     $("q").value = ""; // the address that is answered for
