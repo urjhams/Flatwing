@@ -130,3 +130,14 @@ test("part F, every text: a house of 2021 is 47 € above or nothing, never a sp
     assert.doesNotMatch(text, TABLE, where);
   }
 });
+
+// BH-353 as Quân corrected it on 1 January 2027: amber only where the rent cap can apply.
+test("the rent tile is marked as over only where the rent cap can apply: not for a house of 2014 or later, and a house after 2024 has no figure", () => {
+  const mark = (state) => /^<button[^>]*\sdata-over[\s>]/.test(rentTile(flatIn(state)));
+  assert.equal(tile(at("Baujahr: 1965")), "965 € above");
+  assert.equal(mark(at("Baujahr: 1965")), true, "a house of 1965, above the range in every case");
+  assert.equal(tile(at("Baujahr: 2021")), "47 € above");
+  assert.equal(mark(at("Baujahr: 2021")), false, "a house of 2021 stays neutral");
+  assert.doesNotMatch(tile(at("Baujahr: 2027")), /\d+ €/, "a house of 2027 has no figure");
+  assert.equal(mark(at("Baujahr: 2027")), false);
+});

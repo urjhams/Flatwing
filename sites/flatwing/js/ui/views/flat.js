@@ -39,9 +39,9 @@ const isOut = (flat) => flat.facts.genuine?.value === false || flat.got?.genuine
 
 /** The headline's sentence about the rent (rentVerdict): how far it is above the official range for certain, or that the table does not cover the house. A red flat says its warning instead. */
 function dearBy(flat, check) {
-  const { kind, none, words } = rentVerdict(flat), distance = words?.check.distance;
+  const { kind, none, words, over } = rentVerdict(flat);
   if (isOut(flat) || check?.signs.some((s) => s.kind === "hard")) return "";
-  return kind === "late" ? none : distance?.position === "above" && !words.fresh ? `The rent is ${rentSpan(distance.over_high)} a month above the official range.` : "";
+  return kind === "late" ? none : over ? `The rent is ${rentSpan(words.check.distance.over_high)} a month above the official range.` : "";
 }
 
 /**

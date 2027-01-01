@@ -242,7 +242,10 @@ export function rentState(flat) {
 /** The one rent verdict of a flat: the headline, the tile, the panel, the card and the answers read it here, so they cannot disagree. */
 export function rentVerdict(flat) {
   const now = rentOf(flat), words = rentWords(flat);
-  return { kind: now.kind, now, state: rentState(flat), words, none: words ? "" : noResult(flat, now) };
+  // Amber (BH-353, Quân, 1 January 2027): only where the rent cap can apply. Above the range in every case, and not a house
+  // of 2014 or later; a house after 2024 has no figure at all.
+  const over = Boolean(words) && !words.fresh && words.check.distance.position === "above";
+  return { kind: now.kind, now, state: rentState(flat), words, over, none: words ? "" : noResult(flat, now) };
 }
 
 // ---- what is missing, and what an answer changed ----
