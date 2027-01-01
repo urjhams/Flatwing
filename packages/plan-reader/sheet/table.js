@@ -4,7 +4,9 @@ import { parts } from "../read_plan.js";
 import { isOutdoor } from "./checks.js";
 import { toLines, union } from "./lines.js";
 
-const ROW = /^(\d{1,2})[.)]?\s+(\p{L}.*?)\s+(?:ca\.\s*)?(\d{1,3}[.,]\d{1,2})(?:\s*(?:m.?|qm))?$/u;
+// What the OCR makes of a small "m²" and of "sqm": believed only behind a number with two decimals.
+export const MISREAD_UNIT = /^(?:m ?[*?'’‘"“”„]|sqm|sam)$/i;
+const ROW = /^(\d{1,2})[.)]?\s+(\p{L}.*?)\s+(?:ca\.\s*)?(\d{1,3}[.,]\d{1,2})(?:\s*(?:m ?[^\p{L}\d\s]?|m2|qm|sqm|sam))?$/iu;
 const near = (a, b) => Math.abs(a - b) <= 0.06;
 
 /** { rows: [{ n, name, m2, box }], indoor } or null. indoor: the rooms' sum, where the rows add up to the printed size. */

@@ -13,6 +13,7 @@ export const READER_PATHS = {
 
 const NO_PICTURES = "pictures cannot be read yet";
 const LONG_SIDE = 2200; // px, as readPdf makes its pictures
+const MOST_ASKED = 3; // pictures a row asks about
 const CHECK_SIDE = 1100; // px, the walls check (measure-4.md)
 const MOST_BYTES = 20e6; // as readPdf
 
@@ -47,6 +48,7 @@ const READERS = {
   readPdf: async (bytes, options) => (await import("../../plan-reader/pdf/read_pdf.js")).readPdf(bytes, { ...READER_PATHS.pdf, ...options }),
   readListing: async (pages) => (await import("../listing_pdf.js")).readListing(pages),
   findWalls: (image, how) => inWorker({ image }, how),
+  looksLikePlan: async (image) => (await import("../../plan-reader/ui/plan_math.js")).looksLikePlan(image),
   readSheet: (image, how) => inWorker({ image, ocr: onOurHost(READER_PATHS.ocr), size: how?.size }, how),
   async decode(file) {
     const bitmap = await createImageBitmap(file);
@@ -87,22 +89,29 @@ const FROM_TEXT = ["rent", "service", "heat", "warm", "size", "rooms", "floor", 
 
 const empty = () => ({ facts: {}, unsure: {}, streets: [], plan: null, pictures: [], why: null, text: "" });
 
-/** { facts, unsure, streets, plan, pictures, why, text }. `pictures` are those looked at when none is the plan, for the
- *  row to ask. It never throws. `readers.signal` stops the reading, `readers.onStep` hears what is being done. */
+/** { facts, unsure, streets, plan, pictures, noPlan, why, text }. `pictures` are at most three that look like a plan when
+ *  none is the plan, for the row to ask. noPlan: the PDF has pictures and none looks like one. It never throws.
+ *  `readers.signal` stops the reading, `readers.onStep` hears what is being done. */
 export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS, fileMs = FILE_MS } = {}) {
   const use = { ...READERS, pictures: PICTURES, ...readers };
   const { signal: stop, onStep = () => {} } = use;
   const end = Date.now() + fileMs;
   const out = empty();
+  const asked = []; // { small, like }: the pictures to ask about
 
   /** Whether this picture is the plan: the first one with walls. */
-  const look = async (image) => {
+  const look = async (image, page) => {
     if (out.plan || stop?.aborted) return true;
     onStep("Looking for the floor plan.");
     const small = await shrunk(image);
     const walls = await within(pictureMs, stop, (signal) => use.findWalls(small, { signal })).catch(() => false);
     if (walls) out.plan = image;
-    else out.pictures.push(small);
+    else {
+      // No advert, map or photo of a room is asked about. A file that is one picture, or a scanned page, always is.
+      const like = page?.text ? await use.looksLikePlan(small) : Infinity;
+      if (like) asked.push({ small, like });
+      else out.noPlan = true;
+    }
     return walls;
   };
   const readWords = async (image) => {
@@ -133,7 +142,7 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
       ends: OTHER_FLATS, // no picture of another flat (BH-381)
       onPicture: (image, page) => {
         if (page && !page.text) scan ??= image;
-        return look(image);
+        return look(image, page);
       },
     });
     if (pdf.no) return void (out.why = pdf.no);
@@ -171,6 +180,8 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
     out.why = Date.now() >= end ? "took too long" : "could not be read";
   }
   if (stop?.aborted) return { ...empty(), pictures: undefined };
+  out.pictures = asked.sort((a, b) => b.like - a.like).slice(0, MOST_ASKED).map(({ small }) => small);
+  if (out.plan || out.pictures.length) delete out.noPlan;
   if (out.plan) out.pictures = undefined;
   return out;
 }

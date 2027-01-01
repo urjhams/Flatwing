@@ -21,7 +21,7 @@ export function readPicture(image, { kind, corners, size, door }) {
   const any = flat ?? (listed > 0 ? null : reader(sheet, 60, [], door)); // without a bar and a size there is no scale, but there can be rooms
   if (!any || !isPlan(any)) return { no: "plan" };
   if (kind === "photo" && isSlanted(sheet)) return { no: "slanted" }; // areas of a slanted sheet are wrong, so none are shown
-  if (kind === "scan" && isShaded(sheet)) return { no: "photo" };
+  if (kind === "scan" && isShaded(sheet, any.dark)) return { no: "photo" };
   if (!flat) return { no: "size" };
   return read.levels || twoLevels(flat, sheet) ? { no: "levels" } : { flat };
 }
@@ -194,18 +194,54 @@ export function joined(flat, image) {
 /**
  * How much the light changes across the paper, in greys from one block to one a sixteenth of the picture away. Paper in a scan or a
  * screenshot has the same grey nearly everywhere, also with coloured rooms, so half of the steps are zero. In a photo hardly one is.
+ * The grain of a wood floor is not light: with `bare` the coloured blocks are left out, unless hardly any other is there.
  */
-function shade({ data, width: w, height: h }) {
-  const B = Math.max(4, Math.round(Math.max(w, h) / 48)), bw = Math.floor(w / B), bh = Math.floor(h / B), paper = [];
+function shade(image, bare) {
+  const { data, width: w, height: h } = image, B = Math.max(4, Math.round(Math.max(w, h) / 48)), bw = Math.floor(w / B), bh = Math.floor(h / B), paper = [];
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
     const v = [];
-    for (let b = 0; b < B; b++) for (let a = 0; a < B; a++) { const o = ((y * B + b) * w + x * B + a) * 4; v.push(0.3 * data[o] + 0.59 * data[o + 1] + 0.11 * data[o + 2]); }
+    let tinted = 0;
+    for (let b = 0; b < B; b++) for (let a = 0; a < B; a++) {
+      const o = ((y * B + b) * w + x * B + a) * 4;
+      v.push(0.3 * data[o] + 0.59 * data[o + 1] + 0.11 * data[o + 2]);
+      if (bare && Math.max(data[o], data[o + 1], data[o + 2]) - Math.min(data[o], data[o + 1], data[o + 2]) > 45) tinted++;
+    }
     v.sort((p, q) => p - q);
     const top = v.slice(v.length >> 1, Math.ceil(v.length * 0.95)); // the brighter half without glints: paper, not ink
-    paper.push(top.reduce((p, q) => p + q, 0) / top.length);
+    paper.push(tinted > v.length * 0.1 ? NaN : top.reduce((p, q) => p + q, 0) / top.length);
   }
-  const middle = (dx, dy) => { const v = []; for (let y = 0; y + dy < bh; y++) for (let x = 0; x + dx < bw; x++) v.push(Math.abs(paper[(y + dy) * bw + x + dx] - paper[y * bw + x])); return v.sort((p, q) => p - q)[v.length >> 1] ?? 0; };
+  if (bare && paper.filter((p) => p >= 0).length < paper.length * 0.1) return shade(image);
+  const middle = (dx, dy) => { const v = []; for (let y = 0; y + dy < bh; y++) for (let x = 0; x + dx < bw; x++) { const step = Math.abs(paper[(y + dy) * bw + x + dx] - paper[y * bw + x]); if (step >= 0) v.push(step); } return v.sort((p, q) => p - q)[v.length >> 1] ?? 0; };
   return Math.max(middle(3, 0), middle(0, 3));
 }
 /** True for paper in uneven light. Scans and screenshots give 0, a sheet that is 5 percent darker on one side gives 1. */
-export const isShaded = (image) => shade(image) > 0.7;
+export const isShaded = (image, bare) => shade(image, bare) > 0.7;
+
+/**
+ * How much a picture looks like a floor plan: the number of its walls' joints, 0 for none. For a picture whose walls were not read,
+ * before anybody is asked about it. Most of what is dark and grey has to be long straight strokes as thick as a wall, both ways,
+ * and a wall meets another from the side: the frame of an advert has corners only, a photo and a map have few such strokes.
+ * ponytail: walls that are pale, coloured, slanted or thinner than 3 px are not seen. The row then says that there is no plan.
+ */
+export function looksLikePlan({ data, width: w, height: h }) {
+  const N = w * h, L = Math.max(w, h), grey = new Uint8Array(N), count = new Int32Array(256);
+  for (let i = 0, o = 0; i < N; i++, o += 4) { grey[i] = 0.3 * data[o] + 0.59 * data[o + 1] + 0.11 * data[o + 2]; count[grey[i]]++; }
+  let paper = 255;
+  for (let n = count[255]; n < N * 0.1; n += count[--paper]);
+  const dark = grey.map((v, i) => (v < 0.55 * paper && Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) - Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) < 40 ? 1 : 0));
+  // how long the dark run through each pixel is, across and down
+  const runs = (n, m, at) => { const out = new Int32Array(N); for (let a = 0; a < n; a++) for (let b = 0; b < m; b++) { let e = b; while (e < m && dark[at(a, e)]) e++; for (let k = b; k < e; k++) out[at(a, k)] = e - b; b = e; } return out; };
+  const across = runs(h, w, (y, x) => y * w + x), down = runs(w, h, (x, y) => y * w + x);
+  const wall = (x, y, along, over) => { const i = y * w + x; return x >= 0 && y >= 0 && x < w && y < h && along[i] >= 0.08 * L && over[i] >= 3 && over[i] <= 0.06 * L; };
+  const ways = [0, 0], far = Math.round(0.05 * L), joints = [];
+  let inked = 0;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    if (!dark[i]) continue;
+    inked++;
+    if (wall(x, y, across, down)) ways[0]++;
+    else if (wall(x, y, down, across)) ways[1]++;
+    else if (Math.min(across[i], down[i]) >= 0.08 * L && !joints.some(([a, b]) => Math.abs(a - x) < far && Math.abs(b - y) < far)
+      && [wall(x - far, y, across, down), wall(x + far, y, across, down), wall(x, y - far, down, across), wall(x, y + far, down, across)].filter(Boolean).length > 2) joints.push([x, y]);
+  }
+  return ways[0] + ways[1] >= 0.4 * inked && Math.min(...ways) >= 0.1 * inked ? joints.length : 0;
+}

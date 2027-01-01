@@ -17,7 +17,9 @@ function picks(row) {
     ...row.pictures.map((_, n) => pick(row, "plan-pick", ` data-n="${n}" aria-label="Picture ${n + 1}"`, `<canvas data-pic="${n}" aria-hidden="true"></canvas>`)),
     pick(row, "plan-pick", "", "None of these"),
   ];
-  const all = [...streets, ...pictures].join("");
+  // No picture of the file looks like a plan: he can add one of his own.
+  const own = row.noPlan && !row.plan && !row.pictures?.length ? [pick(row, "files", "", "Choose a picture")] : [];
+  const all = [...streets, ...pictures, ...own].join("");
   return all && `<span class="picks">${all}</span>`;
 }
 

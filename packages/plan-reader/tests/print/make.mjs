@@ -87,7 +87,7 @@ const THREE_ROOMS = {
 };
 
 /** A coloured plan picture, as a canvas. */
-function colouredPlan(n) {
+export function colouredPlan(n) {
   const [w, h, flat, style, swap] = [[500, 760, TWO_ROOMS, "colour"], [760, 500, TWO_ROOMS, "colour2", true], [820, 560, THREE_ROOMS, "colour"]][n];
   const canvas = createCanvas(w, h), g = canvas.getContext("2d");
   g.fillStyle = STYLES[style].paper; g.fillRect(0, 0, w, h);
@@ -97,7 +97,7 @@ function colouredPlan(n) {
 }
 
 /** A picture that is no plan: soft light, a horizon and blocks, with grain. deterministic. */
-function photoLike(n) {
+export function photoLike(n) {
   const w = 480, h = 320, canvas = createCanvas(w, h), g = canvas.getContext("2d");
   const sky = g.createLinearGradient(0, 0, 0, h);
   if (n === 0) { sky.addColorStop(0, "rgb(214,206,190)"); sky.addColorStop(1, "rgb(120,96,70)"); } else { sky.addColorStop(0, "rgb(120,160,210)"); sky.addColorStop(0.6, "rgb(220,220,210)"); sky.addColorStop(1, "rgb(90,100,80)"); }
@@ -225,7 +225,7 @@ const ICONS = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMa
  * One page. items: { t, x, y, s, f } text with its top left corner from the top of the page (f: 1 regular, 2 icons,
  * 3 bold); lines: [x0, y0, x1, y1] strokes; pictures: { canvas, at: [x, y, w, h], clip: [x, y, w, h] }.
  */
-function pdf([W, H], items, pictures = [], lines = []) {
+export function pdf([W, H], items, pictures = [], lines = []) {
   const content = [
     ...lines.map(([x0, y0, x1, y1, w = 1]) => w + " w " + x0 + " " + (H - y0) + " m " + x1 + " " + (H - y1) + " l S"),
     ...pictures.map(({ at: [x, y, w, h], clip }, i) => "q " + (clip ? clip[0] + " " + (H - clip[1] - clip[3]) + " " + clip[2] + " " + clip[3] + " re W n " : "") + w + " 0 0 " + h + " " + x + " " + (H - y - h) + " cm /Im" + i + " Do Q"),
