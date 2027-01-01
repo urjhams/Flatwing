@@ -198,7 +198,7 @@ test("the answers of the card show at once, by message, not checked, the ranking
   assert.deepEqual(page.order(), before);
 });
 
-waiting("BH-326 the answers of the card show at once, by message, not checked, the ranking moves and Undo takes them back", async (t) => {
+test("BH-326 the answers of the card show at once, by message, not checked, the ranking moves and Undo takes them back", async (t) => {
   const page = await marzahn(t);
   await open(page);
   await page.press(/^undo$/i);
@@ -285,20 +285,20 @@ test("an answer the card cannot give is not taken and not shown", async (t) => {
   assert.doesNotMatch(page.html(), /<img/i);
 });
 
-waiting("BH-326 an answer the card cannot give is not taken and not shown", async (t) => {
+test("BH-326 an answer the card cannot give is not taken and not shown", async (t) => {
   const page = await marzahn(t, card({ side: "<img src=x>", price: "1" }));
   await open(page);
   stillListed(page, [/Bedroom side/]);
 });
 
-waiting("BH-326 declining sends nothing and says so", async (t) => {
+test("BH-326 declining sends nothing and says so", async (t) => {
   const page = await marzahn(t);
   await page.code(CODE);
   await page.press(DECLINE);
   stillListed(page);
 });
 
-waiting("BH-326 what is not a code is never sent", async (t) => {
+test("BH-326 what is not a code is never sent", async (t) => {
   const page = await marzahn(t);
   await page.code("my budget is 1,200 €");
   stillListed(page);

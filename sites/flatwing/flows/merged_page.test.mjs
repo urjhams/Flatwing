@@ -24,7 +24,7 @@ test("the samples with their plans taken away ask for the bedroom, and nothing e
   }
 });
 
-waiting("BH-326 the samples with their plans taken away ask for the bedroom, and nothing else about them is changed", () => {
+test("BH-326 the samples with their plans taken away ask for the bedroom, and nothing else about them is changed", () => {
   for (const flat of taken(FLATS)) {
     const state = open({ ...createState(), flats: createState().flats.map((f) => (f.id === flat.id ? { ...f, ...flat } : f)) }, flat.id);
     const listed = flatView(state).match(/<section id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "";

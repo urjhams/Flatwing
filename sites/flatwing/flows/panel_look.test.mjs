@@ -133,7 +133,7 @@ const OWNER = ["genuine", "side", "pets", "viewings", "heating"];
 const subs = (state) => OWNER.map((id) => tiles(page(state)).get(id).label);
 
 // BH-005
-waiting("BH-326 the heading Only the owner knows and the open Really on offer? carry the amber bird", () => {
+test("BH-326 the heading Only the owner knows and the open Really on offer? carry the amber bird", () => {
   const html = page(sample());
   assert.match(tiles(html).get("genuine").inside, /^<svg class="bd"[^>]*>.*fill="#ffb52e"/);
   assert.match(html, /<h3><svg class="bd"[^>]*>(?:(?!<\/svg>).)*<\/svg>Only the owner knows<\/h3>/);

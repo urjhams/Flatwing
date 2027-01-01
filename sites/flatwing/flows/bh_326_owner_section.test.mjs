@@ -1,6 +1,8 @@
 // BH-326 and BH-327: one section "Only the owner knows", and "See it" as its last step.
 import assert from "node:assert/strict";
 import { test } from "../../../scripts/waiting.mjs";
+// built in part 2 and holding: these cases run without the waiting list while BH-326 waits for the marks and the tiles of part 3
+import { test as built } from "node:test";
 import { readFileSync } from "node:fs";
 import { addText, createState, open, openFit, partnerSaid } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
@@ -79,7 +81,7 @@ test("BH-326 the row of five buttons and the line Solid buttons show are gone, a
   assert.doesNotMatch(section(named), /<b>Max/);
 });
 
-test("BH-326 what is already answered is one line with who said it and the day", () => {
+built("BH-326 what is already answered is one line with who said it and the day", () => {
   listSites();
   const cases = [
     ["side", "yard", "message", "Ms Weber", "Yard side"],
@@ -106,7 +108,7 @@ test("BH-326 what is already answered is one line with who said it and the day",
   assert.ok(inside(button(claim, "genuine"), "em").includes("A claim, not proof"));
 });
 
-test("BH-326 Really on offer? opens the page's own check, with the card of F in it", () => {
+built("BH-326 Really on offer? opens the page's own check, with the card of F in it", () => {
   listSites();
   const warned = flat("karlshorst");
   const offered = (state, list) => items(byId(section(state, list), "offered"));
@@ -136,7 +138,7 @@ test("BH-326 Really on offer? opens the page's own check, with the card of F in 
   assert.equal(inside(button(last, "genuine"), "em"), GENUINE.why);
 });
 
-test("BH-326 a flat with only an address keeps its five buttons and has no line under them", async (t) => {
+built("BH-326 a flat with only an address keeps its five buttons and has no line under them", async (t) => {
   listSites();
   const html = flatView(address());
   assert.equal(buttons(byId(html, "owner-knows")).filter((b) => b.text.endsWith("needs the listing")).length, 5);

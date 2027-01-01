@@ -234,7 +234,7 @@ test("the reply 2 turns the button solid, quotes the reply and moves the ranking
   assert.deepEqual(page.order(), before, "the ranking from before");
 });
 
-waiting("BH-326 the reply 2 turns the button solid, quotes the reply and moves the ranking; Undo takes it back", async (t) => {
+test("BH-326 the reply 2 turns the button solid, quotes the reply and moves the ranking; Undo takes it back", async (t) => {
   const page = await visit(t);
   await page.flat("marzahn");
   await page.ladder("side");
@@ -244,7 +244,7 @@ waiting("BH-326 the reply 2 turns the button solid, quotes the reply and moves t
   assert.match(listed(page.html()), /Bedroom side/, "open again");
 });
 
-waiting("BH-326 an unclear reply changes nothing and says why", async (t) => {
+test("BH-326 an unclear reply changes nothing and says why", async (t) => {
   const page = await visit(t);
   await page.flat("marzahn");
   await page.ladder("side");
