@@ -68,6 +68,17 @@ test("real print 2: where the strict reader and the text say two values, the fac
   assert.equal(got.facts.rent, 1000, "what only the text says is a fact");
 });
 
+test("real print 2: heating that is in the service charges is said so, with no figure", async () => {
+  const to = { "+ 90": "in Nebenkosten enthalten", "1.309": "1.219" };
+  // the unit that stood behind the heating's figure goes with it
+  const pages = PAGES.map((page) => ({ ...page, words: page.words.filter((w, i) => page.words[i - 1]?.text !== "+ 90").map((w) => ({ ...w, text: to[w.text] ?? w.text })) }));
+  const got = await read(pages);
+  assert.deepEqual([got.facts.heatingIn, got.facts.heat, got.facts.warm, got.unsure], ["inside", undefined, 1219, {}]);
+  const [row] = fileRow(createState(), "print.pdf", got).rows;
+  assert.ok(row.listing.split("\n").includes("Heizkosten: in den Nebenkosten enthalten"), row.listing);
+  assert.equal((await read()).facts.heatingIn, undefined, "a figure of its own is no such line");
+});
+
 test("real print 2: a town outside Berlin comes from the line under the title, never from the office's line", async () => {
   const away = await read(changed({ "Wiener Straße 12, Kreuzberg, 10999 Berlin": "Hauptstraße 12, 14467 Potsdam", "Hauptstraße 12, 14467 Potsdam": "Lindenstraße 7, 10969 Berlin" }));
   assert.deepEqual(away.elsewhere, { plz: "14467", town: "Potsdam" });

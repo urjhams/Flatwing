@@ -150,6 +150,8 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
         if (out.facts[name] === undefined) out.facts[name] = value;
         else if (out.facts[name] !== value) { out.unsure[name] = [out.facts[name], value]; delete out.facts[name]; }
       }
+      // The whole value of the line, as the strict reader takes it: the heating has no figure of its own.
+      if (out.facts.heat === undefined && !out.facts.heatingIn && /^Heizkosten: in (?:den )?(?:Neben|Betriebs)kosten enthalten$/im.test(own)) out.facts.heatingIn = "inside";
       if (listing.elsewhere) out.elsewhere = listing.elsewhere; // another town (BH-383)
       const streets = listing.suggestedAddresses.map((a) => a.text);
       if (streets.length === 1) out.facts.address = streets[0];
