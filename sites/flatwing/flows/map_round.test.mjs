@@ -8,6 +8,7 @@ import { commute, nearbyUrl, parks, primarySchool, shops, stopsAround, stopsNear
 import { PLACES } from "../js/ui/sample_places.js";
 import { addText, createState, open, openPanel } from "../js/ui/store.js";
 import { cityPanel, tileWords } from "../js/ui/views/city.js";
+import { day } from "../js/ui/views/html.js";
 import { createBridge } from "../js/ui/world_bridge.js";
 import { eyeOf, screenOf, shot } from "../js/world/camera.js";
 import { HOMES } from "../js/world/houses.js";
@@ -88,7 +89,7 @@ test("under the trip the panel lists the stops with number, distance, lines, sou
   const html = panelOf("work", { commute: TRIP });
   const [trip, list] = html.split("<h4>Stops nearby</h4>");
   assert.match(words(trip), /Home U5 Alexanderplatz city centre 12 min/);
-  assert.equal(words(`<b${list}`).replace(/^.*?(?=1 Near)/, ""), "1 Near <one> U5 M10 90 m 2 Next 347 200 m In a straight line. A demo: Sample timetable, 2026-12-25");
+  assert.equal(words(`<b${list}`).replace(/^.*?(?=1 Near)/, ""), "1 Near <one> U5 M10 90 m 2 Next 347 200 m In a straight line. A demo: Sample timetable, 25 Dec 2026");
   assert.deepEqual(badges(list).map(([name]) => name), ["U5", "M10", "347"]);
   assert.equal(badges(list)[0][1], "#123456", "a line of the trip has one colour in the panel");
   assert.equal(badges(trip)[0][1], "#123456");
@@ -111,7 +112,7 @@ test("each sample lists its baked stops, and the map has the same ones", () => {
     const { value, places } = SAMPLE_STOPS.stops[id], text = words(cityPanel(sample(id), "work"));
     assert.ok(value.length > 0 && value.length <= 5, id);
     value.forEach((s, i) => assert.ok(text.includes(`${i + 1} ${s.name} ${s.lines.map(([l]) => l).join(" ")} ${s.metres} m`), `${id}: ${s.name} in ${text}`));
-    assert.ok(text.includes(`${SAMPLE_STOPS.source}, ${SAMPLE_STOPS.date}`), "source and date");
+    assert.ok(text.includes(`${SAMPLE_STOPS.source}, ${day(SAMPLE_STOPS.date)}`), "source and date");
     assert.deepEqual(places.map(([name, x, y]) => [name, Math.round(Math.hypot(x, y))]), value.map((s) => [s.name, s.metres]), id);
   }
 });

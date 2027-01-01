@@ -9,13 +9,14 @@ import { flatView } from "../js/ui/views/flat.js";
 const before = (html) => html.slice(0, html.indexOf('class="flats"'));
 
 // BH-025
-test("sample data is no answer: the fresh list has no registration form before the ranking, a real answer brings it", () => {
+// BH-314: registering belongs to one flat, so All flats has no registration form, also after a real answer.
+test("sample data is no answer: the fresh list has no registration form before the ranking, and a real answer brings none (BH-314)", () => {
   const fresh = createState();
   assert.ok(fresh.flats.every((f) => f.got?.side), "premise: the samples carry a side as sample data");
   assert.doesNotMatch(before(listView(fresh)), /id="group"|data-action="register"|Moving in\?/);
   for (const source of ["site", "message"]) {
     const answered = siteSaid(createState(), "kreuzberg", "pets", { answer: { value: "yes", source, by: "Sample owner", date: "2026-12-24" } });
-    assert.match(before(listView(answered)), /id="group"/, source);
+    assert.doesNotMatch(before(listView(answered)), /id="group"|data-action="register"|Moving in\?/, source);
   }
 });
 

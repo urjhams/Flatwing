@@ -277,6 +277,8 @@ test("Search with two rows opens the first flat, lists the other and empties the
   page.paste(OTHER_LISTING);
   assert.equal(page.land.innerHTML.match(/data-action="remove-row"/g).length, 2, "two rows");
   await page.search();
+  assert.equal(page.pages.innerHTML, "", "Search opens no flat page (BH-280)");
+  await page.press(/data-action="see-flat"/);
   assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 21<\/span>/);
   assert.match(page.pages.innerHTML, /<span>Turmstraße 23<\/span>/);
   await page.press(/data-action="home"/);

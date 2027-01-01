@@ -58,7 +58,7 @@ test("the first flat is named with its figure for each wish that is on, each wit
   for (const key of ["quiet", "sun", "commute", "cost"]) assert.ok(answer.includes(`${DEMANDS[key].label}:`), key);
   assert.ok(!answer.includes(DEMANDS.bike.label), "a wish that is off is not spoken of");
   assert.ok(answer.includes(`${top.facts.night_db.value} dB at night, outside the bedroom's wall. The city of Berlin: Berlin noise map 2022, calculated for each wall, night, 2022`), answer);
-  assert.match(answer, /VBB timetable.*, 2026-12-22/);
+  assert.match(answer, /VBB timetable.*, 22 Dec 2026/);
   assert.equal(html.match(/<small class="src">/g).length, 4, "one source for each figure");
   assert.equal(said(state, "Why is " + top.name + " first?"), answer);
 });

@@ -90,7 +90,7 @@ test("while a money or ID question is open the panel leads with the line, the qu
     const state = addText(open(createState(), "kreuzberg"), line, { attach: "kreuzberg" });
     const html = fitView(state);
     assert.doesNotMatch(html, /Nothing contradicts the city|Not compared with the city/, line);
-    const at = [`<q>${line}</q>`, "before you have seen the flat?", `<p class="say"><b>${step.replace("'", "&#39;")}</b></p>`, "Ask the owner"].map((part) => html.indexOf(part));
+    const at = [`<q>${line}</q>`, "before you have seen the flat?", `<p class="say"><b>${step.replace("'", "&#39;")}</b></p>`, '<p class="exact">Exactly this is sent.</p>'].map((part) => html.indexOf(part));
     assert.ok(at.every((where) => where >= 0), `${line}: ${at}`);
     assert.deepEqual([...at].sort((a, b) => a - b), at, line);
   }

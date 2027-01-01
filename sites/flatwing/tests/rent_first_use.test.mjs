@@ -279,7 +279,7 @@ test("the verdict says 'probably' of this flat, and states the law of § 556f BG
   assert.ok(all.length >= 2, "the sentence is missing");
   for (const sentence of all) {
     assert.match(sentence, /10 percent rule probably does not apply to this flat\b/i);
-    assert.match(sentence, /it does not apply to one first used and let after 1 October 2014/);
+    assert.match(sentence, /it does not apply to one first used and let after 1 Oct 2014/);
     assert.doesNotMatch(sentence, /probably does not apply to a flat/i);
     isVerdict(sentence, "this flat");
   }

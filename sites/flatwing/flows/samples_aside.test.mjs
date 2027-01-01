@@ -156,11 +156,12 @@ test("two flats, or one sample left, keep the question card", () => {
   assert.doesNotMatch(note(one), /first flat/);
 });
 
-test("under the first flat card the registration step stays, once an owner has answered", () => {
+// BH-314: registering belongs to one flat. All flats keeps the first flat card and has no "Moving in?" step.
+test("under the first flat card All flats has no registration step, also once a group was chosen (BH-314)", () => {
   const registered = { ...address(), after: { group: "eu", activity: "student" } };
   const state = list(registered);
   assert.match(note(state), /first flat/);
-  assert.match(listView(state), /Moving in\?/);
+  assert.doesNotMatch(listView(state), /Moving in\?|id="group"|data-action="register"/);
 });
 
 function actions(state) {

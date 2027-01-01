@@ -139,7 +139,8 @@ test("BH-326 a flat with only an address keeps its five buttons and has no line 
   assert.equal(action(entry, "register-papers").length, 1);
   assert.equal(action(entry, "register-owner").length, 0);
   assert.doesNotMatch(words(html), /Solid buttons show|Dashed ones need the owner/);
-  const page = await visit(t);
+  // The stand-in register answers with the house, so the address is taken (lead's ruling, pull request 99).
+  const page = await visit(t, { features: [{ geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a1", str_name: "Turmstraße", hnr: 21, plz: "10559", ort_name: "Mitte", plr_nr: "01100101" } }] });
   await page.addListing("Turmstraße 21, 10559 Berlin");
   await page.press("open", "added-1");
   await page.press("ask", "pets");

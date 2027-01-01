@@ -335,7 +335,8 @@ test("only what reads like a street goes to the city's register", async (t) => {
   await page.add("Kaltmiete: 500 €\n50 m²\nAnsprechpartner: Herr Meier 030 123 456");
   await page.add("My name is Anna Schmidt, my budget is 900");
   await page.add("Kaltmiete: 500 €\n50 m²\nHerr Meier 12");
-  assert.deepEqual(page.asked, []);
+  // The listing's text goes to the model (BH-264): its two addresses are not the city's register.
+  assert.deepEqual(page.asked.filter((url) => !/\/sites\/flatwing\/agent-manifest\.json$|\/chat\/completions$/.test(url)), []);
   assert.match(page.shown(), /Pasted listing/);
   for (const address of ["Turmstr. 21", "turmstr 21", "Unter den Linden 5", "Straße des 17. Juni 135", "Wilhelmsaue 12"]) {
     assert.ok(flatOf(added(address)).looking, address);

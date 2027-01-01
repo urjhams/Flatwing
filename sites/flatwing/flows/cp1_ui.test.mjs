@@ -444,10 +444,10 @@ test("as today: on a flat without rooms the step is there at once, and it stays 
 // BH-005
 test("as today: the night panel gives the noise map's name with the date of its figure", () => {
   const wall = (db, faces) => ({ db, calculated: true, faces });
-  for (const [layer, name, date] of [["ua_stratlaerm_2022:dc", "traffic", "2022"], ["ua_stratlaerm_2022:de_strassen_oberirdischeubahn2022", "tram tracks", "2023-05-04"]]) {
+  for (const [layer, name, date, shown] of [["ua_stratlaerm_2022:dc", "traffic", "2022", "2022"], ["ua_stratlaerm_2022:de_strassen_oberirdischeubahn2022", "tram tracks", "2023-05-04", "4 May 2023"]]) {
     const noise = { value: { quiet: 38, loud: 55, street: wall(55, "N"), yard: wall(38, "S") }, source: "City of Berlin, layer " + layer, date };
     const flat = { ...createState().flats[0], sample: false, city: { noise }, facts: { night_db: { source: noise.source, date } } };
     const html = words(cityPanel(flat, "night")).replace(/&#39;/g, "'");
-    assert.ok(html.includes("the city's noise map 2022, " + name + ", " + date), html);
+    assert.ok(html.includes("the city's noise map 2022, " + name + ", " + shown), html);
   }
 });

@@ -169,7 +169,7 @@ test("every kind of answer the page can give has its source line, from the vocab
   assert.match(words(kinds["a company's site through the directory"][0]), /Another site: from the company's own site, Lindenhof Homes \(demo company\), 25 Dec 2026/);
   assert.match(words(kinds["the landlords desk"][0]), /Another site: the Berlin landlords desk \(unofficial\)/);
   assert.match(words(kinds["a trial card"][0]), /An owner: trial card, not a real owner/);
-  assert.match(words(kinds["asking rents from GUTHMANN"][0]), /A public source: GUTHMANN®, data of 25 December 2026\./);
+  assert.match(words(kinds["asking rents from GUTHMANN"][0]), /A public source: GUTHMANN®, data of 25 Dec 2026\./);
   const news = whatIsNew(sample, answered(sample, "kreuzberg", "pets", LINDENHOF), "kreuzberg");
   assert.match(news[0], /^Kreuzberg: Pets: yes\. Another site: from the company's own site, Lindenhof Homes \(demo company\), 25 Dec 2026\.$/);
 });

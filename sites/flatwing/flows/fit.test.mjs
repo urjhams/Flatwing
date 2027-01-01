@@ -86,7 +86,7 @@ test("a floor that is not there, alone: both numbers, the source with its date, 
   assert.match(text, /Floors are sometimes added\. Ask when\./);
   assert.match(text, /Etage: 5\. OG/, "the line of the listing");
   assert.match(text, /building|ALKIS/i);
-  assert.match(text, /2026-12-22|22 December 2026/, "the date of the figure");
+  assert.match(text, /22 Dec 2026/, "the date of the figure");
   assert.ok(classed(html, "hm"), "amber");
   assert.ok(!classed(html, "no") && !classed(html, "stop") && !text.includes(HARD), "no red");
   restrained(html);
@@ -108,7 +108,7 @@ test("an honest cheap flat: a soft sign with source and date, and no red", () =>
   assert.ok(text.includes(SOFT), text);
   assert.match(text, /still inside the rent index/);
   assert.match(text, /Kaltmiete: 450 €/);
-  assert.match(text, /2026-11-30|30 November 2026/);
+  assert.match(text, /30 Nov 2026/);
   assert.ok(classed(html, "hm"));
   assert.ok(!classed(html, "no") && !classed(html, "stop"), "no red");
   assert.doesNotMatch(text, /Don't pay/);

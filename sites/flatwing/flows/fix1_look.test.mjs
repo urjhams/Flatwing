@@ -40,8 +40,8 @@ test("an open question's panel stands under the row of questions, one at a time"
 // BH-003
 test("every city figure's whole source and date stand in its opened panel, at least 14 px high", () => {
   const lines = ["night", "sun", "work", "food", "kids", "safety", "green", "money"].map((id) => words(/<small class="src">(.*?)<\/small>/.exec(panel(id))[1]));
-  const wanted = [/noise map 2022.*, 2022$/, /our own calculation.*2026-12-22/, /VBB timetable.*2026-12-22/, /OpenStreetMap.*2026-12-22/,
-    /Kita register.*2026-12-22/, /Police Berlin 2025.*, 2025$/, /OpenStreetMap contributors, 2026-12-22/, /service charges 2024.*heating cost 2025.*, 2024 and 2025$/];
+  const wanted = [/noise map 2022.*, 2022$/, /our own calculation.*22 Dec 2026/, /VBB timetable.*22 Dec 2026/, /OpenStreetMap.*22 Dec 2026/,
+    /Kita register.*22 Dec 2026/, /Police Berlin 2025.*, 2025$/, /OpenStreetMap contributors, 22 Dec 2026/, /service charges 2024.*heating cost 2025.*, 2024 and 2025$/];
   wanted.forEach((line, i) => assert.match(lines[i], line));
   assert.match(declared(".src"), /font-size:14px/);
 });
@@ -69,7 +69,7 @@ test("the trip panel is a line of stops with their minutes", () => {
   const html = panel("work");
   assert.match(html, /class="trip"/);
   assert.match(words(html), /6 min walk 408 m U8 Kottbusser Tor 6 min Moritzplatz 8 min .* Alexanderplatz city centre 13 min/);
-  assert.match(words(html), /Stops: BVG timetable, Tuesday 12 January 2027, 8:30/);
+  assert.match(words(html), /Stops: BVG timetable, Tuesday 12 Jan 2027, 8:30/);
   // A change of line: the stop where it changes is named once.
   assert.equal(words(panel("work", "karlshorst")).match(/Warschauer Str\./g).length, 1);
 });

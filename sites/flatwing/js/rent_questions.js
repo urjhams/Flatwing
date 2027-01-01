@@ -5,7 +5,7 @@
 /** The exceptions an owner has to say unasked (§ 556g Abs. 1a BGB), by the number they have in the message. */
 const NAMED = [
   ["none", "nein", "no", "No exception"],
-  ["first_use", "erste Nutzung nach dem 1. Oktober 2014", "first used after 1 October 2014", "First used after 1 October 2014"],
+  ["first_use", "erste Nutzung nach dem 1. Oktober 2014", "first used after 1 Oct 2014", "First used after 1 Oct 2014"],
   ["full_modernisation", "erste Vermietung nach umfassender Modernisierung", "first letting after a comprehensive modernisation", "First letting after a comprehensive modernisation"],
   ["previous_rent", "höhere Vormiete", "a higher rent before", "The tenant before already paid more"],
   ["modernised", "Modernisierung in den letzten drei Jahren", "modernised in the last three years", "Modernised in the last three years"],
@@ -62,5 +62,5 @@ export function rentReply(words, fact) {
   if (fact === "furnished") return Object.keys(FURNISHED).find((value) => FURNISHED[value].test(words));
   if (NONE.test(words)) return "none";
   const plain = (text) => text.toLowerCase().replace(/ß/g, "ss");
-  return NAMED.find(([, german, english], i) => words === String(i + 1) || (i > 0 && [german, english].some((one) => plain(one) === words)))?.[0];
+  return NAMED.find(([, german, english], i) => words === String(i + 1) || (i > 0 && [german, english, english.replace(" Oct ", " October ")].some((one) => plain(one) === words)))?.[0];
 }

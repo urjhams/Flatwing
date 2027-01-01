@@ -304,7 +304,7 @@ test("a note about an exception takes only an answer the rent check knows, so th
 // BH-057
 test("the guard keeps the figures of the exception texts and of what other tools gave, and no figure the model sent itself", LIMIT, () => {
   const says = rentSays(kreuzberg());
-  const quoted = "The rule does not apply to a flat that was first used and let after 1 October 2014.";
+  const quoted = "The rule does not apply to a flat that was first used and let after 1 Oct 2014.";
   assert.equal(guardFigures(quoted, says), quoted);
   const heard = heardIn({ flats: [{ night: 62, monthly_eur: 1377 }] }, {});
   const other = "It is 62 dB at night, and 1,377 € a month, or 1377.";

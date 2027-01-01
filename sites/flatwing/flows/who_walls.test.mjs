@@ -11,6 +11,7 @@ import { sunOf } from "../js/sun.js";
 import { noiseFor } from "../js/ui/noise.js";
 import { createState, onAll, open } from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
+import { day } from "../js/ui/views/html.js";
 import { cityPanel, tileWords } from "../js/ui/views/city.js";
 import { rentCard, rentPanel } from "../js/ui/views/rent.js";
 import { kindOf, saidLine } from "../js/who_said.js";
@@ -53,10 +54,10 @@ const ADDED_SUN = MODEL + "clear sky, 21 March, 21 June and 21 December, ";
 // BH-005
 test("the sun is this page's own figure, from the city's building model: added address, sample, panel and agents", LIMIT, async () => {
   const flat = await flatOf("karl_marx_allee_90");
-  assert.equal(saidLine(sunOf(flat)), ADDED_SUN + flat.city.house.date);
-  assert.deepEqual(linesIn(cityPanel(flat, "sun")), [ADDED_SUN + flat.city.house.date]);
+  assert.equal(saidLine(sunOf(flat)), ADDED_SUN + day(flat.city.house.date));
+  assert.deepEqual(linesIn(cityPanel(flat, "sun")), [ADDED_SUN + day(flat.city.house.date)]);
   assert.equal(saidLine({ ...SOURCES.sun }), MODEL + "middle floor, clear sky, 21 March, date not known");
-  for (const id of ["kreuzberg", "karlshorst", "marzahn"]) assert.deepEqual(linesIn(cityPanel(sample(id), "sun")), [MODEL + "middle floor, clear sky, 21 March, read 2026-12-22"], id);
+  for (const id of ["kreuzberg", "karlshorst", "marzahn"]) assert.deepEqual(linesIn(cityPanel(sample(id), "sun")), [MODEL + "middle floor, clear sky, 21 March, read 22 Dec 2026"], id);
   // An answer kept from before the words changed is still this page's.
   assert.equal(kindOf({ source: "Our own calculation from the register's outlines and floors, clear sky, 21 March", value: {} }), "page");
   const actions = new Map();

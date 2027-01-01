@@ -190,7 +190,10 @@ const earlyWalk = async (t, lanes) => {
   return { early, flat, page };
 };
 
-test("BH-313 a model of Too early to ask gets only the cleaned text", async (t) => {
+// Parked, it runs and is reported as todo: it waits for Quân's ruling on BH-313 against BH-039. BH-313 hands a pasted
+// reply to the model, BH-039 keeps a pasted reply on the device. Until he rules the reply stays on the device, so this
+// case fails at the reply's model. The other cases of BH-313 pass, and the id is off the waiting list for them.
+test("BH-313 a model of Too early to ask gets only the cleaned text", { todo: "parked: waits for a ruling, BH-313 against BH-039" }, async (t) => {
   const { early } = await earlyWalk(t);
   assert.equal(early.length, 2, "the listing and the pasted reply");
   for (const [text, options] of early) {
@@ -294,7 +297,7 @@ test("BH-324 What papers do I need? shows three buttons and an optional date, an
 
   const dated = [];
   const second = await walk(t, { date: "2027-02-01", calls: dated });
-  assert.ok(words(second.byId("pages").innerHTML).includes("Last day to register: 15 February 2027"));
+  assert.ok(words(second.byId("pages").innerHTML).includes("Last day to register: 15 Feb 2027"));
   assert.deepEqual(sent(dated), [TOOL_CALL], "the date is not sent");
 });
 

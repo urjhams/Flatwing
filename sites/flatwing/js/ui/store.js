@@ -729,8 +729,15 @@ const houseOf = ({ house, heat } = {}) => ({ floors: house?.value?.floors, floor
 const rentOf = ({ value, date } = {}) => value && { ...value, nearby_date: date, index_date: date };
 
 /** The listing, the replies and the answers about this flat against the city and the words (fit.js), or null without any. */
+// ponytail: kept per flat object. A flat is never changed in place (every step makes a new one), and the ranking asks
+// for the same check many times in one redraw.
+const checks = new WeakMap();
 export function checkFlat(flat) {
   if (!flat.text && !flat.replies?.length && !flat.otherListing) return null;
+  if (!checks.has(flat)) checks.set(flat, checkNow(flat));
+  return checks.get(flat);
+}
+function checkNow(flat) {
   const check = checkListing({
     text: flat.text ?? "", flat: flat.text ? fieldsOf(flat) : { ...flat.fix }, house: houseOf(flat.city), rent: rentOf(flat.city?.rent) ?? officialRent(flat),
     dismissed: flat.dismissed, confirmed: flat.confirmed,

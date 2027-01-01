@@ -20,10 +20,10 @@ const link = (href, words) => `<a href="${esc(href)}" target="_blank" rel="noope
 /** "Source: X" without its first word, where the line says already whose word it is. */
 const bareSource = (text) => text.replace(/^Source: /, "");
 
-/** The tile. It says one short state and never warns by its colour. */
+/** The tile. It says one short state. `data-over` marks a rent above the range where the rent cap can apply (rentVerdict), and nothing else. */
 export function rentTile(flat, open) {
-  const { state } = rentVerdict(flat);
-  return `<button class="tile wide${state === "looking it up" ? " wait" : ""}" data-action="panel" data-id="rent" aria-pressed="${esc(open === "rent")}" aria-label="Rent: ${esc(state)}, against the official range">${icon("range")}<b>${esc(state)}</b><em>Rent, official range</em></button>`;
+  const { state, over } = rentVerdict(flat);
+  return `<button class="tile wide${state === "looking it up" ? " wait" : ""}" data-action="panel" data-id="rent"${over ? " data-over" : ""} aria-pressed="${esc(open === "rent")}" aria-label="Rent: ${esc(state)}, against the official range">${icon("range")}<b>${esc(state)}</b><em>Rent, official range</em></button>`;
 }
 
 /** The official range as a band, its middle as a lighter band inside it, and the asked rent as a dark mark. */

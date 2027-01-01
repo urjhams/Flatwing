@@ -1,6 +1,7 @@
 // Who said it: the one place that names the source of an answer or a figure, from the data's own source field. The page's
 // panels, the assistant's answers and what agents get all ask here. No DOM. The behaviour is in ../flows/who_said.test.mjs.
 import { ADDED } from "./cost.js";
+import { day } from "./ui/views/html.js";
 import { lineOf } from "./directory.js";
 import { LABELS } from "./ladder.js";
 
@@ -44,7 +45,7 @@ const namedBy = (source) => NAMES.find(([, name]) => name.test(source ?? ""))?.[
 /** The source is one that kindOf() knows: a test holds every source of the page to it. */
 export const isNamed = ({ source }) => Object.hasOwn(ANSWERS, source) || NAMES.some(([, name]) => name.test(source ?? ""));
 
-const longDay = (date) => (/^\d{4}-\d{2}-\d{2}/.test(date) ? new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : date);
+const longDay = (date) => (/^\d{4}-\d{2}-\d{2}/.test(date) ? day(date) : date);
 /** A demo company says that it is one wherever its name stands. */
 export const demoOf = (name) => (lineOf((line) => line.name === name)?.demo ? "demo company" : "");
 
@@ -73,7 +74,8 @@ export function whoSaid(given, says) {
   const plain = () => `${kind === "city" ? from.source.replace(/^City of Berlin, /, "") : from.source}, ${from.date ?? from.reason ?? "date not known"}`;
   // A sum of the listing's own lines (cost.js) has no day of its own: it says what it is, and that nobody checked it.
   const own = Object.hasOwn(ANSWERS, from.source) ? answerSays(from) : isOurs(from) || OURS.test(from.source ?? "") ? ourWords(from) : from.source === ADDED ? ADDED : plain();
-  return { kind, who: WHO[kind], says: says ?? own };
+  // BH-375: a day inside the words of a source is said in the page's one date style.
+  return { kind, who: WHO[kind], says: (says ?? own).replace(/\b\d{4}-\d{2}-\d{2}\b/g, day) };
 }
 /** The same as one line of text. */
 export const saidLine = (from, says) => { const { who, says: rest } = whoSaid(from, says); return `${who}: ${rest}`; };

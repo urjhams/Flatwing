@@ -17,14 +17,14 @@ export const MIETSPIEGEL = {
    "built_from": 1973,
    "part": "Ost",
    "page": 16,
-   "says": "The rows for 1973 to 1990 in the former east include flats begun before 3 October 1990 with GDR money and finished later (Wendewohnungen). West-Staaken counts as east. East and west follow the districts as they were on 31 December 2000."
+   "says": "The rows for 1973 to 1990 in the former east include flats begun before 3 Oct 1990 with GDR money and finished later (Wendewohnungen). West-Staaken counts as east. East and west follow the districts as they were on 31 Dec 2000."
   },
   {
    "mark": "**",
    "built_from": 1991,
    "part": null,
    "page": 16,
-   "says": "The rows for 1991 to 2001 are without flats begun before 3 October 1990 with GDR money (Wendewohnungen)."
+   "says": "The rows for 1991 to 2001 are without flats begun before 3 Oct 1990 with GDR money (Wendewohnungen)."
   }
  ],
  "deduction": {

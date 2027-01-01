@@ -29,7 +29,7 @@ const source = ({ title, url }) => `<li>${/^https:\/\//i.test(url) && URL.canPar
 export function checklistView({ fromOwner, fromYou = [], deadline, sources = [], checked, applies, why_not: why, said }) {
   const body = said ? `<p class="say" role="status">Ankommen did not answer.</p>` : applies === false ? `<p>${esc(why ?? "")}</p>` : "";
   const list = fromYou.length ? `<ul>${fromYou.map((one) => `<li>${paper(one)}</li>`).join("")}</ul>` : "";
-  const due = deadline ? `<p>${esc(deadline.text)}</p>${deadline.last_day ? `<p><b>Last day to register: ${new Date(deadline.last_day).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</b></p>` : ""}` : "";
+  const due = deadline ? `<p>${esc(deadline.text)}</p>${deadline.last_day ? `<p><b>Last day to register: ${day(deadline.last_day)}</b></p>` : ""}` : "";
   const who = said ? "" : `<p class="src">From the Ankommen registration guide, a site by another team.</p>`;
   return `<div class="checklist">${who}${body}<h5>From the owner</h5>${fromOwner.paper ? `<p>${paper(fromOwner.paper)}</p>` : ""}${signsWords(fromOwner.signs)}<h5>From you</h5>${list}${due}${sources.length ? `<ul>${sources.map(source).join("")}</ul>` : ""}${checked ? `<p class="src">Checked ${esc(day(checked))}</p>` : ""}</div>${GUIDE_FORM}`;
 }

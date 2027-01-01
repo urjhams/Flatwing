@@ -51,7 +51,7 @@ test("BH-323 WS-103 gives F1, F4, F5, F6 and a pasted reply with no request to a
   await soon();
   assert.deepEqual(calls.map((c) => [c.kind, c.args]), [["guide", { step: "anmeldung", group: "non_eu", activity: "other" }]]);
   assert.deepEqual(used, before, "step 2 calls no model");
-  for (const part of ["From the owner", "From you", "Last day to register: 15 February 2027", ...EXPECTED.ankommen_tool_recorded.answer.documents.map((d) => d.en)]) assert.ok(said().includes(part), part);
+  for (const part of ["From the owner", "From you", "Last day to register: 15 Feb 2027", ...EXPECTED.ankommen_tool_recorded.answer.documents.map((d) => d.en)]) assert.ok(said().includes(part), part);
 
   await paste("Haustiere sind erlaubt.");
   const answered = words(byId(shown(), "owner-said"));
