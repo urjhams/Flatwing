@@ -30,7 +30,7 @@
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "The page and its assistant ask Flatwing's shared read address_facts, through city.js, for the city's facts of an address that the visitor types, each time after the visitor agreed on a card. Only that address is sent. The invented flats have no address. No other site is asked."
+    "note": "The page and its assistant ask Flatwing's shared read address_facts, through city.js, for the city's facts of an address that the visitor types, each time after the visitor agreed on a card. Only that address is sent. The invented flats have no address. No other site is asked by the page. The shared reads answer_question and answer_claim ask Spree Heat's shared read building_status, with the building code alone."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -75,7 +75,9 @@
     "agentTools": [
       "check_unit",
       "ask_city_facts",
-      "book_viewing"
+      "book_viewing",
+      "answer_question",
+      "answer_claim"
     ]
   }
 }

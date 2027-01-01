@@ -42,9 +42,9 @@ for (const { name, request, answer } of cases) {
 }
 
 // BH-009
-test("check_unit is the one shared action: a read, over the bridge, for every site", () => {
+test("check_unit is the one shared action for every site: a read, over the bridge; the owner's two answers are shared beside it", () => {
   const actions = shared();
-  assert.deepEqual(actions.map(action => action.name), ["check_unit"]);
+  assert.deepEqual(actions.map(action => action.name), ["check_unit", "answer_question", "answer_claim"]);
   const [{ effect, availability, callerOrigins }] = actions;
   assert.deepEqual({ effect, availability, callerOrigins }, { effect: "read", availability: "bridge", callerOrigins: ["*"] });
 });
