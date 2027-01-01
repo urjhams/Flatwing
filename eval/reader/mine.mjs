@@ -52,7 +52,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     candidate = otariPicks(await otariModels(), [candidate])[0];
     if (!candidate.usdPerM) candidate = undefined;
   }
-  if (id !== "rules" && (module.STAND_IN || !candidate || !hasKey(candidate.provider))) {
+  if (id !== "rules" && (module.STAND_IN || !candidate || !hasKey(candidate.provider, candidate.model))) {
     console.log("rules only: " + (module.STAND_IN ? "part B's module is not there" : "no key or no price for this model"));
     candidate = undefined;
   }

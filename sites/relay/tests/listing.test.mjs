@@ -75,7 +75,7 @@ test('the first model answers: Otari at the EU address, thinking off, and Worker
   const e = env(() => answer('{"rooms":2}'));
   const got = await read(e);
   assert.equal(got.status, 200);
-  assert.deepEqual(got.json(), { content: '{"rooms":2}', model: QWEN });
+  assert.deepEqual(got.json(), { content: '{"rooms":2}', model: QWEN, usage: { prompt_tokens: 100, completion_tokens: 50 } });
   assert.equal(e.ran.length, 0);
   const [{ url, init }] = e.sent;
   assert.equal(url, 'https://eu.api.otari.ai/api/v1/chat/completions');
@@ -107,7 +107,7 @@ test('the first model fails: the fallback on Workers AI answers, thinking off', 
   for (const otari of [() => new Response('boom', { status: 500 }), () => { throw new Error('network'); }, () => new Response('not json'), () => answer('')]) {
     const e = env(otari);
     const got = await read(e);
-    assert.deepEqual(got.json(), { content: 'from workers ai', model: GEMMA });
+    assert.deepEqual(got.json(), { content: 'from workers ai', model: GEMMA, usage: {} });
     assert.equal(e.sent.length, 1, 'Otari was asked first');
     assert.equal(e.ran.length, 1);
     assert.equal(e.ran[0].model, GEMMA);

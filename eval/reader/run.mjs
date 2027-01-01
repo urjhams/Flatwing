@@ -2,6 +2,8 @@
 //   node --env-file=<.env.local> eval/reader/run.mjs          every candidate, three runs, writes docs/evidence/model-eval.md
 //   node --env-file=<.env.local> eval/reader/run.mjs --list   Otari's chat models and their prices, no model call
 // Keys: OTARI_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN. They go into the Authorization header and nowhere else.
+// Without Cloudflare keys: EVAL_RELAYS='{"<model>":"http://127.0.0.1:8791/v1"}' asks a Workers AI model through a relay
+// that runs here ("wrangler dev --var LISTING_MODEL:<model>" in sites/relay), as a page does: task "read a listing".
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -92,13 +94,15 @@ export function spender(file = new URL("spend.json", import.meta.url), today = n
 
 const env = process.env;
 const otariBase = () => `https://${env.OTARI_API_KEY.startsWith("otk_v1_eu_") ? "eu." : ""}api.otari.ai/api/v1`;
-export const hasKey = (provider) => provider === "otari" ? !!env.OTARI_API_KEY : !!(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN);
+const RELAYS = JSON.parse(env.EVAL_RELAYS ?? "{}");
+export const hasKey = (provider, model) => provider === "otari" ? !!env.OTARI_API_KEY : !!(RELAYS[model] || (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN));
 const endpoint = (provider) => provider === "otari" ? [otariBase(), env.OTARI_API_KEY]
   : [`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`, env.CLOUDFLARE_API_TOKEN];
 const NO_THINKING = { chat_template_kwargs: { enable_thinking: false }, enable_thinking: false };
 
 /** One chat call: { content, input, output, thought, plain }, or throws with .status. Nothing of a failed answer is kept. */
 export async function call(c, messages) {
+  if (RELAYS[c.model]) return viaRelay(RELAYS[c.model], c, messages);
   const [base, key] = endpoint(c.provider);
   const post = (extra) => fetch(base + "/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -111,6 +115,18 @@ export async function call(c, messages) {
   if (!res.ok) throw Object.assign(new Error("HTTP " + res.status), { status: res.status });
   const body = await res.json(), message = body.choices?.[0]?.message ?? {};
   return { content: message.content ?? "", input: body.usage?.prompt_tokens, output: body.usage?.completion_tokens, thought: !!(message.reasoning_content || message.reasoning) };
+}
+
+/** The same call as a page makes it. The relay cuts an answer at 700 tokens and gives a model 5 seconds. */
+async function viaRelay(base, c, [system, user]) {
+  const res = await fetch(base + "/read-listing", {
+    method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { origin: "http://localhost", "content-type": "application/json" },
+    body: JSON.stringify({ system: system.content, lines: user.content.split("\n") }),
+  });
+  if (!res.ok) throw Object.assign(new Error("HTTP " + res.status), { status: res.status });
+  const body = await res.json();
+  if (body.model !== c.model) throw new Error("the fallback answered"); // this model failed or took over 5 seconds
+  return { content: body.content, input: body.usage?.prompt_tokens, output: body.usage?.completion_tokens, thought: false };
 }
 
 const priceOf = (m) => {
@@ -233,7 +249,7 @@ async function main() {
   let candidates = CANDIDATES;
   if (hasKey("otari")) candidates = otariPicks(await otariModels(), CANDIDATES);
   candidates = candidates.filter((c) => {
-    const ok = !module.STAND_IN && hasKey(c.provider);
+    const ok = !module.STAND_IN && hasKey(c.provider, c.model);
     if (!ok) console.log(`${c.name}: not run, ${module.STAND_IN ? "part B's module is not there" : "no key for " + c.provider}`);
     return ok;
   });

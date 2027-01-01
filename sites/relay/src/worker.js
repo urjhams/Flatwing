@@ -245,7 +245,7 @@ async function inTime(pending, giveUp) {
 const dollars = (text, otherwise) => { const n = parseFloat(text); return n >= 0 ? n : otherwise; };
 const answerOf = (out) => str(out?.choices?.[0]?.message?.content) ?? str(out?.response);
 
-// One call to Otari: the answer's text, or null when it was not made, failed, had no credit or was too slow.
+// One call to Otari: { content, usage }, content missing when it was not made, failed, had no credit or was too slow.
 // Why is never passed on: an error's text is not ours. The key goes into the Authorization header and nowhere else.
 // Without both prices (dollars per million tokens, from Otari's /models list) a call could not be counted, so it is not made.
 async function askOtari(env, later, day, model, messages) {
@@ -253,14 +253,14 @@ async function askOtari(env, later, day, model, messages) {
     const key = env.OTARI_API_KEY;
     const inPrice = dollars(env.OTARI_INPUT_USD_PER_M, null);
     const outPrice = dollars(env.OTARI_OUTPUT_USD_PER_M, null);
-    if (typeof key !== 'string' || !key || inPrice === null || outPrice === null) return null;
+    if (typeof key !== 'string' || !key || inPrice === null || outPrice === null) return {};
     let extra = { enable_thinking: false }; // thinking is on by default in qwen3.8-flash and is billed
     if (env.OTARI_EXTRA) extra = JSON.parse(env.OTARI_EXTRA);
     const body = JSON.stringify({ ...extra, model, messages, max_tokens: LISTING_TOKENS, stream: false });
     // Dollars per million tokens times tokens is millionths of a dollar. A token holds at least one byte.
     const cost = (input, output) => Math.ceil(input * inPrice + output * outPrice);
     const worst = cost(new TextEncoder().encode(body).length + TEMPLATE_TOKENS, LISTING_TOKENS);
-    if (!await reserveDollars(env.DB, day, worst, dollars(env.OTARI_DAY_USD, OTARI_DAY_USD) * 1e6)) return null;
+    if (!await reserveDollars(env.DB, day, worst, dollars(env.OTARI_DAY_USD, OTARI_DAY_USD) * 1e6)) return {};
     const stop = new AbortController();
     const out = await inTime(fetch((key.startsWith('otk_v1_eu_') ? OTARI_EU : OTARI_US) + '/chat/completions', {
       method: 'POST',
@@ -271,9 +271,9 @@ async function askOtari(env, later, day, model, messages) {
     // Without a figure for what was used, the reservation stays.
     const { prompt_tokens: input, completion_tokens: output } = out?.usage ?? {};
     if (Number.isFinite(input) && Number.isFinite(output)) later(settleDollars(env.DB, day, worst, cost(input, output)));
-    return answerOf(out) ?? null;
+    return { content: answerOf(out), usage: out?.usage };
   } catch {
-    return null;
+    return {};
   }
 }
 
@@ -288,7 +288,7 @@ async function askWorkersAi(env, later, call, model, messages) {
     const out = await inTime(env.AI.run(model, input));
     const used = usedNeurons([out?.usage]);
     if (used !== null) later(settle(env.DB, call, worst, used));
-    return { content: answerOf(out) ?? null };
+    return { content: answerOf(out) ?? null, usage: out?.usage };
   } catch {
     return { content: null };
   }
@@ -317,10 +317,13 @@ async function listing(request, env, ctx) {
     if (call === null) return refuse(429, SAY.address);
     for (const model of new Set([str(env.LISTING_MODEL) || MODEL, MODEL])) {
       let content;
-      if (model.startsWith('@cf/')) ({ content, full } = await askWorkersAi(env, later, call, model, messages));
-      else content = await askOtari(env, later, call.day, model, messages);
+      let usage;
+      if (model.startsWith('@cf/')) ({ content, usage, full } = await askWorkersAi(env, later, call, model, messages));
+      else ({ content, usage } = await askOtari(env, later, call.day, model, messages));
       if (content) {
-        return new Response(JSON.stringify({ content, model }), {
+        // the tokens the call used go back too: the eval counts its cost from them
+        const used = { prompt_tokens: usage?.prompt_tokens, completion_tokens: usage?.completion_tokens };
+        return new Response(JSON.stringify({ content, model, usage: used }), {
           headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
         });
       }

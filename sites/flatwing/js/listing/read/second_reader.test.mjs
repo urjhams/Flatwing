@@ -164,3 +164,17 @@ test("part B: the page never waits longer than its time, and with no credit or n
   assert.equal(await secondRead(none, async () => { asked++; return "{}"; }), none);
   assert.equal(asked, 0, "nothing to send: the model is not asked");
 });
+
+test("part B, checks: a sentence with two rents, a figure written as a word, a street name of several districts", () => {
+  const text = "Kastanienallee 12, 10435 Berlin\nBisher kostete sie 990 Euro kalt, ab Neuvermietung sind es 1.240 Euro kalt.\nSie hat drei Zimmer auf 78 Quadratmetern in einem Haus von 1895.";
+  const kept = checkModel({
+    rent: { value: 1240, quote: "1.240 Euro kalt" }, rooms: { value: 3, quote: "drei Zimmer" }, size: { value: 78, quote: "78 Quadratmetern" },
+    year: { value: 1895, quote: "Haus von 1895" }, address: { value: "x", quote: "Kastanienallee 12, 10435 Berlin" },
+  }, text);
+  assert.deepEqual(Object.keys(kept).sort(), ["address", "rent", "rooms", "size", "year"]);
+  assert.equal(kept.address.value, "Kastanienallee 12, 10435 Berlin");
+  // the earlier rent, a quote over both parts, and a word that is not the figure are refused
+  assert.deepEqual(checkModel({ rent: { value: 990, quote: "990 Euro kalt" } }, text), {});
+  assert.deepEqual(checkModel({ rent: { value: 1240, quote: "kalt, ab Neuvermietung sind es 1.240 Euro kalt" } }, text), {});
+  assert.deepEqual(checkModel({ rooms: { value: 4, quote: "drei Zimmer" } }, text), {});
+});
