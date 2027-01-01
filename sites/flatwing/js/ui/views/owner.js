@@ -210,6 +210,6 @@ export function ownerView(flat, state, { questions = () => [], evidenceFor, list
     return `${head}<p class="no-agent">${esc(why)}</p>${said(flat)}${list(entries)}${rest}${answer}${registerEntryView(flat, state)}${panel ? "" : codeFold(flat)}</section>`;
   }
   const offers = offered.length ? `<ol id="offered">${offered.map(offeredItem(flat)).join("")}</ol>` : "";
-  const ask = line ? `<form id="ask-owner" autocomplete="off"><label for="owner-question">Ask the owner</label><input id="owner-question" maxlength="300"><button type="submit" class="big a">Ask</button></form>` : "";
+  const ask = line ? `<form id="ask-owner" autocomplete="off"><label for="owner-question">Ask the owner</label><input id="owner-question" maxlength="300"><button type="submit" class="big q">Ask</button></form>` : "";
   return `${head}${said(flat)}${offers}${ask}${answer}${registerEntryView(flat, state)}${list(entries)}${rest}${panel ? "" : codeFold(flat)}${seeIt(flat)}</section>`;
 }

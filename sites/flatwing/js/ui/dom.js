@@ -1021,6 +1021,8 @@ function holding(button, { action, id }) {
 }
 /** The heading of the consent card on the screen: its bold question, or the title of the question for all flats. */
 function cardHeading() {
+  const owners = $("pages").querySelector?.("#ask-card h3"); // BH-325's card, whose buttons are "consent-yes" and "consent-no"
+  if (owners) return owners;
   const send = $("pages").querySelector?.('[data-action$="send"]');
   if (!send?.dataset) return null;
   if (send.dataset.action === "all-send") return send.closest(".pan")?.querySelector("header") ?? null;
@@ -1033,7 +1035,7 @@ function cardHeading() {
  * the card's own heading does. The keyboard goes to that heading, unless somebody types.
  */
 function showCard(heading, focuses = true) {
-  const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"]')].at(-1);
+  const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"], [data-action="consent-no"]')].at(-1);
   const end = no ? depthOf(no, page) + no.offsetHeight + GAP : 0;
   const place = (over) => {
     const [part, gap] = no && end - depthOf(panel, page) > page.clientHeight ? [heading, 6] : [panel]; // closer: the line above it stays hidden
@@ -1060,7 +1062,7 @@ function focusCard(heading) {
 let cardShown = "", cardAt = null; // the card of the last redraw, and how far the page was scrolled for it
 /** No card waits for a press: the sheet is at its own stop again. */
 function uncard() {
-  if (!$("pages").querySelector?.('[data-action$="send"], .ns-consent-actions')) $("sheet")?.classList?.remove("carded");
+  if (!$("pages").querySelector?.('[data-action$="send"], .ns-consent-actions, #ask-card')) $("sheet")?.classList?.remove("carded");
 }
 /**
  * A card that has just come is brought into view, whoever opened it. Not under an answer that is read, and not the guide's when
@@ -1432,8 +1434,7 @@ async function consent(card) {
   closeCard(false);
   return new Promise((done) => {
     answerCard = done;
-    keepTyping({ ...state, consent: { at: state.at, card } });
-    reveal("#ask-card", { block: "nearest" });
+    keepTyping({ ...state, consent: { at: state.at, card } }); // noticeCard brings it into view
   });
 }
 const ownerAsk = (flat, tool) => (sends) => askPeer(ownerOf(flat), tool, sends);
