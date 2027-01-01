@@ -328,3 +328,17 @@ test("BH-250 a PDF with no text and no usable picture says the page's reason", a
     assert.equal((await readWith(file("scan.pdf", "application/pdf"), given)).why, no);
   }
 });
+
+test("BH-250 a picture's row hears only sentences as steps, also when the words reader tells how far it is", async () => {
+  for (const input of [file("photo.jpg", "image/jpeg"), file("scan.pdf", "application/pdf")]) {
+    const steps = [];
+    const given = standIns({ pdf: { no: null, pages: [scanPage(picture(5))] } });
+    given.readSheet = async (image, { onStep } = {}) => {
+      onStep?.(sheet({ size: fact(64.5, true) })); // as read_sheet.js: a reading so far
+      return sheet();
+    };
+    await readWith(input, { ...given, onStep: (step) => steps.push(step) });
+    assert.ok(steps.includes("Reading the printed words."), input.name);
+    assert.deepEqual(steps.filter((step) => typeof step !== "string" || !step.trim()), [], input.name);
+  }
+});

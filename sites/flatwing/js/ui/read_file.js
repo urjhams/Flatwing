@@ -89,7 +89,7 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
   const readWords = async (image) => {
     if (stop?.aborted) return;
     onStep("Reading the printed words.");
-    const sheet = await within(end - Date.now(), stop, (signal) => use.readSheet(image, { signal, onStep }));
+    const sheet = await within(end - Date.now(), stop, (signal) => use.readSheet(image, { signal }));
     out.why = sheet.no;
     for (const [name, { value, sure }] of Object.entries(sheet.facts)) {
       if (sure) out.facts[name] = value;
