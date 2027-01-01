@@ -3,13 +3,18 @@
 // is one plain sentence as text/plain, which the chat shows as written. The browser's Authorization header
 // is never read, and nothing of a request is logged.
 
-import { countCall, giveBack, reserve, settle, usedNeurons, worstNeurons } from './limits.js';
+import { countCall, giveBack, reserve, reserveDollars, settle, settleDollars, usedNeurons, worstNeurons, OTARI_DAY_USD, TEMPLATE_TOKENS } from './limits.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answers for
 const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
 const MAX_BYTES = 32_000; // twice the 16,000 characters a site's call may have (SPEC.md section 8)
 const MAX_MESSAGES = 40;
 const FIRST_CHUNK_MS = 20_000; // how long the model may take to start answering
+const LISTING_MS = 5000; // how long a model may take to read a listing before the next one is asked
+const LISTING_TOKENS = 700; // eleven facts, each with its quote
+const MAX_LINES = 400;
+const OTARI_EU = 'https://eu.api.otari.ai/api/v1'; // for keys that start with otk_v1_eu_
+const OTARI_US = 'https://api.otari.ai/api/v1';
 // The pages that may call the relay from a browser, and this machine for work on them. This stops other websites'
 // pages, not a script that sets the header itself; the daily limits are what holds against that.
 const PAGES = [
@@ -230,15 +235,115 @@ async function chat(request, env, ctx) {
   }
 }
 
+// A model's answer within LISTING_MS, else TOO_LATE. giveUp ends the call where it can be ended.
+async function inTime(pending, giveUp) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => { giveUp?.(); reject(TOO_LATE); }, LISTING_MS); });
+  try { return await Promise.race([pending, late]); } finally { clearTimeout(timer); }
+}
+
+const dollars = (text, otherwise) => { const n = parseFloat(text); return n >= 0 ? n : otherwise; };
+const answerOf = (out) => str(out?.choices?.[0]?.message?.content) ?? str(out?.response);
+
+// One call to Otari: the answer's text, or null when it was not made, failed, had no credit or was too slow.
+// Why is never passed on: an error's text is not ours. The key goes into the Authorization header and nowhere else.
+// Without both prices (dollars per million tokens, from Otari's /models list) a call could not be counted, so it is not made.
+async function askOtari(env, later, day, model, messages) {
+  try {
+    const key = env.OTARI_API_KEY;
+    const inPrice = dollars(env.OTARI_INPUT_USD_PER_M, null);
+    const outPrice = dollars(env.OTARI_OUTPUT_USD_PER_M, null);
+    if (typeof key !== 'string' || !key || inPrice === null || outPrice === null) return null;
+    let extra = { enable_thinking: false }; // thinking is on by default in qwen3.8-flash and is billed
+    if (env.OTARI_EXTRA) extra = JSON.parse(env.OTARI_EXTRA);
+    const body = JSON.stringify({ ...extra, model, messages, max_tokens: LISTING_TOKENS, stream: false });
+    // Dollars per million tokens times tokens is millionths of a dollar. A token holds at least one byte.
+    const cost = (input, output) => Math.ceil(input * inPrice + output * outPrice);
+    const worst = cost(new TextEncoder().encode(body).length + TEMPLATE_TOKENS, LISTING_TOKENS);
+    if (!await reserveDollars(env.DB, day, worst, dollars(env.OTARI_DAY_USD, OTARI_DAY_USD) * 1e6)) return null;
+    const stop = new AbortController();
+    const out = await inTime(fetch((key.startsWith('otk_v1_eu_') ? OTARI_EU : OTARI_US) + '/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body,
+      signal: stop.signal,
+    }).then((response) => (response.ok ? response.json() : null)), () => stop.abort());
+    // Without a figure for what was used, the reservation stays.
+    const { prompt_tokens: input, completion_tokens: output } = out?.usage ?? {};
+    if (Number.isFinite(input) && Number.isFinite(output)) later(settleDollars(env.DB, day, worst, cost(input, output)));
+    return answerOf(out) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// One call to Workers AI: the answer's text, null when it failed or was too slow, or whose limit is full.
+// ponytail: reserved at Gemma 4's rates and never given back. Another Workers AI model needs its rates in limits.js.
+async function askWorkersAi(env, later, call, model, messages) {
+  const input = { messages, max_completion_tokens: LISTING_TOKENS, chat_template_kwargs: { enable_thinking: false } };
+  const worst = worstNeurons(new TextEncoder().encode(JSON.stringify(input)).length, LISTING_TOKENS);
+  const full = await reserve(env.DB, call, worst);
+  if (full) return { full };
+  try {
+    const out = await inTime(env.AI.run(model, input));
+    const used = usedNeurons([out?.usage]);
+    if (used !== null) later(settle(env.DB, call, worst, used));
+    return { content: answerOf(out) ?? null };
+  } catch {
+    return { content: null };
+  }
+}
+
+// "Read a listing": the lines of one listing go to a model, its answer comes back as { content, model }.
+// The relay alone chooses the model: the setting LISTING_MODEL first (a name with a slash is Otari's, one that
+// starts with @cf/ is Workers AI's, none is today's model), then today's model on Workers AI.
+async function listing(request, env, ctx) {
+  const origin = request.headers.get('Origin') ?? '';
+  if (!PAGES.includes(origin) && !THIS_MACHINE.test(origin)) return refuse(403, SAY.origin);
+  const read = await bodyText(request);
+  if (read === null) return refuse(413, SAY.tooLong);
+  let body;
+  try { body = JSON.parse(read); } catch { return refuse(400, SAY.request); }
+  const { system, lines } = body ?? {};
+  if (!Array.isArray(lines) || !lines.length || !lines.every((line) => typeof line === 'string')) return refuse(400, SAY.request);
+  if (system !== undefined && typeof system !== 'string') return refuse(400, SAY.request);
+  if (lines.length > MAX_LINES) return refuse(413, SAY.tooLong);
+  const messages = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: lines.join('\n') }];
+
+  const later = (done) => ctx?.waitUntil(done.catch(() => {}));
+  let full;
+  try {
+    const call = await countCall(request, env.DB);
+    if (call === null) return refuse(429, SAY.address);
+    for (const model of new Set([str(env.LISTING_MODEL) || MODEL, MODEL])) {
+      let content;
+      if (model.startsWith('@cf/')) ({ content, full } = await askWorkersAi(env, later, call, model, messages));
+      else content = await askOtari(env, later, call.day, model, messages);
+      if (content) {
+        return new Response(JSON.stringify({ content, model }), {
+          headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        });
+      }
+    }
+  } catch {
+    return refuse(503, SAY.failed);
+  }
+  if (full) return refuse(429, full === 'address' ? SAY.address : SAY.usedUp);
+  return refuse(502, SAY.failed);
+}
+
+const ROUTES = { '/v1/chat/completions': chat, '/v1/read-listing': listing };
+
 export default {
   async fetch(request, env, ctx) {
-    if (new URL(request.url).pathname !== '/v1/chat/completions') return refuse(404, SAY.route);
+    const route = ROUTES[new URL(request.url).pathname];
+    if (!route) return refuse(404, SAY.route);
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
         headers: { ...CORS, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type' },
       });
     }
-    return request.method === 'POST' ? chat(request, env, ctx) : refuse(404, SAY.route);
+    return request.method === 'POST' ? route(request, env, ctx) : refuse(404, SAY.route);
   },
 };

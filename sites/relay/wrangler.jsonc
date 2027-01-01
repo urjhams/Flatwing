@@ -4,6 +4,12 @@
   "compatibility_date": "2026-12-01",
   // Workers AI has no local run: "wrangler dev" calls the real service.
   "ai": { "binding": "AI" },
+  // "Read a listing". LISTING_MODEL: the winner of the eval (eval/reader); empty is today's Workers AI model.
+  // A name with a slash is asked at Otari with the secret OTARI_API_KEY ("wrangler secret put OTARI_API_KEY").
+  // The two prices are dollars per million tokens of that model, from Otari's /models list: without them Otari is
+  // not asked. OTARI_DAY_USD is what Otari may cost in one day (UTC). OTARI_EXTRA, JSON, replaces the fields that
+  // turn thinking off ({"enable_thinking":false}) when the model wants another form.
+  "vars": { "LISTING_MODEL": "", "OTARI_INPUT_USD_PER_M": "", "OTARI_OUTPUT_USD_PER_M": "", "OTARI_DAY_USD": "0.10", "OTARI_EXTRA": "" },
   "d1_databases": [
     // The id "wrangler d1 create relay" printed on 24 December 2026; schema.sql is loaded there. Local runs ignore it.
     { "binding": "DB", "database_name": "relay", "database_id": "ef9f2f9d-7993-4f9c-a964-b0dccf7e2021" }
