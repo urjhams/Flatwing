@@ -5,7 +5,6 @@ import { askAll } from "../ask_all.js";
 import * as berlin from "../berlin.js";
 import { nightHints } from "../night_hints.js";
 import { climb, NEEDS_CONNECTION } from "../ladder.js";
-import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { answerHeard, askReader, hear } from "./heard.js";
 import { Answers, AssistantMount } from "./assistant.js";
@@ -17,7 +16,7 @@ import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
+import { addressOnly, addText, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { LOOKING_UP, noModel, tooLate } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -1574,16 +1573,6 @@ async function showStale(fact, id, { cards, notes }) {
   }
 }
 
-async function copyMessage(flat, fact) {
-  try {
-    await navigator.clipboard.writeText(write_message({ ref: messageNumber(flat) }, fact).german);
-    update(putTo(state, [flat.id], fact, { kind: "message" })); // copied to be sent: from here on it waits for a reply
-    say("Message copied");
-  } catch {
-    say("I could not copy it. Select the message and copy it.");
-  }
-}
-
 /** `field`: the field of the form that was sent ("street" or "text"), or none for the one question box. */
 function add(text, field) {
   const box = $(field ? `add-${field}` : "q");
@@ -2086,7 +2075,6 @@ function clicked(event) {
   else if (action === "code") typeCode();
   else if (action === "card-send") sendCode();
   else if (action === "card-decline") update(onCard(state, { code: null, said: "Nothing was sent." }));
-  else if (action === "copy") copyMessage(openFlat(), state.card.fact);
   else if (action === "adno") typeNumber();
   else if (action === "all") askEveryFlat(id).then(showAnswers);
   else if (action === "all-send") sendAll();
@@ -2097,7 +2085,6 @@ function clicked(event) {
     update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), declined, notes: ["Nothing was sent."] }));
     if (!state.all.cards.length) showAnswers(); // that was the one button under the list: "Nothing was sent." stands at the top
   }
-  else if (action === "all-copy") copyMessage(state.flats.find((f) => f.id === id), state.all.fact);
   else if (action === "read") readReply();
   else if (action === "heard-model") {
     askReader(replies);

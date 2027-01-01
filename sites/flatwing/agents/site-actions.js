@@ -7,7 +7,6 @@ import { DEMANDS, utility } from "../js/decide.js";
 import { PLAIN } from "../js/fit_words.js";
 import { directory } from "../js/directory.js";
 import { climb, LABELS } from "../js/ladder.js";
-import { refusalOf, write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { hear } from "../js/ui/heard.js";
 import { SOURCES } from "../js/flats.js";
@@ -28,7 +27,6 @@ import { registerRentActions } from "./rent-actions.js";
 // An agent's name for a property, and the page's name for its tile.
 const PANELS = { night: "night", sun: "sun", rooms: "rooms", trip: "work", groceries: "food", kitas: "kids", safety: "safety", parks: "green", cost: "money" };
 const FACTS = ["genuine", "side", "pets", "heating", "floor", "viewings"];
-const WRITTEN = [...FACTS, "night"]; // the fixed questions of js/message.js: the night noise can only be written, no answer settles a fact
 
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const NO_FLAT = "There is no such flat on the page. Read the flats with get_comparison.";
@@ -40,7 +38,6 @@ const flatOf = (id) => {
   const flat = page.get().flats.find((f) => f.id === id);
   return flat?.aside ? { ...flat, ref: flat.aside.ref } : flat;
 };
-const messageFor = (flat, question, meaning) => write_message({ ref: messageNumber(flat) }, question, meaning);
 
 // ---- what goes to the model with every question (js/ui/turn.js) ----
 export const NOT_COMPARED = "not compared: do not pay yet";
@@ -317,16 +314,16 @@ async function ask(fact, id) {
   const agreed = takeApproval(all ? "ask_all" : "ask_owner", all ? { fact } : { flat: id, fact });
   // Where only some of the flats were on the card (js/ui/turn_consent.js onlyUnknown), only those are asked about.
   const flats = all ? listed(page.get()).filter((flat) => agreed?.asked?.includes(flat.id) ?? true) : [flatOf(id)];
-  // D-015: a flat with only an address has no listing and no owner, so it gets no message.
+  // D-015: a flat with only an address has no listing and no owner, so there is nothing to ask.
   const bare = flats.filter(addressOnly);
   const why = bare.map((flat) => ` ${flat.name} has only an address: there is no listing and no owner to ask yet.`).join("");
-  const written = (ids) => {
-    const messages = flats.filter((flat) => ids.includes(flat.id) && !addressOnly(flat)).map((flat) => ({ flat: flat.id, name: flat.name, ...messageFor(flat, fact) }));
-    if (agreed) page.wrote?.(messages); // without a card the page opens its own panel, which shows them
-    return { ...(messages.length && { message_ready: `A German message is ready for ${messages.map((m) => m.name).join(", ")}, to copy and send.` }), messages };
+  // No message is written (BH-274): a flat with no answer has its question on its "Check at the viewing" list.
+  const atViewing = (answers, companies) => {
+    const names = flats.filter((flat) => !addressOnly(flat) && ![...answers, ...companies].some((one) => one.flat === flat.id)).map((flat) => flat.name);
+    return names.length && { check_at_viewing: names };
   };
   if (agreed) {
-    const { answers, messages, companies, notes, reached } = await (agreed.parts ? sendParts(fact, agreed) : page.send(fact, id, agreed));
+    const { answers, companies, notes, reached } = await (agreed.parts ? sendParts(fact, agreed) : page.send(fact, id, agreed));
     const asked = reached.map(({ domain, sentence }) => `${agreed.find((card) => card.domain === domain).name} was asked: "${sentence}"`);
     const named = (flat) => ({ flat, name: flatOf(flat).name });
     // Under the assistant's words stands what was answered, with its own source, as in the page's panels.
@@ -342,29 +339,27 @@ async function ask(fact, id) {
       not_theirs: companies.map(({ flat, name, date }) => ({ ...named(flat), company: name, date })),
       ...(companies.length && { who_said: WHO_SAID }),
       notes,
-      ...written(messages.filter((one) => !companies.some((c) => c.flat === one))),
+      ...atViewing(answers, companies),
     };
   }
   await (all ? page.askEvery?.(fact) : page.askOne?.(id, fact));
-  const { answers, messages } = await askAll(flats, fact);
+  const { answers } = await askAll(flats, fact);
   const alone = bare.length && bare.length === flats.length;
   return {
     ok: true,
     sent: `${alone ? "Nothing was sent." : "Nothing was sent to anybody. Where a company can be asked, the page shows a consent card and only the visitor can send it."}${why}`,
     asked: [],
     answers,
-    ...written(messages),
+    ...atViewing(answers, []),
   };
 }
 
 /** Each card of these goes on its own, with its flat: the company gets the sentence the card showed. */
-async function sendParts(fact, { parts, asked }) {
+async function sendParts(fact, { parts }) {
   const each = [];
   for (const [flat, card] of parts) each.push(await page.send(fact, flat, [card]));
   const all = (key) => each.flatMap((one) => one[key] ?? []);
-  // A flat with nobody to ask was on no card: it gets the written message, as when all flats are asked.
-  const unsent = asked.filter((id) => !parts.some(([flat]) => flat === id));
-  return { answers: all("answers"), messages: [...all("messages"), ...unsent], companies: all("companies"), notes: [...new Set(all("notes"))], reached: all("reached") };
+  return { answers: all("answers"), companies: all("companies"), notes: [...new Set(all("notes"))], reached: all("reached") };
 }
 
 const askOwner = ({ flat, fact }) => (!flatOf(flat) ? no(NO_FLAT) : !FACTS.includes(fact) ? no(NO_FACT) : ask(fact, flat));
@@ -387,33 +382,10 @@ function checkListingOf({ flat }) {
 // The letters and figures of a text: two that differ only in spaces, case or marks are the same text.
 const bareText = (text) => String(text ?? "").normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
 
-function writeMessage({ flat, question, meaning }) {
-  if (!flatOf(flat)) return no(NO_FLAT);
-  if (typeof question !== "string" || !question.trim()) return no("Say what to ask.");
-  const own = !WRITTEN.includes(question), target = flatOf(flat);
-  // The fixed questions have checked meanings: the page offers them beside the assistant's own words, or in their place.
-  const fixed = () => Object.fromEntries(WRITTEN.map((fact) => [fact, messageFor(target, fact)]));
-  // After one refusal no other words are tried while the same answer of the page runs (js/ui/assistant.js keeps page.refused
-  // for that time). An outside agent with no such answer is not held to it.
-  const why = own && (refusalOf(question, meaning) ?? (page.refused?.has(flat) ? "one was refused already in this answer." : null));
-  if (why) {
-    page.refused?.add(flat);
-    if (!addressOnly(target)) page.wrote?.([{ flat, name: target.name, refused: why, fixed: fixed() }]);
-    return no(`This question was not written: ${why} Do not try again with other words. Offer the visitor the fixed questions instead.`, { fixed_questions: WRITTEN });
-  }
-  if (own && (!bareText(meaning) || bareText(meaning) === bareText(question))) return no("An own question needs two things: the question in German, and its English meaning in meaning. The two must differ.");
-  const message = messageFor(target, question, own ? meaning : undefined);
-  // D-015: no message to copy without a listing. `written`: not one of the fixed questions, so the panel says whose words.
-  if (!addressOnly(target)) {
-    page.wrote?.([{ flat, name: target.name, ...message, written: own, ...(own && { fixed: fixed() }) }]);
-  }
-  return { ok: true, ...message };
-}
-
 async function noteReply({ flat, fact, reply }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (typeof fact !== "string" || typeof reply !== "string") return no("Give the question that was asked and the reply.");
-  // Only the page's own questions: a fact name goes into the German message and onto the page (never a model's sentence).
+  // Only the page's own questions: a fact name goes onto the page (never a model's sentence).
   if (!FACTS.includes(fact)) return no(NO_FACT);
   const { company, got } = flatOf(flat);
   const date = new Date().toISOString().slice(0, 10);
@@ -549,8 +521,6 @@ const ACTIONS = [
     input({ flat: FLAT, fact: FACT }), askOwner],
   ["check_listing", "read", "Check a flat's listing.",
     input({ flat: FLAT }), checkListingOf],
-  ["write_message", "read", "German owner message. Sends nothing.",
-    { ...input({ flat: FLAT, question: text("ask_owner fact, night or German."), meaning: text("Own words, English.") }), required: ["flat", "question"] }, writeMessage],
   ["ask_all", "irreversible", "ask_owner for all flats.",
     input({ fact: FACT }), askEvery],
   ["note_reply", "irreversible", "Take in an owner reply.",

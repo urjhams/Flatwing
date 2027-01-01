@@ -12,6 +12,7 @@ import { questionRow } from "./questions.js";
 import { rentPanel } from "./rent.js";
 import { SAMPLES_NOTE } from "./signs.js";
 import { twinAsk } from "./start.js";
+import { viewingView } from "./viewing.js";
 
 export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><button class="all" data-action="list" aria-label="All flats" aria-current="${state.at === "list"}"></button><div class="run"><i class="glide" aria-hidden="true"></i>${ranking(state).filter((r) => !(state.adding && r.id === state.waiting)).map((r, i) => { // no tab before there is a house
   const flat = state.flats.find((f) => f.id === r.id);
@@ -126,6 +127,7 @@ ${state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderV
 <h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : ""}
 ${pictureSource(flat, state.no3d)}
 ${ownerView(flat)}
+${viewingView(state, flat)}
 <button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}
 ${SAMPLES_NOTE}`;
 }

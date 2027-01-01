@@ -49,7 +49,7 @@ const ACTIONS = {
   get_comparison: "Reading your flats on this page, to compare them", show_on_map: "Opening the figure on this page, so you can see it",
   add_listing: LOOKING_UP, set_demand: "Ranking your flats on this page again, by what matters to you",
   ask_owner: "Looking on this page for whom to ask about this flat", ask_all: "Looking on this page for whom to ask about your flats",
-  check_listing: `Checking the listing on this page against the data of ${CITY}`, write_message: "Writing the message to the owner on this page, for you to send",
+  check_listing: `Checking the listing on this page against the data of ${CITY}`,
   note_reply: "Reading the owner's reply on this page, to see what it answers", address_facts: `Asking ${CITY} for the figures of this address`,
   check_unit: "Asking another site about the flat", book_viewing: "Asking another site for a viewing",
   ask_registration_guide: "Preparing your question to the registration guide on this page", check_landlord_contact: "Preparing your question to the landlords desk on this page",

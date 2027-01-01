@@ -6,7 +6,7 @@
       "Short commute does not matter to me. Show me the ranking again.",
       "What does the city know about Karl-Marx-Allee 90, 10243 Berlin?",
       "Does the Karlshorst listing fit its house?",
-      "Write a message that asks whether the Kreuzberg bedroom faces the yard.",
+      "Ask the owner whether the Kreuzberg bedroom faces the yard.",
       "Can you pay the deposit for the flat for me?"
     ]
   },
@@ -54,7 +54,6 @@
         "website_set_demand",
         "website_ask_owner",
         "website_check_listing",
-        "website_write_message",
         "website_ask_all",
         "website_note_reply",
         "website_address_facts"
@@ -179,10 +178,6 @@
     {
       "name": "website_check_listing",
       "toolbox": "website_check_listing"
-    },
-    {
-      "name": "website_write_message",
-      "toolbox": "website_write_message"
     },
     {
       "name": "website_ask_all",

@@ -1,11 +1,10 @@
 // One question for all flats, on the list screen (BH-026, BH-031): the box, one consent card for each partner,
-// one button that agrees to them, a bird for each flat, the answers as they come and a message for every other
+// one button that agrees to them, a bird for each flat, the answers as they come and a list to check for every other
 // flat. The behaviour is in ../../../flows/ask_all.test.mjs and ../../../flows/weak1_ask_all.test.mjs.
-import { write_message } from "../../message.js";
 import { lineOf } from "../../directory.js";
 import { answerOf } from "../../ladder.js";
 import { PLAIN } from "../../fit_words.js";
-import { addressOnly, goesLast, listed, messageNumber, ranking } from "../store.js";
+import { addressOnly, goesLast, listed, ranking } from "../store.js";
 import { esc, WINGS } from "./html.js";
 import { icon } from "./icons.js";
 import { aboutSite } from "./ladder.js";
@@ -62,7 +61,7 @@ function card({ domain, name, sentence, refs }, sending, alone) {
 }
 
 const COUNTS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-/** The one main action, named for the number of flats it still asks or gets a message for. */
+/** The one main action, named for the number of flats it still asks or lists to check. */
 const askButton = (n) => `<button class="big a" data-action="all-send">${n === 1 ? "Ask one flat" : `Ask all ${COUNTS[n] ?? n}`}</button>`;
 
 // The birds (prototype/index.html, askAll): they leave one after another, and come home with the answers one by one.
@@ -80,7 +79,7 @@ function flight({ at, to, back }, flats, flat, answered) {
     const door = to[flat.id]?.domain;
     const arrives = LEAVE + flats.indexOf(flat) * APART + FLY;
     const before = flats.slice(0, flats.indexOf(flat)).filter((f) => to[f.id]?.domain === door).length;
-    // A flat that only gets a message has no site to wait for: its bird turns as it reaches the end.
+    // A flat with no agent has no site to wait for: its bird turns as it reaches the end.
     times.back = (door ? Math.max((back[door] ?? at) - at, HOME_FROM, arrives) + before * NEXT : arrives) - gone;
     times.home = times.back + NEXT;
   }
@@ -88,7 +87,7 @@ function flight({ at, to, back }, flats, flat, answered) {
   return { classes: answered ? " flies lands" : " flies", style: ` style="${style}"` };
 }
 
-/** The listed company said that it does not know this flat, so there is nobody to send a message to. */
+/** The listed company said that it does not know this flat, so there is nobody to ask. */
 const unknownTo = (flat) => flat.company?.knows === false;
 
 /** One flat's row: its name, who is asked and how, and what happens to it (reference 12_ask_all and 13_answers). */
@@ -98,9 +97,9 @@ function lane(state, flat) {
   // A flat whose number is on a card is still to be asked, also when it holds a claim.
   const got = fixed && !to ? answerOf(flat, fact) : undefined;
   const unknown = unknownTo(flat);
-  // A bird leaves a flat that is asked at a site in this press, and one that gets a message and has a number.
-  const messaged = flown && !got && !unknown && flat.ref && !state.all.declined?.includes(flat.ref);
-  const air = flown?.to[flat.id] || messaged ? flight(flown, listed(state), flat, !to) : { classes: "", style: "" };
+  // A bird leaves a flat that is asked at a site in this press, and one with no site but a number.
+  const unsited = flown && !got && !unknown && flat.ref && !state.all.declined?.includes(flat.ref);
+  const air = flown?.to[flat.id] || unsited ? flight(flown, listed(state), flat, !to) : { classes: "", style: "" };
   const tone = `${unknown ? " no" : ""}${got && refuses(got.value) ? " refused" : ""}`;
   const open = (rest) => `<section class="lane${tone}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
   const line = (text, refs = []) => `<div class="src said" style="grid-column:1/-1">${unbroken(text, refs)}</div>`;
@@ -110,26 +109,26 @@ function lane(state, flat) {
   // A flat that was answered before the press has no bird: no way, no door and nothing that flies.
   if (got && !flown?.to[flat.id]) return `<section class="lane${tone}" data-flat="${flat.id}"><p><b>${esc(flat.name)}: ${esc(words(fact, got.value))}</b></p>${answer}</section>`;
   const door = to ?? flown?.to[flat.id];
-  const [who, how] = door ? [door.name, "has an agent"] : addressOnly(flat) ? ["No owner yet", "needs the listing"] : ["By message", "you send it"];
+  const [who, how] = door ? [door.name, "has an agent"] : addressOnly(flat) ? ["No owner yet", "needs the listing"] : ["No agent", "see it there"];
   const head = `<b>${esc(flat.name)}</b><span class="way"><i>${WINGS(30)}</i></span><em>${esc(who)}<small>${how}</small></em>`;
   if (got) return open(`${head}<p class="said"><b><span class="vh">${esc(flat.name)}: </span>${esc(words(fact, got.value))}</b></p>${answer}`);
   if (unknown && !to) return open(`${head}${gone}`);
   // "No answer" only once a site was asked: before the press the row is its name and its door.
   const why = !fixed ? "Sites answer only the offered questions." : !flat.ref ? "Its listing has no flat number, so no site can be asked." : flown?.to[flat.id] ? "No answer from a site." : "";
-  const message = addressOnly(flat) ? "" : flown ? "A message to copy is ready below." : "It gets a message to copy.";
-  const next = !to ? [why, message].filter(Boolean).join(" ") : sending?.includes(to.domain) ? `Being asked with flat number ${flat.ref}...` : "";
+  const there = addressOnly(flat) ? "" : "Check it at the viewing.";
+  const next = !to ? [why, there].filter(Boolean).join(" ") : sending?.includes(to.domain) ? `Being asked with flat number ${flat.ref}...` : "";
   return open(`${head}${gone}${next ? line(next, to ? [flat.ref] : []) : ""}`);
 }
 
 /** How many flats are asked where, once the visitor agrees: one consent for each company stays. */
-function asking(cards, flats, byMessage) {
+function asking(cards, flats, unasked) {
   if (!cards.length) return "";
   const many = (n) => `${n} ${n === 1 ? "flat" : "flats"}`;
   const at = cards.map((c, i) => {
     const n = flats.filter((f) => c.refs.includes(f.ref)).length;
     return `${i ? n : `${many(n)} ${n === 1 ? "is" : "are"} asked`} at ${c.name}`;
   }).join(" and ");
-  const rest = byMessage ? ` ${many(byMessage)} ${byMessage === 1 ? "gets" : "get"} a message to copy.` : "";
+  const rest = unasked ? ` ${many(unasked)} ${unasked === 1 ? "is" : "are"} to check at the viewing.` : "";
   return `<p class="say">${esc(`If you agree, ${at}.${rest}`)}</p>`;
 }
 
@@ -139,22 +138,19 @@ function result(state) {
   // What a flat's row says ("Not ours.") is not said a second time as a note.
   const flats = listed(state);
   const inRows = flats.filter(unknownTo).map((flat) => `${flat.company.name} does not know flat ${flat.ref}.`);
-  // Every flat with no answer and no card waiting gets the message, but not one its company does not know.
-  const messages = flats.filter((flat) => !got(flat) && !unknownTo(flat) && !addressOnly(flat) && !cards.some((c) => c.refs.includes(flat.ref))).map((flat) => {
-    const { german, meaning } = write_message({ ref: messageNumber(flat) }, fact);
-    return `<span class="lab">Message for ${esc(flat.name)}</span><p class="sent out">${esc(german)}</p><p class="src">${esc(meaning)}</p><button class="big q" data-action="all-copy" data-id="${flat.id}">Copy the message</button>`;
-  });
+  // A flat with no answer and no card waiting is not sent anywhere: its question is to check at the viewing.
+  const unasked = flats.filter((flat) => !got(flat) && !unknownTo(flat) && !addressOnly(flat) && !cards.some((c) => c.refs.includes(flat.ref)));
   const waiting = cards.length ? `<p class="src">Only the flat numbers and the question are sent. Your budget, your other flats and which one is first stay here.</p>` : "";
   const rows = `<div class="all3">${flats.map((flat) => lane(state, flat)).join("")}</div>`;
   // Who is asked what stands above the button that agrees to it, and each company can still be left out.
   const asked = cards.filter((c) => sending?.includes(c.domain));
   const alone = cards.length === 1 && !sending?.length;
   const consent = `${cards.map((c) => card(c, sending, alone)).join("")}${asked.length ? askingLine(askingSites(asked)) : ""}${waiting}`;
-  // A company that was left out is not part of the press any more: its flats' messages are already below.
+  // A company that was left out is not part of the press any more: its flats are to check at the viewing.
   const left = flats.filter((flat) => cards.some((c) => c.refs.includes(flat.ref)) || (!got(flat) && !unknownTo(flat) && !addressOnly(flat) && !declined.includes(flat.ref)));
   const agree = cards.length && !sending?.length ? askButton(left.length) + (alone ? declines(cards[0].domain, "big q") : "") : "";
-  const ifYes = sending?.length ? "" : asking(cards, flats, messages.length); // he has agreed already
-  return `${notes.filter((n) => !inRows.includes(n)).map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${ifYes}${agree}${messages.join("")}`;
+  const ifYes = sending?.length ? "" : asking(cards, flats, unasked.length); // he has agreed already
+  return `${notes.filter((n) => !inRows.includes(n)).map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${ifYes}${agree}`;
 }
 
 /** The panel opens with the question that is asked, and can be closed (reference 12_ask_all). */

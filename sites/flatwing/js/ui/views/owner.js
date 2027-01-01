@@ -63,21 +63,22 @@ const day = (date) => (date ? new Date(date).toLocaleDateString("en-GB", { day: 
 
 /**
  * How an open question would be asked. A private person the listing names is asked by name. A company is asked by
- * the flat number, at its site or by message; a flat with only an address needs the listing first. Without a number, and about the heating, which no site is asked
- * (js/ladder.js), only a message goes.
+ * the flat number, at its site; a flat with only an address needs the listing first. Without a number, and about the heating,
+ * which no site is asked (js/ladder.js), it is asked at the viewing.
  */
 function way(flat, fact) {
   if (addressOnly(flat)) return "needs the listing";
   const person = /^Anbieter: ([^,\n]{1,40}), privat\b/m.exec(flat.text ?? "")?.[1];
-  if (fact === "heating") return "by message";
-  return person ?? (flat.ref ? "ask owner" : "by message");
+  if (fact === "heating") return "at the viewing";
+  return person ?? (flat.ref ? "ask owner" : "at the viewing");
 }
 
-/** The questions of "What only the owner knows" that are still open, in the words and the order of the tiles. */
-export const stillOpen = (flat) => QUESTIONS.filter(([fact]) => {
+/** The questions of "What only the owner knows" that are still open, as [fact, words], in the order of the tiles. */
+export const openOn = (flat) => QUESTIONS.filter(([fact]) => {
   const got = flat.got?.[fact] ?? fromFacts(flat, fact);
   return !got || got.source === "listing" || (fact === "genuine" && got.value === "yes" && got.source !== "site");
-}).map(([fact, question, , says]) => (flat.got?.[fact]?.source === "listing" ? `${question} (the listing says ${(says[flat.got[fact].value] ?? flat.got[fact].value).toLowerCase()}, not checked)` : question));
+}).map(([fact, question, , says]) => [fact, flat.got?.[fact]?.source === "listing" ? `${question} (the listing says ${(says[flat.got[fact].value] ?? flat.got[fact].value).toLowerCase()}, not checked)` : question]);
+export const stillOpen = (flat) => openOn(flat).map(([, words]) => words);
 
 /** An answer that says no to something, in full or for one animal: it is never shown in the green of a yes. */
 export const refuses = (value) => /(?<!\p{L})(?:no(?! problem)|not|nein|nicht|keine?)(?!\p{L})/iu.test(String(value));
@@ -117,5 +118,5 @@ function button(flat, check, [fact, question, glyph, words]) {
 export function ownerView(flat) {
   const check = checkFlat(flat);
   return `<h3>${BIRD(24)}What only the owner knows</h3><div class="tiles owner">${QUESTIONS.map((q) => button(flat, check, q)).join("")}</div>
-<p class="hint">Solid buttons show. ${addressOnly(flat) ? "Dashed ones need the owner. Add the listing text and I can help you ask." : "Dashed ones look it up, ask the owner's site, or write the message for you."}</p>`;
+<p class="hint">Solid buttons show. ${addressOnly(flat) ? "Dashed ones need the owner. Add the listing text and I can help you ask." : "Dashed ones look it up, ask the owner's site, or go on the list to check at the viewing."}</p>`;
 }
