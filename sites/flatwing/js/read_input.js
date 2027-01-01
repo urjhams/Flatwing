@@ -6,7 +6,7 @@ import { ALONE, collect, forCosts, forRents, warmAfterCosts } from "./cost_lines
 const PORTALS = [["immobilienscout24.de", "ImmoScout24"], ["immowelt.de", "Immowelt"], ["kleinanzeigen.de", "Kleinanzeigen"], ["wg-gesucht.de", "WG-Gesucht"], ["inberlinwohnen.de", "inberlinwohnen"], ["degewo.de", "degewo"], ["gewobag.de", "Gewobag"], ["howoge.de", "HOWOGE"], ["gesobau.de", "GESOBAU"], ["wbm.de", "WBM"], ["stadtundland.de", "STADT UND LAND"]];
 
 // Below this line a portal shows other flats. Their floors and rents must never be taken for this one.
-export const OTHER_FLATS = /^.*(?:Ähnliche (?:Objekte|Angebote|Wohnungen|Anzeigen|Immobilien)|Weitere (?:Angebote|Objekte|Wohnungen|Anzeigen)|Das könnte (?:dich|Sie|dir|Ihnen)|Andere Nutzer|Similar (?:homes|flats|properties|listings)).*$/im;
+export const OTHER_FLATS = /^.*(?:Ähnliche (?:Objekte|Angebote|Wohnungen|Anzeigen|Immobilien)|Weitere (?:Angebote|Objekte|Wohnungen|Anzeigen|Einheiten)|Weiteres vom Anbiete(?:r|nden)|Das könnte (?:dich|Sie|dir|Ihnen)|Andere Nutzer|Similar (?:homes|flats|properties|listings)).*$/im;
 const ABOUT_FLOOR = /\b(?:Etagen?|Stock(?:werke?)?|Geschosse?|Floor)\b/i;
 
 /** The part of a pasted page that belongs to this flat. */
@@ -215,7 +215,7 @@ function addressesIn(lines) {
       const footer = !own && (OFFICE.test(line) || (company && (lines.slice(i + 1, i + (split ? 4 : 3)).some((x) => IMPRINT.test(x)) || above.some((x) => /^Impressum\b/i.test(x)))));
       found.push({ address, i, labelled: own, company, footer, figures, placed: stated });
     };
-    if (/^\S.{2,60}$/.test(l) && !/€|m²|qm/i.test(l) && !ROOMS.test(l) && !ABOUT_FLOOR.test(l)
+    if (/^\S.{2,80}$/.test(l) && !/€|m²|qm/i.test(l) && !ROOMS.test(l) && !ABOUT_FLOOR.test(l)
       && !/\b(?:cold|warm|base) rent\b|\brent \((?:cold|warm)\)/i.test(l)) { // "Cold rent 500" is a price
       const split = /^1[0-4]\d{3}\s/.test(next) && !/\b1[0-4]\d{3}\b/.test(l);
       const whole = split ? `${l.replace(/,\s*$/, "")}, ${next}` : l;
@@ -502,10 +502,25 @@ function withoutDeposit(line) {
   return head && sums.length <= 1 && !NAMES_RENT.test(line.replace(COUNTED, " ")) ? head[0] : line;
 }
 
+// Two columns of a print joined into one line, "Etage: 3 von 4 Zimmer: 2": a pair starts at the second label.
+const TWO_PAIRS = /(?<=[^:\s])[^\S\n]+(?=(?:Etage|Wohnfläche(?: ca\.)?|Nutzfläche(?: ca\.)?|Zimmer|Baujahr|Bezugsfrei ab|Objektzustand|Haustiere):)/g;
+// The date a new building is ready, as an ISO date as exact as it is written: "2027-03-01", "2027-09", "2027".
+const MONTHS = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"];
+const READY = new RegExp(`(?<![\\p{L}])(?:Bezugsfrei(?: ab)?|Fertigstellung|Erstbezug|Neubau)\\s*:?\\s*(?:(?:ab|im|in|zum|voraussichtlich|ca\\.)\\s+)*(?:(\\d{1,2})\\.(\\d{1,2})\\.(20\\d\\d)|(\\d{1,2})/(20\\d\\d)|(${MONTHS.join("|")})\\s+(20\\d\\d)|(20\\d\\d))(?![\\d.,/])`, "iu");
+const two = (n) => String(n).padStart(2, "0");
+/** The date in "Bezugsfrei ab: 01.03.2027", "Fertigstellung: 09/2027", "Erstbezug: Oktober 2027", else undefined. */
+export function readyDate(text) {
+  const [, day, month, year, m, y, word, wordYear, only] = READY.exec(text) ?? [];
+  if (year && +month >= 1 && +month <= 12 && +day >= 1 && +day <= 31) return `${year}-${two(month)}-${two(day)}`;
+  if (y && +m >= 1 && +m <= 12) return `${y}-${two(m)}`;
+  if (word) return `${wordYear}-${two(MONTHS.indexOf(word.toLowerCase()) + 1)}`;
+  return only;
+}
+
 // A number and its unit often stand on two lines. Free prose is left for the AI step.
 // "Kaltmiete je m²: 12,- €": with the unit before the figure it is a price per area too, and keeps its dash.
 const AREA_BEFORE = /(?:\/|pro|per|je)\s*(?:m²|m2|qm|sqm|Quadratmeter)[^\d\n;•|]*$/i;
-const linesOf = (rest) => rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").replace(DASH, (dash, at, all) => (AREA_BEFORE.test(all.slice(Math.max(0, at - 80), at).replace(/[\d.,]+$/, "")) ? dash : "")).split(/\n|;|•|\|/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+const linesOf = (rest) => rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").replace(DASH, (dash, at, all) => (AREA_BEFORE.test(all.slice(Math.max(0, at - 80), at).replace(/[\d.,]+$/, "")) ? dash : "")).split(/\n|;|•|\|/).flatMap((l) => l.split(TWO_PAIRS)).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
 
 /** Every figure on the cost lines of a listing, and the cold rents it names (collect in cost_lines.js). */
 export function costsIn(text) {
@@ -568,12 +583,15 @@ export function readInput(text) {
     const cost = (among, ...labels) => firstOf(labels, (l) => beside(among, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS));
     // The label of a part never reaches past "=": what follows is a total ("230 € NK = 930 € warm"). The label of a total does ("Warmmiete = Kaltmiete + NK = 890 €").
     const part = (among, ...labels) => firstOf(labels, (l) => beside(among, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS, false));
+    // Nutzfläche is never the size: without such a line the text reads as it always did.
+    const useful = lines.some((l) => /Nutzfläche/i.test(l)), living = useful ? lines.filter((l) => !/Nutzfläche/i.test(l)) : lines, livingText = useful ? living.join("\n") : rest;
     const flat = {
+      ready: readyDate(rest),
       rent: cost(rents, "Netto-?\\s?kaltmiete", "Kaltmiete", "Grundmiete", "kalt\\b"),
       service: part(items, "(?<!\\bin (?:den )?)Nebenkosten", "(?<!\\bin (?:den )?)Betriebskosten(?! \\(warm\\))", "(?<!inkl\\.? )\\bNK\\b"),
       heat: part(items, HEAT_OWN, HEAT_APART, "Betriebskosten \\(warm\\)"),
       warm: cost(rents, "Warmmiete", "Gesamtmiete", "Bruttomiete", RENT_WITH, "warm\\b"),
-      size: firstOf(["Wohnfläche", "Größe", "Fläche"], (l) => beside(lines, l, "(\\d{2,3}(?:[.,]\\d{1,2})?)\\s*(?:m²|m2|qm)(?:.*)", FIELDS)) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:m²|m2|qm)/i.exec(rest)?.[1]) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:sqm\b|sq\.? ?m\b|square met(?:re|er)s?\b)/i.exec(rest)?.[1]),
+      size: firstOf(["Wohnfläche", "Größe", "Fläche"], (l) => beside(living, l, "(\\d{2,3}(?:[.,]\\d{1,2})?)\\s*(?:m²|m2|qm)(?:.*)", FIELDS)) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:m²|m2|qm)/i.exec(livingText)?.[1]) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:sqm\b|sq\.? ?m\b|square met(?:re|er)s?\b)/i.exec(livingText)?.[1]),
       rooms: firstOf(["Zimmer|Zi\\b|rooms?"], () => lines.map((l) => /(?<![\d.,])(\d(?:[.,][05]0?)?)\s?-?\s?(?:Zimmer|Zi\b|rooms?)/i.exec(l) || /^(?:Anzahl (?:der )?)?Zimmer:\s*(\d(?:[.,][05]0?)?)$/i.exec(l)).find(Boolean)?.[1] ?? beside(lines, "(?:Anzahl (?:der )?)?Zimmer$", "(\\d(?:[.,][05]0?)?)", FIELDS) ?? lines.map((l) => /^Zimmer\s*(\d(?:[.,]5)?)$/i.exec(l)?.[1]).find(Boolean)),
       ...levels(rest),
       // Only the energy a home uses up itself. Primary energy is another figure and must not pass for it.
