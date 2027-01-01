@@ -6,7 +6,7 @@ import { MIETSPIEGEL } from "../../../data/baked/mietspiegel2026.js";
 import { exceptions } from "../../rent.js";
 import { isRentFact, RENT_TITLES } from "../../rent_questions.js";
 import { addressOnly } from "../store.js";
-import { esc as plain, eur, unitIn } from "./html.js";
+import { day, esc as plain, eur, unitIn } from "./html.js";
 import { icon } from "./icons.js";
 import { askingFigure, askingLine, askingNear } from "../asking.js";
 import { whoLine, whoSmall, whoTag } from "./who.js";
@@ -51,7 +51,7 @@ const listingOf = (flat) => ({ source: flat.sample ? "the sample listing, invent
 function listedLine(flat) {
   const listed = listedBuilt(flat), { ages } = cityOf(flat);
   // The visitor corrects a rent or a size, never this year: it is always the listing's own.
-  return listed ? `${line(esc(listedSays(flat)))}${whoLine(listingOf({ ...flat, fix: undefined }))}${yearOpen(flat) && !listed.late ? whoLine({ source: ages.source, date: "as of 2015" }) : ""}` : "";
+  return listed ? `${line(esc(listedSays(flat)))}${whoLine(listingOf({ ...flat, fix: undefined }))}${ages?.value && !listed.late && (yearOpen(flat) || listed.year > parseInt(ages.date, 10)) ? whoLine({ source: ages.source, date: yearOpen(flat) ? "as of 2015" : `as of ${day(ages.date)}` }) : ""}` : "";
 }
 /** Why something is unknown, one line each. */
 const reasonLines = (words, flat) => words.reasons.map(({ says }) => (says === listedSays(flat) ? listedLine(flat) : line(esc(says)))).join("");

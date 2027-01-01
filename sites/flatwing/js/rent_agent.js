@@ -111,10 +111,10 @@ export function rentOf(flat) {
   const missing = [["area", "size"], ["cold_rent", "cold rent"]].filter(([key]) => !input[key]).map(([, name]) => name);
   if (missing.length) return { kind: "missing", missing };
   if (flat.looking || (flat.asking && !flat.sample && !(place && ages))) return { kind: "wait" };
+  const listed = listedBuilt(flat);
+  if (listed?.late) return { kind: "late", year: listed.year }; // with or without a house: no figure at all
   // Without a house there is no official range for "this address": the rent tile, its panel and "Really on offer?" all ask here.
   if (!flat.sample && !flat.address && !place) return { kind: "address" };
-  const listed = listedBuilt(flat);
-  if (listed?.late) return { kind: "late", year: listed.year };
   const check = rentCheck(input, MIETSPIEGEL, listed?.year);
   // While the listing's year and the block's differ, the year is open: nothing is above for certain (Quân, 1 January 2027).
   if (yearOpen(flat) && check.distance?.position === "above") {

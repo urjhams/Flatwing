@@ -7,7 +7,7 @@ import { PLACES } from "../sample_places.js";
 import { floorOf } from "../store.js";
 import { span } from "../../cost.js";
 import { askingFigure, askingLine, isDown, notAnswered, sourceOfPanel } from "../asking.js";
-import { addressOnly } from "../store.js";
+import { addressOnly, doorNumber } from "../store.js";
 import { esc, eur } from "./html.js";
 import { icon } from "./icons.js";
 import { rentTile } from "./rent.js";
@@ -121,7 +121,8 @@ export function tileWords(flat, id) {
   if (hinted) return { value: esc(hinted.what), label: esc(`${found}, ${under(city, flat)}`) };
   // The timetable did not answer: that is no missing figure, and the panel offers to ask again.
   const silent = !waits && id === "work" && isDown(figure);
-  return { value: esc(waits ? "looking it up" : silent ? "Try again" : found || "no figure"), label: esc(silent ? "timetable did not answer" : under(city, flat)) };
+  const lends = flat.nextDoor && found ? `, from number ${doorNumber(flat.nextDoor)} next door` : "";
+  return { value: esc(waits ? "looking it up" : silent ? "Try again" : found || "no figure"), label: esc(silent ? "timetable did not answer" : under(city, flat) + lends) };
 }
 
 // A panel's title where the tile's name is too short for it.
@@ -138,5 +139,5 @@ export function cityPanel(flat, open) {
   const retry = open === "work" && down ? next("commute-again", "Try again: the timetable did not answer") : "";
   // The rent check is a row of the Cost panel.
   const rent = open === "money" && !addressOnly(flat) ? rentTile(flat, open) : ""; // an address alone has no rent to check
-  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${waits ? askingLine(askingFigure(open)) : failed + body(city, flat) + retry + step(flat, city, key)}${rent}</div>`;
+  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${flat.nextDoor && figureOf(city, key)?.value != null && key !== "money" ? line(`These figures are from number ${esc(doorNumber(flat.nextDoor))} next door.`) : ""}${waits ? askingLine(askingFigure(open)) : failed + body(city, flat) + retry + step(flat, city, key)}${rent}</div>`;
 }

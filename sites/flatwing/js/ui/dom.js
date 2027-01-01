@@ -16,7 +16,7 @@ import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { floorOf, hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
+import { addressOnly, addText, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo, useNextDoor } from "./store.js";
 import { addView } from "./views/add.js";
 import { LOOKING_UP, noModel, tooLate } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -51,7 +51,7 @@ import { send as askModel } from "./read_send.js";
 import { checkClaims } from "../listing/check/check_claims.js";
 import { earlyOf, joined } from "./early.js";
 import { claimData } from "./claim_data.js";
-import { addSamples, askOwner as askRowOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
+import { addSamples, askOwner as askRowOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, sameFlat, search, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, seeButton, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -96,6 +96,10 @@ const city = {
   /** The way to the centre alone: also what "Try again" on its tile asks. */
   commute: (a) => figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
   findAddress: (text) => berlin.findAddress(text, get),
+  /** The register's neighbour of a house it does not have, or null (BH-387). */
+  nextDoor: (text) => berlin.nextDoor(text, get),
+  /** What that neighbour lends: the street's figures alone. */
+  lent: (a) => ({ commute: city.commute(a), kitas: figure(berlin.kitas(a.at, get), "Berlin Kita register"), shops: berlin.shops(a.at, bakedShops), parks: berlin.parks(a.at, get), ...(berlin.crime ? { crime: berlin.crime(a.area, get) } : {}) }),
   addressAt: (lat, lon) => berlin.addressAt(lat, lon, get),
   /** What the city knows about one address: one promise for each key of flat.city. */
   facts: (a, house = figure(floorsAt(a.at), REGISTER)) => ({
@@ -1178,7 +1182,7 @@ const asking = new Set();
 function askTheCity() {
   for (const flat of state.flats) {
     if (flat.looking && !flat.matches && !asking.has(flat.id)) lookUp(flat);
-    else if (flat.address && !flat.city) askFacts(flat);
+    else if ((flat.address || flat.nextDoor) && !flat.city) askFacts(flat);
   }
 }
 
@@ -1226,7 +1230,9 @@ async function lookUp(flat) {
   try {
     const matches = flat.query ? await city.findAddress(flat.query) : [await city.addressAt(...flat.coords)].filter(Boolean);
     asking.delete(flat.id);
-    const next = didYouMean(found(state, flat.id, matches), streetList());
+    // A listing's house that the register lacks: is there a neighbour to offer?
+    const nextDoor = !matches.length && flat.text && flat.query ? await city.nextDoor(flat.query).catch(() => null) : null;
+    const next = didYouMean(found(state, flat.id, matches, { nextDoor }), streetList());
     answered(flat.id, next);
     offerStreets(next);
   } catch {
@@ -1281,7 +1287,7 @@ function takeField(input) {
 /** Each figure is shown as soon as it is there: a slow source never holds back the others. */
 async function askFacts(flat) {
   keepTyping(learned(state, flat.id, {}, true));
-  const asked = Object.entries(city.facts(flat.address));
+  const asked = Object.entries(flat.address ? city.facts(flat.address) : city.lent(flat.nextDoor));
   const answered = await Promise.all(asked.map(async ([key, answer]) => {
     const value = await answer;
     keepTyping(learned(state, flat.id, { [key]: value }, true));
@@ -1292,9 +1298,10 @@ async function askFacts(flat) {
 
 /** "Try again" on the commute tile: the timetable alone is asked once more. */
 async function askCommute(flat) {
-  if (!flat?.address || flat.asking) return; // the figures are on their way
+  const at = flat?.address ?? flat?.nextDoor;
+  if (!at || flat.asking) return; // the figures are on their way
   keepTyping(learned(state, flat.id, { commute: undefined }, true));
-  const commute = await city.commute(flat.address);
+  const commute = await city.commute(at);
   keepTyping(learned(state, flat.id, { commute }, false));
 }
 
@@ -2157,7 +2164,9 @@ function clicked(event) {
   else if (action === "stop") {
     stopReading(id);
     update(stopRow(state, id));
-  } else if (action === "plan-pick") update(pickPlan(state, id, button.dataset.n === undefined ? null : Number(button.dataset.n)));
+  } else if (action === "next-door") update(useNextDoor(state, id));
+  else if (action === "same") update(sameFlat(state, id, button.dataset.yes === "1"));
+  else if (action === "plan-pick") update(pickPlan(state, id, button.dataset.n === undefined ? null : Number(button.dataset.n)));
   else if (action === "samples") update(addSamples(state));
   else if (action === "see-flat") see(id);
   // ponytail: no owner's agent offers a tool for a claim yet, so the press says so and nothing goes out

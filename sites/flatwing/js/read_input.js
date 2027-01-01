@@ -511,12 +511,17 @@ const READY = new RegExp(`(?<![\\p{L}])(?:Bezugsfrei(?: ab)?|Fertigstellung|Erst
 const two = (n) => String(n).padStart(2, "0");
 /** The date in "Bezugsfrei ab: 01.03.2027", "Fertigstellung: 09/2027", "Erstbezug: Oktober 2027", else undefined. */
 export function readyDate(text) {
-  const [, day, month, year, m, y, word, wordYear, only] = READY.exec(text) ?? [];
+  // "Bezugsfrei ab" is the day to move in: it counts before the other words.
+  const all = [...String(text).matchAll(new RegExp(READY, "giu"))];
+  const [, day, month, year, m, y, word, wordYear, only] = all.find((one) => /^Bezugsfrei/i.test(one[0])) ?? all[0] ?? [];
   if (year && +month >= 1 && +month <= 12 && +day >= 1 && +day <= 31) return `${year}-${two(month)}-${two(day)}`;
   if (y && +m >= 1 && +m <= 12) return `${y}-${two(m)}`;
   if (word) return `${wordYear}-${two(MONTHS.indexOf(word.toLowerCase()) + 1)}`;
   return only;
 }
+
+/** Whether a date of readyDate() is still to come: "2027" is not, on a day of 2027. */
+export const notReady = (ready, today = new Date().toISOString().slice(0, 10)) => Boolean(ready) && ready > today.slice(0, ready.length);
 
 // A number and its unit often stand on two lines. Free prose is left for the AI step.
 // "Kaltmiete je m²: 12,- €": with the unit before the figure it is a price per area too, and keeps its dash.

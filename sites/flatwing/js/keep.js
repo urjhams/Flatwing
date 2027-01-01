@@ -272,6 +272,10 @@ const flatShape = fields({
   fix, got: gotOf,
   apart: APART, replies: REPLIES, unread: UNREAD, company: COMPANY, otherListing: day,
   dismissed: LINES, confirmed: LINES, city: cityOf, born, changed: time,
+  // A house the city does not have, the neighbour that lends its street, a project, and two files that differ.
+  unbuilt: flag, project: text(200), two: list(text(200), 8),
+  door: fields({ id: ident, label: text(200), at: row(number, number), lonLat: row(number, number) }, { district: text(80), borough: text(80), area: text(20) }),
+  nextDoor: fields({ id: ident, label: text(200), at: row(number, number), lonLat: row(number, number) }, { district: text(80), borough: text(80), area: text(20) }),
 });
 const box = row(number, number, number, number), sides = oneOf("left", "right", "top", "bottom");
 const room = fields({ id: whole, m2: number, at: row(number, number), floor: list(box, 4000), sides: list(sides, 4) }, { name: orNull(text(60)) });

@@ -23,6 +23,9 @@ const placesOf = (flat) => ({ ...(flat.sample ? { ...PLACES[flat.id], stops: SAM
 // What of them each tile draws: the picture is redrawn, and the camera moves, only when this changes.
 const DRAWN = { night: ["noise", "walls", "names"], food: ["shops"], kids: ["kitas", "school"], green: ["parks"], work: ["trip", "stops"], safety: ["area"], money: ["cost"] };
 
+// The stand-in under the rooms of a house the city does not have: one storey that sinks in the view into the flat, and no neighbours.
+const BARE = { ground: { centre: [0, 0], outline: [[-6, -6], [6, -6], [6, 6], [-6, 6]], floors: 1 } };
+
 /** ms from the ask for a flight until the house of an added flat must be in the picture. Else the flat map shows until the landing. */
 export const PATIENCE = 6000;
 const MAP_NIGHT = "#050a1f", MAP_DAY = "#e9edf3"; // #sky.night in page.css, and what a redraw of dom.js writes
@@ -70,7 +73,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
 
   /** The house of an added flat for the world, with the flat on the floor the listing gives or that was typed with the address. */
   function houseOf(flat) {
-    const { ground } = flat.city.house.value, floor = floorOf(flat), kept = houses.get(flat.id);
+    const { ground } = flat.address ? flat.city.house.value : BARE, floor = flat.address ? floorOf(flat) : 0, kept = houses.get(flat.id);
     if (kept?.ground !== ground) houses.set(flat.id, { ground, floor, house: shapes.houseFrom({ ...ground, id: flat.id, floor, later: true }) });
     else if (kept.floor !== floor) houses.set(flat.id, { ground, floor, house: shapes.onFloor(kept.house, floor) });
     return houses.get(flat.id).house;
@@ -95,7 +98,12 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
   /** The part of why() that does not ask what is on the screen. */
   function missing(flat) {
     if (flat.sample) return broken.has(flat.id) ? "broken" : null;
-    if (!flat.address) return flat.looking && !flat.matches ? "soon" : "address";
+    if (!flat.address) {
+      // A house the city does not have still shows its own rooms, from the plan, while "Rooms" is open (BH-387).
+      const own = (flat.unbuilt || flat.project) && flat.id === state?.at && state.panel === "rooms" && state.plans?.[flat.id];
+      if (!own) return flat.looking && !flat.matches ? "soon" : "address";
+      return off ?? (broken.has(flat.id) ? "broken" : ready && !lost ? null : "soon");
+    }
     if (off) return off;
     const read = flat.city?.house;
     if (!read) return "soon";
@@ -138,7 +146,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     if (wanted !== null) { const sky = wanted; wanted = null; world.setNight?.(sky); }
     // The house and 150 m around it fly at once. The houses out to 300 m are asked for now and grow when they are there.
     // A flat that came back from the browser's storage has them already (js/keep.js): nothing is asked.
-    if (!flat.sample) (register.ringOf(flat.city.house.value.ground) ?? Promise.resolve(flat.city.ring?.value ?? [])).then((more) => { if (more.length) world.widen(flat.id, more); });
+    if (!flat.sample && flat.address) (register.ringOf(flat.city.house.value.ground) ?? Promise.resolve(flat.city.ring?.value ?? [])).then((more) => { if (more.length) world.widen(flat.id, more); });
   }
 
   /** The limit without a graphics card, for the flat of the picture. It says so once. */

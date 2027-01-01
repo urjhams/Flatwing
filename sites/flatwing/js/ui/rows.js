@@ -1,5 +1,6 @@
 // What was added to the box on the start page, one row each, until Search (BH-266, BH-270, BH-271). Pure, as store.js.
 import { addText, createState, open, routeOf } from "./store.js";
+import { parseAddress } from "../berlin.js";
 import { readLink } from "../read_input.js";
 import { directory as checked } from "../directory.js";
 
@@ -37,8 +38,8 @@ export function putInBox(state, text, { ask, directory = checked.lines } = {}) {
   const { bare, ...said } = read(words, directory);
   // A typed address answers the one file row that asks for it (BH-254). With none, or several, it is its own row.
   const [asking, more] = bare ? (state.rows ?? []).filter(needsAddress) : [];
-  if (asking && !more) return change(state, asking.id, (row) => told({ ...row, address: words, streets: [] }));
-  return push(state, { text: words, label: words.split("\n")[0], ...said });
+  if (asking && !more) return asked(change(state, asking.id, (row) => told({ ...row, address: words, streets: [] })));
+  return asked(push(state, { text: words, label: words.split("\n")[0], ...said }));
 }
 
 const NO_PICTURE = "No floor plan picture found. A plan drawn as lines cannot be read: add a screenshot of the plan.";
@@ -48,7 +49,7 @@ const WHY = { password: "This PDF has a password. Add a copy without one.", "pic
 const NO_WALLS = "I can see the picture, but not its walls.";
 
 /** What one line says about a file that was read (BH-267, BH-254, BH-383). */
-function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, elsewhere, kept }) {
+function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, elsewhere, kept, two }) {
   if (elsewhere) return `This flat is in ${elsewhere.town}. I only know Berlin.`;
   const asks = pictures?.length > 0 && !plan;
   const nothing = !Object.keys(facts).length && !Object.keys(unsure).length && !streets.length && !address;
@@ -69,7 +70,7 @@ function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, el
   }
   // A picture he picked is one whose walls were not found.
   if (kept && plan) said.push("I keep this plan as a picture. I cannot build it in 3D.");
-  return said.filter(Boolean).join(" ");
+  return [...said, ...(two ?? [])].filter(Boolean).join(" ");
 }
 
 // The facts of a file as the lines of a short listing, so that Search reads them as it reads a pasted one. The file's
@@ -98,12 +99,74 @@ export const stopRow = (state, rowId) => change(state, rowId, ({ id, label }) =>
 export function fileRow(state, name, { facts, unsure = {}, streets, plan, pictures, why, text, elsewhere }, rowId) {
   // A flat of another town gets no picture question: nothing here will open.
   const row = told({ label: shown(name), facts, unsure, streets, plan, pictures: elsewhere ? undefined : pictures, why, address: facts.address, read: Boolean(text), elsewhere });
-  return rowId ? change(state, rowId, () => ({ id: rowId, ...row })) : push(state, row);
+  return asked(rowId ? change(state, rowId, () => ({ id: rowId, ...row })) : push(state, row));
 }
 
-export const pickStreet = (state, rowId, street) => change(state, rowId, (row) => told({ ...row, address: street, streets: [] }));
+// ---- several files of one flat are one flat (BH-389) ----
+
+/** "Gartenstraße 9-10, 10115 Berlin" as its street, its house numbers and its letter, or null. */
+function house(address) {
+  const [, street, from, letter = "", to] = /^(.*?)\s*(\d+)\s*([a-z])?(?:\s*[-–/]\s*(\d+)\s*[a-z]?)?\s*(?:,|$)/i.exec(address ?? "") ?? [];
+  if (!street) return null;
+  return { street: parseAddress(`${street} 1`)?.street.toLowerCase() ?? street.toLowerCase(), from: +from, to: +(to ?? from), letter: letter.toLowerCase(), plz: /\b\d{5}\b/.exec(address)?.[0] };
+}
+/** The same street and the same or an overlapping number. */
+function oneHouse(a, b) {
+  const x = house(a), y = house(b);
+  return Boolean(x && y) && x.street === y.street && x.from <= y.to && y.from <= x.to && !(x.letter && y.letter && x.letter !== y.letter) && !(x.plz && y.plz && x.plz !== y.plz);
+}
+
+// A picture whose walls were not found is asked "Is this the floor plan?" first: one question at a time on a row.
+const picturesOnly = (row) => Boolean(row.facts && row.plan) && !row.address && !row.elsewhere && !Object.keys(row.facts).length && !row.streets?.length;
+
+/** One question at a time stands on a row: { with, says }. A "No" is remembered on the row. */
+function asked(state) {
+  const rows = (state.rows ?? []).map(({ same, ...row }) => row);
+  const flats = rows.filter((r) => r.address);
+  const may = (row, other) => !row.notSame?.includes(other.id);
+  for (const [i, row] of rows.entries()) {
+    let other = row.address && flats.find((o) => rows.indexOf(o) < i && oneHouse(o.address, row.address) && may(row, o));
+    let says = "Are these the same flat?";
+    // A picture without an address belongs to the one flat there is. Beside two it belongs to neither by itself.
+    if (!other && picturesOnly(row) && flats.length === 1 && may(row, flats[0])) [other, says] = [flats[0], `Is this the plan of ${flats[0].address}?`];
+    if (other) {
+      rows[i] = { ...row, same: { with: other.id, says } };
+      break;
+    }
+  }
+  return { ...state, rows };
+}
+
+const FIELD = { rent: ["Rent", " €"], warm: ["Total rent", " €"], service: ["Service charges", " €"], heat: ["Heating", " €"], size: ["Size", " m²"], rooms: ["Rooms", ""], floor: ["Floor", ""], year: ["Year built", ""] };
+const figure = (value) => String(value).replace(".", ",");
+
+/** The two rows as one: the first file's figure counts, and where the second says another, both stand with their file. */
+function joined(first, second) {
+  const facts = { ...second.facts, ...first.facts };
+  const two = [...(first.two ?? []), ...(second.two ?? []), ...Object.entries(FIELD)
+    .filter(([name]) => first.facts?.[name] !== undefined && second.facts?.[name] !== undefined && first.facts[name] !== second.facts[name])
+    .map(([name, [words, unit]]) => `${words}: ${figure(first.facts[name])}${unit} in ${first.label}, ${figure(second.facts[name])}${unit} in ${second.label}.`)];
+  const unsure = Object.fromEntries(Object.entries({ ...second.unsure, ...first.unsure }).filter(([name]) => facts[name] === undefined));
+  const plan = first.plan ?? second.plan ?? second.pictures?.[0];
+  return {
+    ...first, label: `${first.label} + ${second.label}`, facts, unsure, plan, two: two.length ? two : undefined,
+    pictures: plan ? undefined : first.pictures ?? second.pictures, streets: [], why: plan ? null : first.why, kept: first.kept || Boolean(!first.plan && !second.plan && plan),
+    read: first.read || second.read,
+  };
+}
+
+/** "Yes" or "No" to the question on a row. */
+export function sameFlat(state, rowId, yes) {
+  const row = state.rows?.find((r) => r.id === rowId), other = state.rows?.find((r) => r.id === row?.same?.with);
+  if (!other) return state;
+  if (!yes) return asked(change(state, rowId, (r) => ({ ...r, notSame: [...(r.notSame ?? []), other.id] })));
+  const one = told(joined(other, row));
+  return asked({ ...state, rows: state.rows.filter((r) => r.id !== rowId).map((r) => (r.id === other.id ? one : r)) });
+}
+
+export const pickStreet = (state, rowId, street) => asked(change(state, rowId, (row) => told({ ...row, address: street, streets: [] })));
 /** index: the picture among the row's pictures, or null for "None of these" (BH-267). */
-export const pickPlan = (state, rowId, index) => change(state, rowId, (row) => told({ ...row, plan: index === null ? null : row.pictures[index], kept: index !== null, pictures: undefined }));
+export const pickPlan = (state, rowId, index) => asked(change(state, rowId, (row) => told({ ...row, plan: index === null ? null : row.pictures[index], kept: index !== null, pictures: undefined })));
 
 /** What is typed in a row's own address box (BH-384). Search reads it. */
 export const typeAddress = (state, rowId, typed) => change(state, rowId, (row) => ({ ...row, typed }));
@@ -138,7 +201,7 @@ async function confirmed(state, { owner, ref }, checkUnit) {
   return { line: unit.known ? `${name} knows this flat. I have no building for it.` : `${name} does not know this flat` };
 }
 
-export const removeRow = (state, rowId) => ({ ...state, rows: state.rows.filter((r) => r.id !== rowId) });
+export const removeRow = (state, rowId) => asked({ ...state, rows: state.rows.filter((r) => r.id !== rowId) });
 
 /**
  * Every row that can be opened becomes a flat. `flying` is the first of them and no flat page is open. The rows that
@@ -168,6 +231,8 @@ export async function search(state, { streets, checkUnit, read, directory = chec
     flying ??= id;
     // the floor plan picture of its file, for the Rooms step of this flat (BH-256)
     next = row.plan ? { ...after, filePlans: { ...after.filePlans, [id]: row.plan } } : after;
+    // What two files say differently stands on the flat too (BH-389).
+    if (row.two) next = { ...next, flats: next.flats.map((f) => (f.id === id ? { ...f, two: row.two } : f)) };
   }
   if (!flying) {
     // Search is never silent (BH-384): it points at the first row an address would open.
