@@ -98,7 +98,7 @@ test("the deploy check stops a folder without 404.html, with one sentence", (t) 
     mkdirSync(dirname(join(root, file)), { recursive: true });
     cpSync(join(SITE, file), join(root, file));
   }
-  for (const file of ["runtime/index.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", ...READERS.map((r) => r.to)]) {
+  for (const file of ["runtime/index.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", "plan-reader/sheet/read_sheet.js", "plan-reader/sheet/ocr.js", "plan-reader/pdf/read_pdf.js", ...READERS.map((r) => r.to)]) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), "");
   }

@@ -15,7 +15,7 @@ The other sites of this project:
 
 ## Try it in two minutes
 
-1. **Watch it.** Press "Show me in 30 seconds". The page plays six scenes with recorded answers. It asks nobody and calls no model.
+1. **Try three samples, then Search.** Press "Try three samples" on the start page: three invented listings stand in the box as rows. Press "Search". Flatwing flies to the first flat and keeps the others in the row of flats.
 2. **Type an address.** For example `Karl-Marx-Allee 90`. The house opens in 3D. Press the noise tile: each wall has its own figure, with its source and date.
 3. **Check a rent.** Copy these lines into the box at the bottom, then press "Rent, official range". The listing is made up.
 
@@ -29,7 +29,7 @@ The other sites of this project:
 
    You see the official range in euros a month, and why it is a range: the city knows the year built only for the whole block.
 4. **Ask the landlords desk.** On the same flat press "Really on offer?", then "Check this address with the landlords desk". Read the card and press "Send it". The desk says that this address is not on the company's pages it read. That is a reason to ask, not a verdict.
-5. **Ask the demo company.** Press the wings to go back to the start and open the sample "Kreuzberg". Press "Pets allowed?", then "Send it". Lindenhof Homes answers from its own site.
+5. **Ask the demo company.** Open the sample "Kreuzberg" in the row of flats. Press "Pets allowed?", then "Send it". Lindenhof Homes answers from its own site.
 
 None of these steps needs a key or an account.
 
@@ -37,7 +37,7 @@ None of these steps needs a key or an account.
 
 Answer for a sample flat as its owner would, then see your answer arrive in Flatwing.
 
-1. On the start screen press "Try it as the owner", or open the [trial form](https://answers-8o0.pages.dev/#trial=WS-103). It is for the sample flat WS-103 in Marzahn.
+1. Next to an owner's answer press "Answer as the owner yourself", or open the [trial form](https://answers-8o0.pages.dev/#trial=WS-103). It is for the sample flat WS-103 in Marzahn.
 2. Tap your answers, such as "Heating works: No", agree and make the trial card. It ends after one day.
 3. Press "Back to Flatwing and ask". The sample flat opens with your card's code. Nothing is sent before you press "Send it".
 4. Press "Send it". Your answer stands there as "trial card, not a real owner". With "Heating works: No" the flat moves to the last place. Undo takes it back.
@@ -129,7 +129,6 @@ For a free question that the fixed reads above cannot answer, the assistant of F
 - Lindenhof Homes and Spree Heat are invented companies.
 - The three sample flats, their listings and rents are invented. The city figures of their houses are real.
 - Trial cards are not from a real owner. They end after one day.
-- The tour shows city answers recorded on 25 December 2026, an invented rent and a recorded answer of the demo company.
 
 ## What it does not do yet
 
@@ -159,7 +158,7 @@ Then open http://localhost:8080/sites/flatwing/ . There the page asks the demo c
     node sites/lindenhof/copy-runtime.mjs ../agentic-web
     node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs sites/lindenhof --port 8081
 
-"Try it as the owner" needs the answer card site on port 8791: [HANDOFF.md](HANDOFF.md) says how a local page finds the other sites.
+"Answer as the owner yourself" needs the answer card site on port 8791: [HANDOFF.md](HANDOFF.md) says how a local page finds the other sites.
 
 All tests:
 

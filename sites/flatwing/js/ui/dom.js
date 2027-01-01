@@ -10,6 +10,8 @@ import { read_reply } from "../reply.js";
 import { answerHeard, askReader, hear } from "./heard.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { directory } from "../directory.js";
+import { readLink } from "../read_input.js";
+import { aboutSite } from "./views/ladder.js";
 import { noteSpent, spentDay } from "../keep.js";
 import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
@@ -33,7 +35,8 @@ import { bring, fadeEdges } from "./fade_row.js";
 import { questionOf } from "./views/questions.js";
 import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
-import { LINK, putInBox, removeRow, search } from "./rows.js";
+import { addSamples, askOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, stepRow, stopRow } from "./rows.js";
+import { readFlatFile } from "./read_file.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
 import { hearWall, stopSound } from "./sound.js";
@@ -510,12 +513,62 @@ function placeBox(land) {
     docked = false;
     if (dock) dock.innerHTML = "";
     $("land").innerHTML = startView(state);
+    paintPictures();
   } else if (dock && !docked) {
     docked = true;
     $("land").innerHTML = startView({ ...state, rows: [] }).replace(START_BOX, LEAVING_BOX);
     dock.innerHTML = DOCK_BOX;
   }
 }
+/** The pictures a row asks about, drawn into its buttons (BH-267). */
+function paintPictures() {
+  for (const canvas of document.querySelectorAll?.("#land canvas[data-pic]") ?? []) {
+    const picture = state.rows?.find((r) => r.id === canvas.closest("[data-row]").dataset.row)?.pictures?.[canvas.dataset.pic];
+    if (!picture) continue;
+    const { data, width, height } = picture;
+    Object.assign(canvas, { width, height });
+    canvas.getContext("2d").putImageData(new ImageData(data, width, height), 0, 0);
+  }
+}
+
+// The files of the start page, chosen or dropped: each is a row that is read on the device (BH-252, BH-267).
+const reading = new Map(); // row id -> what stops its reading
+const stopReading = (id) => {
+  reading.get(id)?.abort();
+  reading.delete(id);
+};
+function addFiles(files) {
+  for (const file of files) {
+    const next = readingRow(state, file.name, "Reading the file.");
+    const { id } = next.rows.at(-1), stop = new AbortController();
+    reading.set(id, stop);
+    update(next);
+    // only the line of the row is written: a redraw would take the keyboard away from the box
+    const onStep = (step) => {
+      state = stepRow(state, id, step);
+      const line = document.querySelector?.(`#land [data-row="${id}"] .found`);
+      if (line) line.textContent = step;
+    };
+    readFlatFile(file, { signal: stop.signal, onStep }).then((result) => {
+      if (!reading.delete(id)) return; // stopped or removed
+      const read = fileRow(state, file.name, result, id);
+      if (state.at !== null) return void (state = read); // an open flat is left alone; the row shows on the start page
+      keepTyping(read);
+      const row = read.rows.find((r) => r.id === id);
+      const isle = $("isle");
+      if (isle) isle.textContent = `${row.label}: ${row.line}`; // said aloud
+    }).catch(console.error);
+  }
+}
+// The whole start page takes a drop, not only the box (BH-262).
+const dragsFiles = (event) => state.at === null && event.dataTransfer?.types?.includes("Files");
+document.addEventListener("dragover", (event) => dragsFiles(event) && event.preventDefault());
+document.addEventListener("drop", (event) => {
+  if (!dragsFiles(event)) return;
+  event.preventDefault(); // the browser would open the file itself
+  addFiles(event.dataTransfer.files);
+});
+
 // Only a sheet below the picture covers any of it: on a screen wider than high it stands beside it (sheet.css).
 const tellSheet = () => world.sheet(state.at !== null && !(globalThis.innerWidth > globalThis.innerHeight) ? $("sheet")?.offsetHeight ?? 0 : 0);
 document.addEventListener("pointerdown", (event) => { world.tap(); answers.touched(event ?? {}); });
@@ -525,7 +578,7 @@ const loadPlan = () => {
   document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: PLAN_CSS }));
   return import(new URL(`${PLAN_READER}ui/plan_step.js`, document.baseURI).href);
 };
-const makeStep = () => createStep({ load: loadPlan, box: () => document.createElement("div"), onFlat: (id, reading) => update({ ...takePlan(state, id, reading), picking: id }) }); // the step he used stays
+const makeStep = () => createStep({ load: loadPlan, pictureOf: (id) => state.filePlans?.[id], box: () => document.createElement("div"), onFlat: (id, reading) => update({ ...takePlan(state, id, reading), picking: id }) }); // the step he used stays
 let planStep = makeStep();
 // The assistant's answers (assistant.js, D-013). Their panel is one element for the whole visit: each redraw puts it back
 // where the tiles open. The start screen has no place for it.
@@ -1753,6 +1806,8 @@ async function submitted(event) {
   if (event.target?.id === "add-bar") return addFromForm("street");
   if (event.target?.id === "add-more") return addFromForm("text");
   const box = $("q");
+  // A typed link to an owner with an agent is a row too, not "I can't open this site" (BH-268).
+  if (state.at === null && OWNER_LINK.test(box.value) && readLink(box.value.trim(), await directory.list())?.kind === "owner") return searchRows();
   // Rows in the box: Search opens them. A question typed beside them still goes to the assistant.
   if (state.at === null && state.rows?.length && (!box.value.trim() || routeOf(state, typedOrPasted(box.value), streetList()) === "look")) return searchRows();
   if (box.value.trim()) {
@@ -1802,14 +1857,27 @@ async function searchRows() {
     box.value = "";
   }
   const [row, more] = state.rows;
-  if (!more) {
+  if (!more && row.text !== undefined && !row.owner) { // a file's row always goes through search()
     if (!row.opens) return box.focus(); // its line says what to do
     update(removeRow(state, row.id));
     fill(box, row.text);
     return add(row.text);
   }
-  const next = await search(state, { streets: streetList() });
-  if (!next.flying) return update(next);
+  const owned = state.rows.find((r) => r.owner);
+  if (owned) return update(askOwner(state, owned.owner.domain, aboutSite(owned.owner))); // the card comes before anything is sent (BH-014)
+  return fly();
+}
+/** "Send it" or "Do not send" on a row's card. */
+async function answerRow(id, yes) {
+  const row = state.rows?.find((r) => r.id === id);
+  if (!row?.ask || sending) return;
+  if (!yes) return fly();
+  const { reply, said } = await reach(row.owner.name, () => partners.ask({ domain: row.owner.domain, refs: row.ask }));
+  return fly(() => ({ units: reply, said }));
+}
+async function fly(checkUnit) {
+  const next = await search(state, { streets: streetList(), checkUnit });
+  if (!next.flying) return update(next); // the row's line says what to do
   // A bare address opens when the register has answered; a listing opens now. "See this flat" comes with F1 (BH-280).
   awaited = next.waiting;
   const had = state.flats.find((f) => f.id === next.flying)?.text;
@@ -1820,12 +1888,17 @@ async function searchRows() {
   const now = openFlat().text ?? "", code = now !== had && cardCode(now);
   if (code) openLadder("genuine", code);
 }
+// An owner's link is known only with the checked list, which is read when a link with a flat number asks for it.
+const OWNER_LINK = /[?&]flat=/;
+const toBox = (words) => (OWNER_LINK.test(words)
+  ? directory.list().then((lines) => update(putInBox(state, words, { directory: lines })))
+  : update(putInBox(state, words)));
 // A pasted listing or link on the start page becomes a row; a short line, a question or a card's code stays in the box.
 document.addEventListener("paste", (event) => {
   if (event.target.id !== "q" || event.target.value) return;
   event.preventDefault();
   const text = event.clipboardData.getData("text"), words = text.trim();
-  if (state.at === null && (words.includes("\n") || LINK.test(words)) && !typedCode(state, words) && routeOf(state, words, streetList()) === "look") return update(putInBox(state, words));
+  if (state.at === null && (words.includes("\n") || LINK.test(words)) && !typedCode(state, words) && routeOf(state, words, streetList()) === "look") return toBox(words);
   fill(event.target, text);
 });
 document.addEventListener("input", (event) => {
@@ -1866,6 +1939,7 @@ function leaveAll() {
   round++;
   question = null;
   planStep = makeStep();
+  for (const id of [...reading.keys()]) stopReading(id);
   answers.clear();
   offer(null);
   lastAsked = "";
@@ -1911,9 +1985,16 @@ function clicked(event) {
   if (action === "open") update(open(state, id));
   else if (action === "commute-again") askCommute(openFlat());
   else if (action === "trial") openTrial();
-  else if (action === "remove-row") update(removeRow(state, id));
-  else if (action === "files") say("PDFs cannot be added yet. Paste the text of the listing."); // slice 2 (BH-262, BH-267)
-  else if (action === "samples") update(open(state, "kreuzberg")); // slice 3 puts three rows in the box (BH-272)
+  else if (action === "remove-row") {
+    stopReading(id);
+    update(removeRow(state, id));
+  } else if (action === "files") $("files")?.click?.();
+  else if (action === "stop") {
+    stopReading(id);
+    update(stopRow(state, id));
+  } else if (action === "plan-pick") update(pickPlan(state, id, button.dataset.n === undefined ? null : Number(button.dataset.n)));
+  else if (action === "samples") update(addSamples(state));
+  else if (action === "row-send" || action === "row-decline") answerRow(id, action === "row-send");
   else if (action === "list") {
     update(open(state, "list"));
     // The button beside the box says "What matters to you": the wishes are what it shows. The tab "All" begins at the top.
@@ -1963,7 +2044,7 @@ function clicked(event) {
     update({ ...state, picking: state.at });
     onSheet("#planstep")?.focus?.(); // the button is gone, and the step is what he asked for
   }
-  else if (action === "street") update(turnPlan(state, state.at, id));
+  else if (action === "street") update(button.dataset.street ? pickStreet(state, id, button.dataset.street) : turnPlan(state, state.at, id));
   else if (action === "sleep") update(sleepIn(state, state.at, Number(id)));
   else if (action === "remove") update(open(removeFlat(state, id), "list"));
   else if (action === "undo") {
@@ -2033,6 +2114,11 @@ function clicked(event) {
 }
 document.addEventListener("change", (event) => {
   if (fromAssistant(event)) return;
+  if (event.target.id === "files") {
+    addFiles([...event.target.files]);
+    event.target.value = ""; // the same file can be chosen again
+    return;
+  }
   if (event.target.dataset?.field) takeField(event.target);
 });
 
