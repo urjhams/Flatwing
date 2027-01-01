@@ -439,8 +439,10 @@ test("pressed by hand: the light button darkens the flat and lights it again, an
   const page = await tab(t);
   if (!page) return;
   await page.sample("kreuzberg", 900);
+  await sleep(900); // fixed: the assertion is that nothing happens
   assert.equal((await page.seen()).night, false, "as today: the first flat is day");
   await page.light();
+  await sleep(700); // fixed: the assertion is that nothing happens
   assert.equal((await page.seen()).night, true, "dark");
   // Lead's ruling of 28 December: a flat with no open question opens on Cost.
   assert.equal(await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.get().panel)), "money", "and no other panel came with it");

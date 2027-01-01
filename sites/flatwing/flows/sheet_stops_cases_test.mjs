@@ -96,14 +96,15 @@ async function visit(t, { width = 390, height = 844, at = "kreuzberg", less = tr
   const touches = width < 1100;
   page.resize = async (width, height) => {
     await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: touches });
-    await sleep(700);
+    await page.still(700);
   };
   await page.send("Emulation.setTouchEmulationEnabled", { enabled: touches });
   if (flat2d) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: "const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest); };" });
   await page.resize(width, height);
   await page.load();
   await page.run(TOOLS);
-  page.open = async (at, panel = null) => { await page.run(SHOW, at, panel); await sleep(800); };
+  // All flats keeps its fixed time: its row of questions is free to press later than the page stands still.
+  page.open = async (at, panel = null) => { await page.run(SHOW, at, panel); await (at === "list" ? sleep(800) : page.still(800)); };
   page.sheet = () => page.run(() => window.s.sheet());
   page.handle = () => page.run(() => window.s.handle());
   if (at) await page.open(at);
@@ -112,7 +113,7 @@ async function visit(t, { width = 390, height = 844, at = "kreuzberg", less = tr
 
 /* ---- the gestures ---- */
 
-const settle = () => sleep(800);
+const settle = (page) => page.still(800);
 async function touch(page, type, x, y, timestamp) {
   await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }], ...(timestamp && { timestamp }) });
 }
@@ -124,7 +125,7 @@ async function flick(page, dy, { gap = 24, rest = 10, start } = {}) {
   await touch(page, "touchStart", h.x, h.y, at);
   for (const part of [0.5, 1]) await touch(page, "touchMove", h.x, h.y + dy * part, (at += gap / 1000));
   await touch(page, "touchEnd", h.x, h.y + dy, at + rest / 1000);
-  await settle();
+  await settle(page);
 }
 async function mouse(page, type, x, y, buttons = 1) {
   await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
@@ -148,7 +149,7 @@ async function drag(page, dy, { fast = false, by = "touch", during, from } = {})
   }
   await during?.();
   await send("up", to(h.y + dy));
-  await settle();
+  await settle(page);
 }
 async function tap(page, by = "touch") {
   const h = await page.handle();
@@ -161,15 +162,15 @@ async function tap(page, by = "touch") {
     await mouse(page, "mousePressed", h.x, h.y);
     await mouse(page, "mouseReleased", h.x, h.y, 0);
   }
-  await settle();
+  await settle(page);
 }
 const KEYS = { Enter: [13, "\r"], " ": [32, " "], ArrowUp: [38], ArrowDown: [40], Escape: [27], Tab: [9] };
-async function key(page, name, wait = 800) {
+async function key(page, name, wait = 800) { // wait: at most
   const [code, text] = KEYS[name];
   const more = { key: name, code: name === " " ? "Space" : name, windowsVirtualKeyCode: code };
   await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...more, ...(text && { text }) });
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...more });
-  await sleep(wait);
+  await page.still(wait);
 }
 
 const isFull = (s, said) => assert.ok(s.height >= s.H * 0.85 && s.top >= 0 && s.bottom >= s.H - 2, said + ": the full stop, the sheet starts at " + Math.round(s.top) + " of " + s.H);
@@ -250,6 +251,7 @@ test("with the keyboard: Enter and Space go between middle and full, the arrows 
     await key(page, "ArrowUp");
     isFull(await page.sheet(), said + "up");
     await key(page, "ArrowUp");
+    await sleep(800); // fixed: the assertion is that nothing happens
     isFull(await page.sheet(), said + "up at the top stays");
     await key(page, "ArrowDown");
     isAt(await page.sheet(), middle, said + "down");
@@ -271,10 +273,12 @@ test("a drag on the handle: the sheet follows the finger, goes to the nearer sto
     const full = await page.sheet();
     isFull(full, said + "dragged most of the way up");
     await drag(page, 24);
+    await sleep(800); // fixed: the assertion is that nothing happens
     isAt(await page.sheet(), full, said + "a short slow pull stays full");
     await drag(page, way * 0.8);
     isAt(await page.sheet(), middle, said + "dragged most of the way down");
     await drag(page, -24);
+    await sleep(800); // fixed: the assertion is that nothing happens
     isAt(await page.sheet(), middle, said + "a short slow push stays in the middle");
     await flick(page, -90);
     isFull(await page.sheet(), said + "a quick flick up");
@@ -313,10 +317,12 @@ test("the sheet is never closed: pulled or flicked to the bottom of the screen, 
     const at = await low("pulled from full to the bottom");
     for (const fast of [false, true]) {
       await drag(page, height, { fast, from: await capsule() });
+      await sleep(800); // fixed: the assertion is that nothing happens
       assert.ok(Math.abs((await low(fast ? "flicked down again" : "pulled down again")) - at) <= 3, said + "no lower than the low stop");
     }
     assert.equal(await focused(), "capsule", said + "the focus is on the capsule");
     for (const name of ["ArrowDown", "ArrowDown", "Escape"]) await key(page, name);
+    await sleep(800); // fixed: the assertion is that nothing happens
     assert.ok((await page.handle()).seen || (await capsule()).seen, said + "the sheet is still there after the keys");
     await page.run(() => window.s.$(window.s.$("#sheet").classList.contains("low") ? "#capsule" : "#grab").focus());
     await key(page, "ArrowDown");
@@ -341,7 +347,7 @@ test("at full the whole flat page is read to its end, and a redraw of the page l
     await tap(page);
     isFull(await page.sheet(), size([width, height]));
     await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
-    await sleep(600);
+    await sleep(600); // fixed: the assertion is that nothing happens
     isFull(await page.sheet(), size([width, height]) + ", after a redraw");
     assert.deepEqual(await page.run(LAST), [], size([width, height]));
   }
@@ -359,7 +365,7 @@ test("as today: the middle works on its own, a swipe on the content scrolls it t
     await touch(page, "touchEnd", x, from - 240);
     await sleep(350);
   }
-  await settle();
+  await sleep(800); // fixed: the assertion is that nothing happens
   const end = await page.run(() => { const p = window.s.page(); return { top: p.scrollTop, left: p.scrollHeight - p.clientHeight - p.scrollTop }; });
   assert.ok(end.top > 100 && end.left <= 2, "the content is scrolled to its end, " + JSON.stringify(end));
   isAt(await page.sheet(), middle, "after the swipes");
@@ -374,7 +380,7 @@ test("as today: a consent card for all flats and a field that is typed in have t
   await page.open("list");
   await page.press('[data-action="add-flat"]', { wait: 900 });
   await page.run(() => window.view.find("#add-text").focus());
-  await settle();
+  await settle(page);
   isFull(await page.sheet(), "the field of a new flat");
 });
 
@@ -402,6 +408,7 @@ test("on a low screen the question box is a round button, on a flat and on All f
     if (!page) return;
     for (const at of ["kreuzberg", "list"]) {
       await page.open(at);
+      await sleep(800); // fixed: the assertion is that nothing happens
       const said = size([width, height]) + ", " + at + ": ";
       assert.equal(await page.run(() => window.s.shown(document.querySelector("#q"))), false, said + "the box itself is put away");
       const round = await page.run(() => window.s.askButtons());
@@ -424,7 +431,7 @@ test("the round button opens the question box, ready to type, by a press and by 
       if (by === "press") {
         await mouse(page, "mousePressed", x, y);
         await mouse(page, "mouseReleased", x, y, 0);
-        await settle();
+        await settle(page);
       } else {
         await page.run((x, y) => document.elementFromPoint(x, y).closest("button, [role=button]").focus(), x, y);
         await key(page, "Enter");
@@ -624,7 +631,7 @@ test("the handle's aria-expanded says where the sheet stands, also when somethin
   await agrees("the card declined");
   await page.press('[data-action="add-flat"]', { wait: 900 });
   await page.run(() => window.view.find("#add-text").focus());
-  await settle();
+  await settle(page);
   await agrees("a field is typed in");
 });
 
@@ -689,7 +696,7 @@ async function press_(page, selector) {
   const at = await page.run((selector) => window.s.box(document.querySelector(selector)), selector);
   await mouse(page, "mousePressed", at.left + at.width / 2, at.top + at.height / 2);
   await mouse(page, "mouseReleased", at.left + at.width / 2, at.top + at.height / 2, 0);
-  await sleep(600);
+  await page.still(600);
 }
 const BOX = () => { const q = document.querySelector("#q"); return window.s.shown(q) && window.s.hit(q); };
 /** As Safari and iOS leave it: the field has lost the focus, and no pressed button gets it. */
@@ -734,9 +741,10 @@ test("a press in the question box draws no loading ring and does not grow the do
     });
     assert.deepEqual(await dock(), { ring: "none", height: 72 }, size([width, height]) + ": before the press");
     await press_(page, "#q");
+    await sleep(600); // fixed: the assertion is that nothing happens
     assert.deepEqual(await dock(), { ring: "none", height: 72 }, size([width, height]) + ": after a press in the box");
     await press_(page, "#go");
-    await sleep(800);
+    await sleep(800); // the answer to a send comes late
     assert.ok(!(await page.run(() => document.querySelector("#dock").matches(".asking"))), size([width, height]) + ": after a send the dock itself does not wait");
   }
 });
@@ -750,6 +758,7 @@ test("Escape in the question box gives the focus back to the round button, and w
   await press_(page, "#askround");
   await page.send("Input.insertText", { text: "Is it quiet at night?" });
   await press_(page, "#strip");
+  await sleep(600); // fixed: the assertion is that nothing happens
   assert.ok(await page.run(BOX), "words in the box, pressed outside");
   for (const slot of [".meant", ".free"]) {
     await page.run((slot) => {
@@ -758,6 +767,7 @@ test("Escape in the question box gives the focus back to the round button, and w
       document.querySelector("#dock " + slot).textContent = "Something to say";
     }, slot);
     await press_(page, "#strip");
+    await sleep(600); // fixed: the assertion is that nothing happens
     assert.ok(await page.run(BOX), slot + " holds text");
   }
 });
@@ -768,12 +778,12 @@ test("a sheet drawn down while the add form is typed in stays down at a redraw",
   const middle = await page.sheet();
   await page.press('[data-action="add-flat"]', { wait: 900 });
   await page.run(() => window.view.find("#add-text").focus());
-  await settle();
+  await settle(page);
   isFull(await page.sheet(), "premise");
   await tap(page);
   isAt(await page.sheet(), middle, "drawn down");
   await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
-  await settle();
+  await sleep(800); // fixed: the assertion is that nothing happens
   isAt(await page.sheet(), middle, "after a redraw");
 });
 
@@ -804,6 +814,7 @@ test("a flick whose events come late under load is still a flick, and a finger t
   await flick(page, 120, { gap: 120, rest: 180 });
   isAt(await page.sheet(), middle, "late events, down");
   await flick(page, -120, { gap: 120, rest: 600 });
+  await sleep(800); // fixed: the assertion is that nothing happens
   isAt(await page.sheet(), middle, "rested, then let go: the nearer stop");
 });
 
