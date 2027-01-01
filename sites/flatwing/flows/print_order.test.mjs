@@ -16,6 +16,7 @@ const read = (pages = PAGES, readers = {}) => readFlatFile(new File(["x"], "prin
 const changed = (to) => PAGES.map((page) => ({ ...page, words: page.words.map((w) => ({ ...w, text: to[w.text] ?? w.text })) }));
 
 const ADDRESS = "Wiener Straße 12, 10999 Berlin";
+const ADDRESS_LINE = "Wiener Straße 12, Kreuzberg, 10999 Berlin";
 const FACTS = { address: ADDRESS, rent: 1000, service: 219, heat: 90, warm: 1309, size: 72, rooms: 2, floor: 3, floors: 4, year: 1962, ready: "2027-03-01" };
 
 test("real print 2: the fixture holds its words in the file's order, not the page's", () => {
@@ -83,4 +84,15 @@ test("real print 2: a town outside Berlin comes from the line under the title, n
   const away = await read(changed({ "Wiener Straße 12, Kreuzberg, 10999 Berlin": "Hauptstraße 12, 14467 Potsdam", "Hauptstraße 12, 14467 Potsdam": "Lindenstraße 7, 10969 Berlin" }));
   assert.deepEqual(away.elsewhere, { plz: "14467", town: "Potsdam" });
   assert.deepEqual([away.facts.address, away.streets], [undefined, []], "the office in Berlin is not the flat's address");
+});
+
+test("real print 2: a flat of another town says its town, on a street that Berlin has or not", async () => {
+  // Berlin's register has no Beispielweg: the line under the title says the town by itself
+  for (const line of ["Beispielweg 12, Babelsberg, 14482 Potsdam", "14482 Potsdam, Babelsberg", "Hauptstraße 12, 14482 Potsdam"]) {
+    const [row] = fileRow(createState(), "print.pdf", await read(changed({ [ADDRESS_LINE]: line }))).rows;
+    assert.equal(row.line, "This flat is in Potsdam. I only know Berlin.", line);
+  }
+  const home = await read(changed({ [ADDRESS_LINE]: "Beispielweg 12, Kreuzberg, 10999 Berlin" }));
+  assert.equal(home.elsewhere, undefined, "the office in Potsdam does not move a Berlin flat");
+  assert.doesNotMatch(fileRow(createState(), "print.pdf", home).rows[0].line, /Potsdam|only know Berlin/);
 });
