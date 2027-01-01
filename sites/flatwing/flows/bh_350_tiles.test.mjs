@@ -148,7 +148,7 @@ test("BH-354 the flat page stands in his order", () => {
       const at = parts.map((part) => html.search(part));
       assert.ok(at.every((found_, i) => found_ >= 0 && found_ > (at[i - 1] ?? -1)), `${id}: ${at}`);
     };
-    const rest = [/aria-label="Questions about this flat"/, /<h3>What the city knows/, /id="owner-knows"/, /data-action="remove" data-id/];
+    const rest = [/aria-label="Questions about this flat"/, /id="owner-knows"/, /<h3>What the city knows/, /data-action="remove" data-id/];
     order(flatView(withClaims(id, CLAIMS)), [/<nav class="tabs"/, /<h2\b/, /<section\b[^>]*id="listing-says"/, ...rest]);
     const bare = flatView(withClaims(id, []));
     assert.doesNotMatch(bare, /id="listing-says"/);

@@ -2395,8 +2395,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the samples WS-101, WS-102 and WS-103, each open
 - When: the flat page is shown
-- Then: order of the flat page: tabs, headline, what the listing says (BH-355), the nine tiles (BH-084), "Only the owner knows" (BH-326), the rest as today. A scam flat shows its white warning card first (BH-356). The lines under the headline (the address; size, floor and cost; the rent check's source) stay with it. "What the city knows" and its lines stay after the tiles and before "Only the owner knows", and the end of the page is the one of BH-373
-- Observable: the HTML of `flatView(state)`: `nav.tabs`, `h2`, `section#listing-says`, the group of the tiles, `<h3>What the city knows`, `section#owner-knows` and the button with `data-action="remove"` stand in this order. A flat without claims has no `section#listing-says`, and the rest keeps its order
+- Then: order of the flat page: tabs, headline, what the listing says (BH-355), the nine tiles (BH-084), "Only the owner knows" (BH-326), the rest as today. A scam flat shows its white warning card first (BH-356). The lines under the headline (the address; size, floor and cost; the rent check's source) stay with it. "Only the owner knows" follows the tiles, with nothing of the city between them. "What the city knows" and its lines are part of the rest: they stand after "Only the owner knows", and the end of the page is the one of BH-373
+- Observable: the HTML of `flatView(state)`: `nav.tabs`, `h2`, `section#listing-says`, the group of the tiles, `section#owner-knows`, `<h3>What the city knows` and the button with `data-action="remove"` stand in this order. A flat without claims has no `section#listing-says`, and the rest keeps its order
 - Hero: no
 - Status: waiting
 - Source: Quân's order of 1 January 2027, part 1, item c (D-122; verbatim in `ANSWERS-6.md`); picture 01
