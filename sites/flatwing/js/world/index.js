@@ -1,7 +1,7 @@
 // The 3D city of Flatwing. mountWorld() is the only thing the page needs: see README.md and docs/agent/CONTRACTS.md, "World".
 // This file ties the pieces together: what is built when, what is drawn when, and which flat the picture belongs to.
 import * as T from "three";
-import { DOWN, GROWN, HAZE, HOLD_SHEET, LAYER_VIEW, TIMES, above, createCamera, ease, eyeOf, goalClear, heardFrom, moved, ringOf, ringOn, screenOf, shot, soft, turnTo } from "./camera.js";
+import { DOWN, GROWN, HAZE, HOLD_SHEET, LAYER_VIEW, TIMES, above, createCamera, ease, eyeOf, goalClear, heardFrom, moved, ringOf, ringOn, screenOf, shot, soft, standsAt, stateAt, turnTo } from "./camera.js";
 import { HOMES, flatTurn, streetSide, widen as wider } from "./houses.js";
 import { createSkyReport, skyAt, skyCss } from "./sky.js";
 import { SUN_RUN, showOf, solar } from "./shows.js";
@@ -73,6 +73,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   let opening = false; // a new picture waits in the haze until the old one has faded out
   let under = false; // the canvas fades in below the newest still: the page had faded it half into its flat map
   let arrived = false; // a flight from another building brought the camera to this one, and nothing else was asked for since
+  let claims = null; // the claims of a listing at their places: { id, stops, on, said }, on once the camera goes from one to the next
   let slow = 0, lagging = false, given = new Set(), was = {}; // slow frames in a row; were there SLOW_FRAMES for this flat; what was given up for it; the state of the last picture
   let ticks = 0, dragged = false; // frames so far; the last flight between two buildings was drawn too slowly: the next switch cross-fades
   let size = [1, 1], dirty = true, shadows = null, painted = null, trips = 0, dead = false, frame = 0, clock = 0, last = null;
@@ -140,7 +141,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const ring = view === "work" && ringOf(show);
     // With one wall lit the camera has turned to it: a name over a wall behind the house would stand on the lit one.
     const marks = open === "night" && (hearing ?? wall) ? show?.marks.filter(facesUs) : show?.marks;
-    return labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign, arrived, high: size[1], sheet: screen().wide ? 0 : sheet })
+    const said = claims?.on ? claims.stops.labels().map(({ quote, result = "", at: [x, y, z] }, i) => ({ id: `claim${i}`, title: quote, small: result, kind: "claim", at: { x, y, z }, first: false })) : [];
+    return [...labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign, arrived, high: size[1], sheet: screen().wide ? 0 : sheet }), ...said]
       .map((label) => { const v = label.at.flat ? at.spot.localToWorld(new T.Vector3(...label.at.flat)) : new T.Vector3(label.at.x, label.at.z, -label.at.y); return { ...label, ...onScreen(v), ...(ring && label.small.endsWith(" on foot") && { ring: ringOn(camera.state, at.house, screen(), ring) }) }; });
   }
   /** A wall's mark is on the camera's side of the middle of its house. North is -z in the picture. */
@@ -236,6 +238,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     moveSun();
     if (at) spread(at);
     const moved = camera.tick(clock);
+    if (claims && at) followClaims();
     paintSky();
     // Behind the flat map nothing is drawn. While the page still fades the old picture out, a glimpse must not blank it.
     if (at && (!arriving || canvas.hidden === false) && (moved || dirty || at.layer?.live?.(clock / 1000, hearing))) draw();
@@ -442,6 +445,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const id = learn(flat), trip = ++trips;
     arriving = false;
     if (!homeOf(id)) return Promise.resolve(false);
+    if (claims?.on || claims?.id !== id) leaveClaims();
     away = true;
     chosen = id; // at once: a layer the page asks for right after this belongs to this flat
     return new Promise((done) => whenReady(() => { if (trip !== trips || broken || dead) done(false); else (map ? arrive(id, trip, map, onHouse) : fly(id, trip, seen)).then(done); }));
@@ -549,6 +553,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const there = () => !!got || (name === "rooms" && plans.has(chosen)) || (name === "ghost" && isMissingFloor(signs.get(chosen)));
     whenReady(() => {
       if (dead || broken) return;
+      if (name) leaveClaims();
       if (name !== "night") wall = null;
       if (name !== open && !camera.flying) arrived = false; // another question, asked at rest
       open = name; show = got; view = there() ? LAYER_VIEW[name] : "house"; sunRun = null;
@@ -563,7 +568,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   function look(name) {
     whenReady(() => {
       if (dead || broken) return;
-      arrived = false; open = show = sunRun = wall = null; view = name === "flat" && !plans.has(chosen) ? "house" : name;
+      leaveClaims(); arrived = false; open = show = sunRun = wall = null; view = name === "flat" && !plans.has(chosen) ? "house" : name;
       if (view === "house" && built.get(chosen)?.sign) view = "stack"; // the camera holds the missing floors
       camera.sway(false);
       if (built.has(chosen)) dress(built.get(chosen));
@@ -611,6 +616,36 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     return isMissingFloor(facts);
   }
 
+  // ---------- the claims of the listing, each at its place on the building ----------
+  /**
+   * stops: createClaimStops() of claim_stops.js. Once the camera has landed at this flat it goes from claim to claim,
+   * and onLabels also gets each claim: kind "claim", title its words, small its result. A tap stops the camera. Null
+   * ends it and shows the house; another flat, view or question ends it too.
+   */
+  function showClaims(flat, stops) {
+    if (stops) { leaveClaims(); claims = { id: idOf(flat), stops, on: false, said: "" }; return; }
+    const on = claims?.on;
+    leaveClaims();
+    if (on) camera.look(() => target(), TIMES.look);
+  }
+  function leaveClaims() {
+    if (claims?.on) { camera.go({ up: 0 }, TIMES.look, soft); dirty = true; }
+    claims = null;
+  }
+  function followClaims() {
+    const { stops } = claims;
+    if (!claims.on) {
+      if (chosen !== claims.id || at.house.id !== chosen || arriving || cross || opening || camera.busy) return;
+      claims.on = true; stops.start(standsAt(camera.state, at.house), { calm });
+    }
+    stops.tick(clock);
+    if (!stops.stopped) Object.assign(camera.state, stateAt(stops.camera(), camera.state, at.house));
+    const said = JSON.stringify([stops.labels(), stops.camera()]);
+    if (said !== claims.said) { claims.said = said; dirty = true; }
+  }
+  /** A tap: a flight goes faster, the way from claim to claim ends. */
+  function tapped() { if (claims?.on) claims.stops.tap(); camera.faster(); }
+
   // ---------- the hour of the sun ----------
   function putHour(value) { hour = value; if (at?.layer?.sunAt) at.layer.sunAt = solar(hour); dirty = true; }
   function moveSun() {
@@ -634,7 +669,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   const fingers = new Map();
   let gap = 0;
   const HEAR = {
-    pointerdown(e) { fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); gap = 0; camera.hold(); camera.faster(); },
+    pointerdown(e) { fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); gap = 0; camera.hold(); tapped(); },
     pointermove(e) {
       const p = fingers.get(e.pointerId);
       if (!p) return;
@@ -647,7 +682,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     },
     pointerup(e) { fingers.delete(e.pointerId); gap = 0; },
     pointercancel(e) { fingers.delete(e.pointerId); gap = 0; },
-    wheel(e) { e.preventDefault(); if (view !== "land") camera.zoomBy(Math.exp(e.deltaY * 0.0012)); },
+    wheel(e) { e.preventDefault(); if (claims?.on) claims.stops.tap(); if (view !== "land") camera.zoomBy(Math.exp(e.deltaY * 0.0012)); },
     webglcontextrestored() { shadows = null; dirty = true; },
   };
   for (const [name, f] of Object.entries(HEAR)) canvas.addEventListener(name, f, name === "wheel" ? { passive: false } : undefined);
@@ -675,9 +710,9 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
       if (programs.size) Promise.all(programs).then(free); else free(); // three.js still asks about shaders it is making
     },
     // Not in the contract yet, see README.md
-    look, prepare, widen, rejoin, faster: () => camera.faster(),
+    look, prepare, widen, rejoin, showClaims, faster: tapped,
     /** False when the picture stands still: it is there, no flight, view, haze, sun or bar is on its way. The start page still swings a little. */
-    get busy() { return !dead && !broken && (!at || arriving || !!cross || stills.length > 0 || camera.busy || spreading(at) || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
+    get busy() { return !dead && !broken && (!at || arriving || !!cross || stills.length > 0 || camera.busy || !!(claims?.on && claims.stops.moving) || spreading(at) || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
     /** True when a flight to this flat has nothing to wait for: its house stands, and this machine keeps up. */
     flies(flat) { return built.has(idOf(flat)) && pace < PACE; },
     /** True when the house of this flat can be seen: it is in the picture and the haze is open. */
@@ -714,6 +749,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     home() {
       whenReady(() => {
         if (dead || broken) return;
+        leaveClaims();
         const fades = crossing && !calm && !!canvas.after;
         if (fades && !(cross && !cross.hop && stills.length)) freeze();
         cross?.done(false); cross = null; opening = false;
