@@ -52,7 +52,7 @@ async function visit(t) {
   };
 }
 
-const PASTE = "Paste the reply here", CODE = "A code from the chat?";
+const PASTE = "Paste the reply here";
 
 async function ladder(t, fact = "side") {
   const page = await visit(t);
@@ -67,14 +67,12 @@ test("a redraw of the same panel keeps the folds open, the typed words and the f
   assert.equal(page.fold(PASTE).open, false);
   page.fold(PASTE).open = true;
   page.get("reply").value = "half a rep";
-  page.get("code").value = "FW-7K";
   page.document.activeElement = page.get("reply");
   page.focused.length = 0;
   await page.click("want", "quiet"); // any redraw
   assert.equal(page.fold(PASTE).open, true);
-  assert.equal(page.fold(CODE).open, false, "a closed fold stays closed");
+  assert.equal(page.get("code"), null, "BH-325: the panel of a flat whose owner has an agent holds no code field");
   assert.equal(page.get("reply").value, "half a rep");
-  assert.equal(page.get("code").value, "FW-7K");
   assert.deepEqual(page.focused, ["reply"]);
 });
 

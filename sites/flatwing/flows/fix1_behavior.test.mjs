@@ -204,6 +204,8 @@ test("with two rows, Search asks about the card code of the listing that opens",
   page.pasteRow(`${LISTING}\nCode: FW-7K2M`);
   page.pasteRow(LISTING.replace("Turmstraße 5", "Turmstraße 7"));
   await page.search();
+  assert.doesNotMatch(page.shown(), /Open the answer card\?/, "Search opens no flat page (BH-280)");
+  await page.click("see-flat", running.get().flats.find((f) => !f.sample).id);
   assert.match(page.shown(), /Open the answer card\? FW-7K2M, listing 12345678/);
   assert.equal(page.sent.length, 0);
 });
