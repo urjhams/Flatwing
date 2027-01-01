@@ -374,9 +374,13 @@ export const SCENES = {
   async first(page, report) {
     // The first press of a visit is on the guide of a sample: the list of checked sites is read only now, and the card grows.
     await page.sample("kreuzberg", 1200);
-    await page.press("#pages .guide summary");
-    await page.press(act("register"), { wait: 600 });
-    report("the guide's card, first of all", await page.run(JUDGE, null, null, null, "register", false));
+    await page.press(act("register-papers"), { wait: 600 });
+    await page.press(act("register-group", "non_eu"), { wait: 600 });
+    report("the guide's card, first of all", await page.run(() => {
+      const { find, inside, line } = window.view, card = find("#ask-card");
+      if (!card) return ["there is no card"];
+      return [card.querySelector("h3"), ...card.querySelectorAll("[data-action]")].filter((e) => !inside(line(e))).map((e) => '"' + e.textContent.trim() + '" is not in view');
+    }));
   },
   async look(page, report) {
     const id = await page.run(SETUP, null, 50);

@@ -845,7 +845,7 @@ function moreBelow() {
   const page = $("pages").querySelector?.(".page"), open = page?.querySelector?.("#assistant:not([hidden]), .pan.rent");
   const end = open?.getBoundingClientRect?.().bottom, view = page?.getBoundingClientRect?.(), edge = view?.bottom;
   // A consent card's buttons that are whole in the page are not faded: they are the answer asked for.
-  const asks = open?.querySelector?.('.ns-consent-actions, [data-action$="send"]')?.getBoundingClientRect?.();
+  const asks = open?.querySelector?.('.ns-consent-actions, [data-action$="send"], #ask-card')?.getBoundingClientRect?.();
   page?.classList?.toggle?.("more", end > edge + 8 && !(asks?.bottom <= edge && asks.top >= view.top));
 }
 
@@ -1025,6 +1025,8 @@ function holding(button, { action, id }) {
 }
 /** The heading of the consent card on the screen: its bold question, or the title of the question for all flats. */
 function cardHeading() {
+  const owners = $("pages").querySelector?.("#ask-card h3"); // BH-325's card, whose buttons are "consent-yes" and "consent-no"
+  if (owners?.closest && owners.parentElement) return owners;
   const send = $("pages").querySelector?.('[data-action$="send"]');
   if (!send?.dataset) return null;
   if (send.dataset.action === "all-send") return send.closest(".pan")?.querySelector("header") ?? null;
@@ -1037,8 +1039,12 @@ function cardHeading() {
  * the card's own heading does. The keyboard goes to that heading, unless somebody types.
  */
 function showCard(heading, focuses = true) {
-  const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"]')].at(-1);
+  const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"], [data-action="consent-no"]')].at(-1);
   const end = no ? depthOf(no, page) + no.offsetHeight + GAP : 0;
+  // The owner's card (BH-325) is taller than the older ones: where it does not fit under the sticking headline, the sheet
+  // takes its whole height before the card may go over the headline.
+  const stuck = heading.closest("#ask-card") && page.querySelector?.(STUCK);
+  const cramped = () => stuck && end - depthOf(panel, page) + stuck.offsetHeight > page.clientHeight;
   const place = (over) => {
     const [part, gap] = no && end - depthOf(panel, page) > page.clientHeight ? [heading, 6] : [panel]; // closer: the line above it stays hidden
     panel?.classList?.toggle("over", Boolean(over)); // capsule.css: above the headline only while the card needs its room
@@ -1047,7 +1053,7 @@ function showCard(heading, focuses = true) {
   const below = () => no && end - page.scrollTop > page.clientHeight;
   place();
   // Buttons that would not be whole above the question box: the sheet takes its whole height (sheet.css, .carded).
-  if (below()) {
+  if (below() || cramped()) {
     $("sheet")?.classList?.add("carded");
     place();
   }
@@ -1064,7 +1070,7 @@ function focusCard(heading) {
 let cardShown = "", cardAt = null; // the card of the last redraw, and how far the page was scrolled for it
 /** No card waits for a press: the sheet is at its own stop again. */
 function uncard() {
-  if (!$("pages").querySelector?.('[data-action$="send"], .ns-consent-actions')) $("sheet")?.classList?.remove("carded");
+  if (!$("pages").querySelector?.('[data-action$="send"], .ns-consent-actions, #ask-card')) $("sheet")?.classList?.remove("carded");
 }
 /**
  * A card that has just come is brought into view, whoever opened it. Not under an answer that is read, and not the guide's when
@@ -1439,8 +1445,7 @@ async function consent(card) {
   closeCard(false);
   return new Promise((done) => {
     answerCard = done;
-    keepTyping({ ...state, consent: { at: state.at, card } });
-    reveal("#ask-card", { block: "nearest" });
+    keepTyping({ ...state, consent: { at: state.at, card } }); // noticeCard brings it into view
   });
 }
 const ownerAsk = (flat, tool) => (sends) => askPeer(ownerOf(flat), tool, sends);
@@ -1465,10 +1470,12 @@ async function replyToOwner() {
 }
 async function askToSign() {
   const flat = openFlat();
-  const answer = await askSigns(flat, { consent, ask: ownerAsk(flat, "answer_question") });
-  if (answer.silent) return onFlat(flat.id, { silent: answer });
-  if (answer.sent === false || answer.known === undefined) return say(answer.sentence ?? "The owner's answer has another shape. Nothing changed.");
-  onFlat(flat.id, { signs: answer });
+  const ask = (sends) => { say(`Asking ${ownerOf(flat).name}...`); return ownerAsk(flat, "answer_question")(sends); }; // the wait is said (BH-089)
+  const answer = await askSigns(flat, { consent, ask });
+  if (!answer.silent && (answer.sent === false || answer.known === undefined)) return say(answer.sentence ?? "The owner's answer has another shape. Nothing changed.");
+  say();
+  onFlat(flat.id, answer.silent ? { silent: answer } : { signs: answer });
+  rest($("pages").querySelector?.("#register-here")); // what came of the card is seen (BH-089): the card stood elsewhere
 }
 async function clearClaim(id, quote) {
   const flat = state.flats.find((f) => f.id === id);
