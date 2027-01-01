@@ -1,0 +1,33 @@
+// The questions offered on a flat (BH-233, BH-243, BH-345). Its input is the reference, the listing's text and the
+// claims, never a wish of the visitor. Not async: the flat's view calls it while it draws.
+const ASKS = {
+  size: "What is the exact living area?", rooms: "How many rooms does the flat have?", floor: "Which floor is the flat on?",
+  rent: "How is the cold rent worked out?", heating: "What kind of heating does the flat have?", "year built": "When was the building built?",
+  balcony: "Does the flat have a balcony?", quiet: "How quiet is the flat at night?", sun: "How much sun does the flat get?",
+  way: "How far is the next stop?", nearby: "What is near the house?", pets: "Are pets allowed?",
+};
+export const HEATING = "Does the heating work?";
+export const GENUINE = "Really on offer?";
+const WHY = { differs: "The data says something else.", ask: "The data cannot show it." };
+
+const says = (claim) => `The listing says "${String(claim.quote).replace(/\s*\n\s*/g, " ")}".`;
+/** A heating claim to ask that was held against the block's figure: the city knows only the block. */
+const isHeating = (claim) => claim.kind === "heating" && claim.result === "ask" && Boolean(claim.source);
+
+// ponytail: only claims give questions, and no claim is about the viewing, so a viewing time in the text needs no check here.
+export function offeredQuestions({ claims = [], offer } = {}) {
+  const open = claims.filter((claim) => claim?.quote && claim.kind !== "asks for" && claim.source !== "your wish" && WHY[claim.result]);
+  const heat = open.find(isHeating);
+  const entries = ["differs", "ask"].flatMap((result) => open.filter((claim) => claim.result === result && !isHeating(claim)))
+    .map((claim) => ({ question: ASKS[claim.kind] ?? "Is this right?", why: `${says(claim)} ${WHY[claim.result]}` }))
+    .filter((entry, at, all) => all.findIndex((one) => one.question === entry.question) === at);
+  const signs = offer?.open ? offer.signs || 0 : 0;
+  const genuine = offer?.open && {
+    question: GENUINE, why: signs ? `Doesn't fit. ${signs} odd thing${signs === 1 ? "" : "s"}` : "A listing cannot show this about itself.", fact: "genuine",
+  };
+  const fromClaims = [
+    ...entries.slice(0, 3 - (heat ? 1 : 0) - (genuine ? 1 : 0)),
+    ...(heat ? [{ question: HEATING, why: `${says(heat)} The city's data knows only the block.` }] : []),
+  ];
+  return genuine ? (signs ? [genuine, ...fromClaims] : [...fromClaims, genuine]) : fromClaims;
+}
