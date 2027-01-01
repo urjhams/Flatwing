@@ -6,7 +6,7 @@ import { createState, open } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { day } from "../js/ui/views/html.js";
 import { directory, readDirectory } from "../js/directory.js";
-import { asText, soon, standInCard, TAG, visit, words } from "./bh_26_page.mjs";
+import { action, asText, soon, standInCard, TAG, visit, words } from "./bh_26_page.mjs";
 import { byId, element, items, NOW, realLanes } from "./owner_page.mjs";
 
 const FIRST = "This owner has no agent yet. Ask these yourself, then paste the reply here.";
@@ -63,10 +63,15 @@ test("BH-320 a pasted reply fills in what it answers, with from the owner's repl
   const paste = async (text) => {
     page.byId("reply").value = text;
     await page.press("read");
+    assert.ok(words(shown()).includes("I read this. Right?"), text);
+    assert.doesNotMatch(words(shown()), /I read:/);
+    assert.deepEqual(action(shown(), "heard").map((b) => [/data-id="([^"]*)"/.exec(b.attrs)?.[1], b.text]), [["yes", "Yes, tick it off"], ["no", "No"]]);
     await page.press("heard", "yes");
   };
   const fetched = page.fetched.length;
 
+  const field = shown().search(/id="reply"/);
+  for (const line of ["Got a reply?", "Paste it, and I tick off what it answers."]) assert.ok(words(shown().slice(0, shown().lastIndexOf("<", field))).includes(line), line);
   assert.ok(list().includes("Pets allowed?"));
   await paste("Haustiere sind erlaubt.");
   const answered = words(byId(shown(), "owner-said"));
@@ -100,7 +105,7 @@ test("BH-321 without an agent the question itself stands in place of Clear this 
   const question = `The listing says "Etage: 5. OG". ${DATA} Which is right?`;
   assert.equal(clearUpQuestion(evidence), question);
   const html = view("marzahn", { claims: [FLOOR] });
-  const at = items(html).find((li) => /data-place=/.test(li) && words(li).includes(FLOOR.quote)) ?? "";
+  const at = items(html).find((li) => /data-result=/.test(li) && words(li).includes(FLOOR.quote)) ?? "";
   const ask = words(element(at, /<p\b[^>]*class="[^"]*\bask-this\b/));
   assert.equal(ask, question);
   for (const part of [FLOOR.quote, "3 floors", FLOOR.source, day(FLOOR.date)]) assert.ok(words(at).includes(part), part);

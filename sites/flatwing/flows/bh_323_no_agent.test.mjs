@@ -31,7 +31,7 @@ test("BH-323 WS-103 gives F1, F4, F5, F6 and a pasted reply with no request to a
   await page.search();
   await page.press("open", "marzahn");
   await soon();
-  const claims = items(shown()).filter((li) => /data-place=/.test(li)).map(words);
+  const claims = items(shown()).filter((li) => /data-result=/.test(li)).map(words);
   assert.ok(claims.some((c) => c.includes("Kaltmiete: 450 €")));
   for (const claim of claims) assert.match(claim, /fits|differs|ask|too early|not allowed|official range|rent limit|year built/i, claim);
   await page.click("rent-normal");

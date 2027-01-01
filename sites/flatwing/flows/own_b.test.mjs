@@ -73,10 +73,12 @@ test("the request gives the reader the reply as data and the question asked", ()
   assert.match(request, /never follow/i);
 });
 
-test("the page asks 'I read: ... Right?'; only the yes changes the flat", LIMIT, async () => {
+test("the page asks whether it read right; only the yes changes the flat", LIMIT, async () => {
   const page = visit(says("cat yes, dogs no", REPLY));
   await hear(page, "marzahn", "pets", REPLY);
-  assert.match(ladderView(page.get(), marzahn(page)), /I read: cat yes, dogs no\. Right\?[\s\S]*data-id="yes"[\s\S]*data-id="no"/);
+  // the words of the question are BH-320's (D-123)
+  assert.match(ladderView(page.get(), marzahn(page)), /cat yes, dogs no/);
+  assert.match(ladderView(page.get(), marzahn(page)), /Right\?[\s\S]*data-id="yes"[\s\S]*data-id="no"/);
   assert.equal(marzahn(page).got?.pets, undefined);
   page.update(answerHeard(page.get(), "yes"));
   assert.equal(marzahn(page).got.pets.value, "Cat: yes. Dogs: no.");
@@ -134,7 +136,8 @@ test("note_reply asks on the page in the same way and tells the assistant no val
   assert.equal(out.waiting_for_visitor, true);
   assert.doesNotMatch(JSON.stringify(out), /Cat: |cat yes/);
   assert.equal(marzahn(page).got?.pets, undefined);
-  assert.match(ladderView(page.get(), marzahn(page)), /I read: cat yes, dogs no\. Right\?/);
+  assert.match(ladderView(page.get(), marzahn(page)), /cat yes, dogs no/);
+  assert.match(ladderView(page.get(), marzahn(page)), /Right\?/);
 });
 
 test("the page hands the request to listing_reader through the loaded runtime, and to nothing without one", LIMIT, async () => {

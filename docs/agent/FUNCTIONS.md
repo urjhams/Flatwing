@@ -5,6 +5,7 @@ The order and his answers are kept word for word in `.claude/worktrees/_preview-
 His rulings of the same day on pull request 84 are kept word for word in `ANSWERS-3.md` of the same folder. Each function below has a line "Ruled" with what they changed (decisions D-079 to D-093).
 His rulings I, J and K of the same day (a flat whose owner has no agent, one way to register, step 2 as an agent conversation) are in the same file. They stand below as lines "Ruled, parts I, J and K" and in the section "A flat whose owner has no agent" (decisions D-094 to D-096).
 His last rulings of the same day, about 12:10, are in the same file too: the words for a rent, K made smaller, and parts F, G and H. They stand below as lines "Ruled last" and in the section "Only the owner knows" (decisions D-097 to D-102). With them the contract of pull request 84 is complete.
+His order of 1 January 2027 is kept word for word in `ANSWERS-6.md` of the same folder. Its part 1 stands below in the section "The flat page and the wait" and as lines "Ruled on 1 January 2027" (decisions D-121 to D-127).
 
 ## Rules that hold for all six
 
@@ -34,6 +35,7 @@ The visitor asks in his own words, such as "I have a dog, do they accept it?". L
 - Ruled: when the question is about heating, Lindenhof asks Spree Heat onward, with the building code alone, and the answer carries "onward" as in F3 (BH-212). "Heating works?" on WS-101 is a question to the owner and no longer "by message" (BH-317). The visitor's reply to a question back is cleaned and waits for its own yes on a consent card (BH-284).
 - Ruled, part I: the field "Ask the owner" is the one thing that needs an agent of the owner. A flat whose owner has no agent has no such field and no greyed-out button (BH-311, BH-319). An owner's agent that does not answer within the time limit: the flat shows the view of a flat without an agent, with "Lindenhof did not answer." (BH-322).
 - Ruled last, part F: the card that asks an owner is short. It shows the title "Ask Lindenhof Homes?", one line "Demo company · lindenhof.example", the request whole in one box, "Exactly this is sent.", "Send it" and "Do not send", and one closed fold "Details". Its own words are 20 at most (BH-325). "Only the flat number WS-101 is sent" goes wherever a question is sent too (BH-329). Part G: an offered question is tapped to ask, and the heating question has no button of its own (BH-283, BH-317, BH-326).
+- Ruled on 1 January 2027, item e: the card's title is "Ask the owner's agent?", and for a claim that differs "Ask the owner which is right?". Under it stand "Lindenhof Homes, the owner. Its own agent answers." and "lindenhof.example, a demo company". The word limit becomes 24 (BH-325, D-123).
 
 ## F3 Clear this up
 
@@ -85,9 +87,24 @@ Quân's ruling G: one place for questions to the owner. The row "What only the o
 - The section has five parts, in this order: what is already answered, one line each, with who said it and the day; at most three offered questions, each with its why, and a tap opens the card of F; the field "Ask the owner", only where the owner has an agent; "Can I register here?"; and every other open question, in "Check at the viewing" (BH-326).
 - "Really on offer?" is among the offered questions while it is open, and always first on a flat with a hard warning sign (BH-243). It and a heating claim to ask both keep a place among the three; BH-233 says who yields (D-119). Its tap opens the page's own check of the listing, with the card of F in it (BH-326).
 - "See it" is the last step: booking a viewing in the owner's own window (BH-327).
-- The line "Solid buttons show. Dashed ones ..." is gone. The row of nine buttons about the city's data stays.
+- The line "Solid buttons show. Dashed ones ..." is gone. The nine tiles about the city's data stand before the section (BH-084).
+- Ruled on 1 January 2027, items d and f: the section keeps the order of BH-326 and looks like picture 04: answered lines with a check, open ones with an empty ring, one line why. The place for a pasted reply gets a title and its purpose: "Got a reply?" and "Paste it, and I tick off what it answers." Then "I read this. Right?" with "Yes, tick it off" and "No" (BH-320, D-123).
 - Old button, where it is now. Really on offer?: an offered question, first on a flat with a hard warning sign. Bedroom side and Pets allowed?: "Check at the viewing" while open, or an offered question when the listing gives a reason; with an agent the visitor asks in "Ask the owner". See it: the last step. Heating works?: an offered question where the listing's heating is open, as on WS-101, else "Check at the viewing".
 - Part H is a decision only: streets and trees come with the next prompt, in lane world (D-102). No behaviour changes for it.
+
+## The flat page and the wait
+
+Quân's order of 1 January 2027, part 1, items a to k. Lane integration builds them in part 3, after the six functions. The pictures are in `.claude/worktrees/_preview-keep/design/`; the contract and the code's own numbers win over a picture.
+
+- a. Nine tiles replace the row of question buttons. Each tile: name, value, small picture. Three in a row, no sideways scrolling. All are closed when a flat opens: "a flat opens on Cost" ends. A tap opens the answer directly under that row, a second tap closes it, one at a time (BH-084, BH-089, BH-350).
+- b. A tile, its panel and its capsule show the same number (BH-351). Safety takes the figure of D-038, not street robbery (BH-352). Amber only where a real limit is passed: rent above the official range, safety above average (BH-353).
+- c. Order of the flat page: tabs, headline, what the listing says, the nine tiles, "Only the owner knows", the rest as today (BH-354). "What the listing says" shows the claims that differ or need a look first and folds the ones that fit into one line such as "2 more lines fit" (BH-355). A scam flat shows its white warning card first (BH-356).
+- g. Waiting for an owner's agent: a line of steps, "Stop waiting", a real clock on the card's edge, and for a year the block's houses as small houses. Green means "the city's data fits this statement", never "trusted" (BH-357 to BH-360).
+- h. The sheet is folded while it waits: "Asking Lindenhof" and "You can look around", then "Lindenhof answered" and "Tap to read". The sheet never opens by itself (BH-361, BH-362).
+- i. The copied-listing warning of BH-032 is checked when a flat opens, so it shows for every flat (BH-363).
+- j. Start page: "Try three samples" is hidden while rows stand in the box (BH-364). On a phone the headline stays readable over the lit building (BH-365).
+- k. All flats and the short panels: D-034, D-038 and D-042 to D-045 as behaviours. The short panels (BH-366, BH-367), the scam flat (BH-368), All flats (BH-369 to BH-372), the end of the flat page (BH-373, BH-374). Where these decisions describe the old start page, today's start page stands (D-126).
+- Items d, e and f changed BH-326, BH-325 and BH-320; they stand above.
 
 ## The expected table of the three samples
 
@@ -120,6 +137,7 @@ A lane takes only its own ids off the waiting list. It changes no behaviour text
 | tasks | BH-238 to BH-243 | F5's second half (rulings J and K, made smaller): three buttons for the citizenship group and no model (BH-238), what goes to Ankommen's tool (BH-239), the checklist from Ankommen's tool (BH-240), the question to the guide's agent and its answer (BH-241). BH-227 and BH-228 changed with them. Tests in `sites/flatwing/js/tasks/bh_register.test.mjs`. The page's words for a rent claim (BH-242, `js/tasks/bh_claim_words.test.mjs`). "Really on offer?" among the offered questions (BH-243, `js/tasks/bh_questions.test.mjs`) |
 | integration | BH-319 to BH-324 | A flat whose owner has no agent (ruling I): its view (BH-319), a pasted reply (BH-320), F3 without an agent (BH-321), an owner's agent that does not answer (BH-322), tests in `sites/flatwing/flows/bh_319_no_agent.test.mjs`; the walk of WS-103 (BH-323, `flows/bh_323_no_agent.test.mjs`); step 2 of "Can I register here?" on the page (BH-324) |
 | integration | BH-325 to BH-329 | Quân's parts F and G: the short card (BH-325) and where "Only the flat number WS-101 is sent" stays (BH-329), tests in `sites/flatwing/flows/bh_325_card.test.mjs`; the section "Only the owner knows" (BH-326) and "See it" as the last step (BH-327), tests in `flows/bh_326_owner_section.test.mjs`; "Ask the guide something else" on the page (BH-328) |
+| integration | BH-350 to BH-379 | The page of part 3, Quân's order of 1 January 2027 (BH-350 to BH-374 are in use): the nine tiles, the same number, the order of the flat page and "What the listing says" (BH-350 to BH-356); waiting for an owner's agent and the folded sheet (BH-357 to BH-362); the copied-listing warning at every flat and the start page (BH-363 to BH-365); the short panels, the scam flat, All flats and the end of the flat page (BH-366 to BH-374). BH-084 and BH-089 changed with them and wait too. The fast tests are in `sites/flatwing/flows/bh_3*.test.mjs`. Only real Chrome shows BH-350, BH-359, BH-362, BH-365 and BH-374: status "browser" |
 | plan-reader | BH-300 to BH-309 | item 3 of the order: readPdf gives the floor plan picture of a PDF, with text on the page or without (D-077). Tests in `packages/plan-reader/tests/bh_*.test.mjs` |
 
 A behaviour that only real Chrome can show has the status "browser". Its test is a browser test, and it never stands on the waiting list.
