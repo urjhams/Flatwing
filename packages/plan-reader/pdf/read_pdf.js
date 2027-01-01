@@ -1,6 +1,6 @@
 // The text layer of a listing PDF, read on the device with pdf.js. Nothing is stored or sent.
 //
-// readPdf(bytes, { lib, worker, wasm, deadline, onPicture }) resolves to { no, pages } and does not throw.
+// readPdf(bytes, { lib, worker, wasm, deadline, onPicture, ends }) resolves to { no, pages } and does not throw.
 //   lib, worker, wasm: URLs on our own host of the pdf.js library, its worker and the folder of its image decoders
 //     (scanned pages need them). A browser passes them; Node leaves them out and takes the installed package.
 //   deadline: milliseconds for the whole file, the time onPicture takes included. Left out: 60000 with onPicture,
@@ -8,6 +8,10 @@
 //   onPicture(image, page): when given, each picture is handed to it as it is made, in the order of the pages, and the
 //     next one is made only after its answer; true ends the search. At most MOST_HANDED pictures, and none is kept:
 //     the pages have image null. page is the page's entry in pages. If it throws, the reading ends there.
+//     With it a page with more text also gives its embedded pictures that are large by their own pixels (isLarge), each
+//     whole and by itself, also where the page shows only a part of it.
+//   ends: RegExp for the line that ends this flat's part, such as "Weitere Einheiten". No picture that starts below
+//     it, or on a later page, is handed on by onPicture. Left out: ENDS.
 //   no: null, or "not a PDF", "password", "pages", "library", "too large", "too much text" or "took too long";
 //     then pages is []. The text of all pages is read first. A limit, the deadline or a failure after that keeps what
 //     was read, if any page has text or a picture: no is then null, and each page that was to be a picture and was not
@@ -51,6 +55,9 @@ const MOST_ONE_CANVAS = MOST_IMAGE * 4; // bytes: pdf.js draws an image on a can
 const MOST_PICTURES = 3; // each is up to 19 MB, more can end a phone's tab
 const MOST_HANDED = 16; // with onPicture: one at a time, none kept
 const NOT_PLAIN = "not a plain scan";
+const ENDS = /^(Weitere Einheiten|Weiteres vom Anbietenden)$/i; // under these a portal prints other flats
+// By its own pixels: a floor plan or a photo. Icons and portraits are smaller or square and small, a logo is small or a strip.
+const isLarge = (w, h) => Math.min(w, h) >= 240 && Math.max(w, h) <= 3 * Math.min(w, h) && !(Math.max(w, h) < 480 && Math.max(w, h) < 1.1 * Math.min(w, h));
 // pdf.js only warns when it goes on without an image, and then draws blank or wrong paper
 const UNDECODED = /Unable to decode|Dependent image isn't ready|dimensions are missing|ignoring XObject|ignoring errors during|Invalid stream|Filter "[^"]*" is not supported|Unrecognized ColorSpace/;
 const FEW_CHARS = 200; // less text than this over a large image may be only a stamp or a scanner's header
@@ -85,10 +92,10 @@ if (node) {
 
 const refused = (no) => ({ no, pages: [] });
 
-export async function readPdf(bytes, { lib, worker, wasm, onPicture, deadline = onPicture ? SEARCH_DEADLINE : DEADLINE } = {}) {
+export async function readPdf(bytes, { lib, worker, wasm, onPicture, ends = ENDS, deadline = onPicture ? SEARCH_DEADLINE : DEADLINE } = {}) {
   if (bytes.byteLength > MOST_BYTES) return refused("too large");
   // a copy: the worker takes the buffer it is given away
-  const job = { data: new Uint8Array(bytes).slice(), lib, worker, wasm, ask: !!onPicture };
+  const job = { data: new Uint8Array(bytes).slice(), lib, worker, wasm, ask: !!onPicture, ends };
   // a worker has no page address to take a relative URL from
   if (!node) for (const k of ["lib", "worker", "wasm"]) if (job[k]) job[k] = new URL(job[k], globalThis.location.href).href;
   let thread, timer;
@@ -154,7 +161,7 @@ async function read(job, post) {
 }
 
 // posts what it reads as it goes, and gives back why it ended: null when it read all
-async function readFile({ data, lib, worker, wasm, ask }, noted, post) {
+async function readFile({ data, lib, worker, wasm, ask, ends }, noted, post) {
   let pdfjs;
   try {
     pdfjs = await import(lib ?? "../node_modules/pdfjs-dist/legacy/build/pdf.mjs");
@@ -191,6 +198,7 @@ async function readFile({ data, lib, worker, wasm, ask }, noted, post) {
     const candidates = sheets.flatMap((sheet, i) => little(sheet) ? [i] : []);
     post({ read: sheets.map((s) => s.read), pending: candidates });
     let pictures = 0, tooLarge = false;
+    const end = ask ? endOf(sheets, ends) : null;
     // read before anything is drawn: the same intent as the drawing, so annotations are listed too.
     // Gives [whether the page is to be a picture, why it is not]; what cannot be listed is not known to be a plain scan.
     const check = async (page, whole, stamped) => {
@@ -205,6 +213,28 @@ async function readFile({ data, lib, worker, wasm, ask }, noted, post) {
       const { page, read } = sheet;
       noted.page();
       noted.leftOut = null;
+      if (ask && !little(sheet)) {
+        if (end && i > end.page) continue;
+        const list = await page.getOperatorList({ intent: "print" }).catch(() => null);
+        const all = list ? embedded(pdfjs, page, list) : [], own = all.filter((p) => isLarge(p.w, p.h));
+        for (const { nth, box, w, h } of own) {
+          if (pictures >= MOST_HANDED) break;
+          if (end?.page === i && box[1] >= end.y) continue;
+          pictures++;
+          noted.leftOut = null;
+          const image = await drawOne(pdfjs, doc, page, nth, box, Math.min(1, LONG_SIDE / Math.max(w, h)) * Math.max(w / (box[2] - box[0]), h / (box[3] - box[1]))).catch(() => null);
+          if (noted.tooLarge) return "too large";
+          if (!image || noted.leftOut) continue;
+          read.image = true;
+          post({ at: i, image, reason: null });
+          await answer();
+        }
+        // a drawing cut into strips has no large picture of its own: the page is then looked at as a whole
+        if (own.length || end?.page === i) {
+          page.cleanup?.();
+          continue;
+        }
+      }
       let [toDraw, no] = await check(page, little(sheet), read.text);
       let image = null;
       if (toDraw && pictures < (ask ? MOST_HANDED : MOST_PICTURES)) {
@@ -350,6 +380,42 @@ async function readWords(page, count) {
   return { width, height, words, chars };
 }
 
+/** { page, y } of the first printed line that ends this flat's part, or null. */
+function endOf(sheets, ends) {
+  for (const [page, { read: { words } }] of sheets.entries()) {
+    for (let i = 0; i < words.length;) {
+      const first = words[i], line = [];
+      while (i < words.length && Math.abs(words[i].box[3] - first.box[3]) < (first.box[3] - first.box[1]) / 2) line.push(words[i++].text);
+      if (ends.test(line.join(" "))) return { page, y: first.box[1] };
+      if (!line.length) i++;
+    }
+  }
+  return null;
+}
+
+/** The images of a page: { nth, w, h, box }, the nth it paints (a second listing gives other names), its own pixels and the box as the page would show the whole image. */
+function embedded({ OPS, Util }, page, { fnArray, argsArray }) {
+  const stack = [], seen = new Set(), out = [];
+  let m = page.getViewport({ scale: 1 }).transform, nth = -1;
+  fnArray.forEach((fn, i) => {
+    if (fn === OPS.save) stack.push(m);
+    else if (fn === OPS.restore || fn === OPS.paintFormXObjectEnd) m = stack.pop() ?? m;
+    else if (fn === OPS.transform) m = Util.transform(m, argsArray[i]);
+    else if (fn === OPS.paintFormXObjectBegin) {
+      stack.push(m);
+      if (argsArray[i][0]) m = Util.transform(m, argsArray[i][0]);
+    } else if (fn === OPS.paintImageXObject) {
+      nth++;
+      const [id, w, h] = argsArray[i], xs = [0, m[0], m[2], m[0] + m[2]], ys = [0, m[1], m[3], m[1] + m[3]];
+      const box = [m[4] + Math.min(...xs), m[5] + Math.min(...ys), m[4] + Math.max(...xs), m[5] + Math.max(...ys)];
+      if (seen.has(id) || !box.every(Number.isFinite) || box[2] - box[0] <= 1 || box[3] - box[1] <= 1) return;
+      seen.add(id);
+      out.push({ nth, w, h, box });
+    }
+  });
+  return out;
+}
+
 // whether one image covers this share of the page: the unit square it fills, under the transforms in force
 function mostlyImage({ OPS, Util }, page, { fnArray, argsArray }, share) {
   const [x0, y0, x1, y1] = page.view, stack = [];
@@ -384,6 +450,23 @@ function rectangle(path) {
   const [x, y] = [0, 1].map((k) => [1, 4, 7, 10].map((i) => path[i + k]));
   const sides = (a, b) => a[0] === a[1] && b[1] === b[2] && a[2] === a[3] && b[3] === b[0];
   return sides(x, y) || sides(y, x);
+}
+
+/** One image of a page, whole: at this scale, on a canvas of its own box, without the clips that cut it on the page. */
+async function drawOne({ OPS }, doc, page, nth, [x0, y0, x1, y1], scale) {
+  const drawn = new Set(["dependency", "save", "restore", "transform", "paintFormXObjectBegin", "paintFormXObjectEnd"].map((name) => OPS[name]));
+  const sheet = doc.canvasFactory.create(Math.max(1, Math.round((x1 - x0) * scale)), Math.max(1, Math.round((y1 - y0) * scale)));
+  const { width, height } = sheet.canvas;
+  const viewport = page.getViewport({ scale, offsetX: -x0 * scale, offsetY: -y0 * scale });
+  let at = -1;
+  await page.render({ canvas: sheet.canvas, viewport, intent: "print", operationsFilter: (i, { fnArray, argsArray }) => {
+    if (fnArray[i] === OPS.paintFormXObjectBegin) argsArray[i][1] = null; // a form's frame cuts like a clip
+    if (fnArray[i] !== OPS.paintImageXObject) return drawn.has(fnArray[i]);
+    return ++at === nth;
+  } }).promise;
+  const { data } = sheet.context.getImageData(0, 0, width, height);
+  doc.canvasFactory.destroy(sheet);
+  return { data, width, height };
 }
 
 async function draw({ OPS }, doc, page, scale) {
