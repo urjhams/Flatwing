@@ -29,11 +29,11 @@
 // of an array make, arrays made from something without a length, and plain ArrayBuffers), and a page may list MOST_OPERATORS operators; past one of
 // these, or for a canvas over MOST_ONE_CANVAS, the reading ends as "too large" (see above for what is kept).
 // Accepted risk: before it is known what a page paints, pdf.js has to open the file, read its text and list the page,
-// which decodes its images and fonts. For up to 8 s a hostile PDF that the visitor chose can use memory that is not
-// counted while it opens, reads and lists the file (strings and operator lists inside pdf.js, what a canvas holds besides
+// which decodes its images and fonts. For up to 8 s (60 s with onPicture, which hands on up to 16 pictures) a hostile PDF
+// that the visitor chose can use memory that is not counted while it opens, reads and lists the file (strings and operator lists inside pdf.js, what a canvas holds besides
 // its pixels, and in a browser the decoded image bitmaps and canvases that pdf.js makes without the factory), which can
 // end the visitor's own tab. With one very long piece of text a file of under 1 KB can make the reading use about 3.7 GB
-// for up to 8 s (measured in Node) and so end the visitor's own tab. Drawing a plain scan takes uncounted memory
+// for up to 8 s (measured in Node) and so end the visitor's own tab; with onPicture, for up to 60 s. Drawing a plain scan takes uncounted memory
 // too: drawing one image of up to 40 million pixels can take about 900 MB that is not counted (an A4 page at 600 dpi
 // about 570 MB, about 1.1 GB from a cold start at the worst; measured in Node only). Nothing leaks and nothing is
 // stored. The page that calls this has to offer "Stop" and show the reason of a refusal.
@@ -96,8 +96,12 @@ export async function readPdf(bytes, { lib, worker, wasm, onPicture, deadline = 
   let pages, pending = [], made = 0;
   try {
     return await new Promise((done) => {
-      // why: null when all is done, else what ended the reading
+      // why: null when all is done, else what ended the reading. Once only: an onPicture that answers after the
+      // deadline ends it again, and the result is returned by then.
+      let over = false;
       const end = (why) => {
+        if (over) return;
+        over = true;
         if (why && !made && !pages?.some((p) => p.text)) return done(refused(why));
         // the pages that were to be a picture and were not reached: past the number that is drawn, none would have been
         for (const i of pending) pages[i].no = why && (made >= (onPicture ? MOST_HANDED : MOST_PICTURES) ? NOT_PLAIN : why);
