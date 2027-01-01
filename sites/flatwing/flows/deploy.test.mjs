@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOG, MANIFEST } from "./peer_stand_in.mjs";
+import { READERS } from "./reader_files.mjs";
 
 const RUNTIME = `data:text/javascript,
 export const sameOriginAsset = (base, path) => new URL(path, base + "/").href;
@@ -88,7 +89,7 @@ function folder(t, { runtime = true, lindenhof = LINDENHOF, answers = ANSWERS, p
   writeFileSync(join(root, "data/directory.json"), replaced(lindenhof, answers));
   writeFileSync(join(root, "agent-manifest.json"), JSON.stringify({ allowed_peers: peers }, null, 2));
   writeFileSync(join(root, "404.html"), "");
-  for (const file of ["js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css"]) {
+  for (const file of ["js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", ...READERS.map((r) => r.to)]) {
     mkdirSync(join(root, file, ".."), { recursive: true });
     writeFileSync(join(root, file), "");
   }

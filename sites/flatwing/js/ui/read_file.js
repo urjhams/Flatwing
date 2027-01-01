@@ -1,0 +1,145 @@
+// One file of the visitor's, a PDF or a picture, to the facts of one flat (BH-250). Read on the device: nothing of it
+// is stored or sent. Every reader is loaded only when a file asks for it (BH-251), and each can be handed in instead.
+export const PICTURE_MS = 5000; // the walls check of one picture
+export const FILE_MS = 60000; // the whole file
+// Printed words are read from a picture only with licences/readers/libtiff.txt, as copy-readers.mjs publishes (BH-257).
+export const PICTURES = true;
+export const READER_PATHS = {
+  pdf: { lib: "./js/vendor/pdf/pdf.min.mjs", worker: "./js/vendor/pdf/pdf.worker.min.mjs", wasm: "./js/vendor/pdf/wasm/" },
+  ocr: { lib: "./js/vendor/ocr/tesseract.esm.min.js", worker: "./js/vendor/ocr/worker.min.js", core: "./js/vendor/ocr", lang: "./js/vendor/ocr" },
+};
+
+const NO_PICTURES = "pictures cannot be read yet";
+const LONG_SIDE = 2200; // px, as readPdf makes its pictures
+const CHECK_SIDE = 1100; // px, the walls check (measure-4.md)
+const MOST_BYTES = 20e6; // as readPdf
+
+/** run(signal), ended after `ms` or when `stop` aborts: the signal is aborted and this throws. */
+async function within(ms, stop, run) {
+  const late = new AbortController();
+  const timer = setTimeout(() => late.abort(), ms);
+  const signal = stop ? AbortSignal.any([stop, late.signal]) : late.signal;
+  try {
+    signal.throwIfAborted(); // stopped before this step: it does not start
+    const result = run(signal);
+    return await Promise.race([result, new Promise((_, no) => (signal.aborted ? no(signal.reason) : signal.addEventListener("abort", () => no(signal.reason))))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** One job in a worker of its own (read_worker.js), which is ended with the answer or the signal. */
+function inWorker(job, { signal, onStep } = {}) {
+  const worker = new Worker(new URL("./read_worker.js", import.meta.url), { type: "module" });
+  return new Promise((done, fail) => {
+    signal?.addEventListener("abort", () => fail(signal.reason));
+    worker.onerror = fail;
+    worker.onmessage = ({ data }) => ("step" in data ? onStep?.(data.step) : "done" in data ? done(data.done) : fail(new Error("not read")));
+    worker.postMessage(job);
+  }).finally(() => worker.terminate());
+}
+
+const onOurHost = (paths) => Object.fromEntries(Object.entries(paths).map(([name, path]) => [name, new URL(path, document.baseURI).href]));
+
+const READERS = {
+  readPdf: async (bytes, options) => (await import("../../plan-reader/pdf/read_pdf.js")).readPdf(bytes, { ...READER_PATHS.pdf, ...options }),
+  readListing: async (pages) => (await import("../listing_pdf.js")).readListing(pages),
+  findWalls: (image, how) => inWorker({ image }, how),
+  readSheet: (image, how) => inWorker({ image, ocr: onOurHost(READER_PATHS.ocr) }, how),
+  async decode(file) {
+    const bitmap = await createImageBitmap(file);
+    const f = Math.min(1, LONG_SIDE / Math.max(bitmap.width, bitmap.height));
+    const context = new OffscreenCanvas(Math.round(bitmap.width * f), Math.round(bitmap.height * f)).getContext("2d");
+    context.drawImage(bitmap, 0, 0, context.canvas.width, context.canvas.height);
+    return context.getImageData(0, 0, context.canvas.width, context.canvas.height);
+  },
+};
+
+async function shrunk(image) {
+  const f = CHECK_SIDE / Math.max(image.width, image.height);
+  return f < 1 ? (await import("../../plan-reader/sheet/find_flat.js")).resized(image, f) : image;
+}
+
+/** The words of a page as printed lines: a new line where the next word stands lower or higher. */
+const textOf = ({ words = [] }) => words.map((w, i) => {
+  const last = words[i - 1];
+  return (!last ? "" : Math.abs(w.box[3] - last.box[3]) > (w.box[3] - w.box[1]) / 2 ? "\n" : " ") + w.text;
+}).join("");
+
+const empty = () => ({ facts: {}, unsure: {}, streets: [], plan: null, pictures: [], why: null, text: "" });
+
+/** { facts, unsure, streets, plan, pictures, why, text }. `pictures` are those looked at when none is the plan, for the
+ *  row to ask. It never throws. `readers.signal` stops the reading, `readers.onStep` hears what is being done. */
+export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS, fileMs = FILE_MS } = {}) {
+  const use = { ...READERS, pictures: PICTURES, ...readers };
+  const { signal: stop, onStep = () => {} } = use;
+  const end = Date.now() + fileMs;
+  const out = empty();
+
+  /** Whether this picture is the plan: the first one with walls. */
+  const look = async (image) => {
+    if (out.plan || stop?.aborted) return true;
+    onStep("Looking for the floor plan.");
+    const small = await shrunk(image);
+    const walls = await within(pictureMs, stop, (signal) => use.findWalls(small, { signal })).catch(() => false);
+    if (walls) out.plan = image;
+    else out.pictures.push(small);
+    return walls;
+  };
+  const readWords = async (image) => {
+    if (stop?.aborted) return;
+    onStep("Reading the printed words.");
+    const sheet = await within(end - Date.now(), stop, (signal) => use.readSheet(image, { signal, onStep }));
+    out.why = sheet.no;
+    for (const [name, { value, sure }] of Object.entries(sheet.facts)) {
+      if (sure) out.facts[name] = value;
+      else if (name === "address") out.streets = [value];
+      else out.unsure[name] = [value];
+    }
+  };
+
+  const read = async () => {
+    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+      if (!/^image\//.test(file.type) && !/\.(png|jpe?g|webp)$/i.test(file.name)) return void (out.why = "not a PDF");
+      if (!use.pictures) return void (out.why = NO_PICTURES);
+      if (file.size > MOST_BYTES) return void (out.why = "too large");
+      const image = await use.decode(file);
+      await look(image);
+      return readWords(image);
+    }
+    onStep("Reading the PDF.");
+    let scan; // the first page without text: readPdf keeps no picture that it handed on
+    const pdf = await use.readPdf(new Uint8Array(await file.arrayBuffer()), {
+      deadline: fileMs,
+      onPicture: (image, page) => {
+        if (page && !page.text) scan ??= image;
+        return look(image);
+      },
+    });
+    if (pdf.no) return void (out.why = pdf.no);
+    out.text = pdf.pages.map(textOf).filter(Boolean).join("\n\n");
+    if (pdf.pages.some((page) => page.text)) {
+      const listing = await use.readListing(pdf.pages);
+      out.facts = { ...listing.flat };
+      out.unsure = listing.both;
+      const streets = listing.suggestedAddresses.map((a) => a.text);
+      if (streets.length === 1) out.facts.address = streets[0];
+      else out.streets = streets;
+      return;
+    }
+    scan ??= pdf.pages.find((page) => page.image)?.image;
+    if (!use.pictures) out.why = NO_PICTURES;
+    else if (scan) await readWords(scan);
+    else out.why = pdf.pages.find((page) => page.no)?.no ?? null;
+  };
+
+  try {
+    // fileMs is kept by readPdf and readWords, which keep what was read; only Stop ends the whole reading
+    await within(2 * fileMs, stop, read);
+  } catch {
+    out.why = Date.now() >= end ? "took too long" : "could not be read";
+  }
+  if (stop?.aborted) return { ...empty(), pictures: undefined };
+  if (out.plan) out.pictures = undefined;
+  return out;
+}

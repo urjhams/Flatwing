@@ -2,7 +2,7 @@
 
 Turns a picture of a floor plan into walls, doors, windows and rooms in metres. Plain JavaScript, no AI model, no network. Reading walls needs no package. It runs on the visitor's device. The words on a sheet are read by tesseract.js, on the device too (below). `pdf/read_pdf.js` reads the text layer of a PDF with its positions, using pdfjs-dist, and draws a page without text as a picture when that page is a plain scan.
 
-A PDF is untrusted. An arbitrary page is never drawn: only one that paints nothing but images, with saves, restores, transforms and clips to one rectangle (and under a stamp text, which is left out of the picture); any other comes back without a picture, as "not a plain scan". So does a scan whose image cannot be decoded; one whose image is over 40 million pixels says "too large". Only the first three plain scans are drawn; later pages are still checked. The text of all pages is read first: a limit or the deadline after that keeps what was read, and each page not reached says why it has no picture. The file is read in a worker that is ended after 8 seconds, and its reading ends as "too large" when one page takes more than 900 MB of typed arrays made with `new` and canvases together, or the file more than 2.5 GB (or one canvas more than 160 MB; not counted are the copies that slice, map and the other methods of an array make, arrays made from something without a length, and plain ArrayBuffers) or a page lists more than 500000 drawing operators. Accepted risk: before it is known what a page paints, pdf.js has to open the file, read its text and list the page, which decodes its images and fonts; for up to 8 s a hostile PDF that the visitor chose can use memory that is not counted while it opens, reads and lists the file (strings and operator lists inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and canvases that pdf.js makes without the factory), which can end the visitor's own tab. With one very long piece of text a file of under 1 KB can make the reading use about 3.7 GB for up to 8 s (measured in Node) and so end the visitor's own tab. Drawing a plain scan takes uncounted memory too: drawing one image of up to 40 million pixels can take about 900 MB that is not counted (an A4 page at 600 dpi about 570 MB, about 1.1 GB from a cold start at the worst; measured in Node only). Nothing leaks and nothing is stored. The page that uses this has to offer "Stop", show the reason of a refusal, and ask for a page that is "not a plain scan" as a picture.
+A PDF is untrusted. An arbitrary page is never drawn: only one that paints nothing but images, with saves, restores, transforms and clips to one rectangle (and under a stamp text, which is left out of the picture); any other comes back without a picture, as "not a plain scan". So does a scan whose image cannot be decoded; one whose image is over 40 million pixels says "too large". A page with more text that holds an image over a quarter of the page gives a picture of its images only (no text, no drawn lines). Only the first three pictures are made; later pages are still checked. With `onPicture(image, page)` each picture is handed on as it is made, at most 16, the next one only after the answer; `true` ends the search, and no picture is kept. The text of all pages is read first: a limit or the deadline after that keeps what was read, and each page not reached says why it has no picture. The file is read in a worker that is ended after 8 seconds (60 seconds with `onPicture`), and its reading ends as "too large" when one page takes more than 900 MB of typed arrays made with `new` and canvases together, or the file more than 2.5 GB (or one canvas more than 160 MB; not counted are the copies that slice, map and the other methods of an array make, arrays made from something without a length, and plain ArrayBuffers) or a page lists more than 500000 drawing operators. Accepted risk: before it is known what a page paints, pdf.js has to open the file, read its text and list the page, which decodes its images and fonts; for up to 8 s (60 s with `onPicture`, which hands on up to 16 pictures) a hostile PDF that the visitor chose can use memory that is not counted while it opens, reads and lists the file (strings and operator lists inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and canvases that pdf.js makes without the factory), which can end the visitor's own tab. With one very long piece of text a file of under 1 KB can make the reading use about 3.7 GB for up to 8 s (measured in Node) and so end the visitor's own tab; with `onPicture`, for up to 60 s. Drawing a plain scan takes uncounted memory too: drawing one image of up to 40 million pixels can take about 900 MB that is not counted (an A4 page at 600 dpi about 570 MB, about 1.1 GB from a cold start at the worst; measured in Node only). Nothing leaks and nothing is stored. The page that uses this has to offer "Stop", show the reason of a refusal, and ask for a page that is "not a plain scan" as a picture.
 
 ```js
 import { toFlat } from "./to_flat.js";
@@ -110,6 +110,30 @@ await reader.close();
 ```
 
 A weak word is cut out, enlarged and read again. A coloured plan is read from its near-black ink, and once more turned for upright numbers. Not every word is read, and "m²" often comes back as "m?" with a high confidence.
+
+### What the site serves
+
+`sites/flatwing/copy-readers.mjs` copies these from the installed packages into the site, with their licences and a NOTICE. The page asks for none of them before a file is chosen. The OCR engine (`ocr/`) is copied and published only once `sites/flatwing/licences/readers/libtiff.txt` is there (`licences/readers/SOURCES.md`). Bytes in the staged site, raw and after `gzip -9`, measured on 28 December 2026. What the host's own compression sends can differ.
+
+| File under `js/vendor/` | Raw bytes | gzip bytes |
+| --- | --- | --- |
+| ocr/tesseract.esm.min.js | 63,220 | 10,615 |
+| ocr/worker.min.js | 111,307 | 33,625 |
+| ocr/tesseract-core-lstm.wasm.js | 3,896,484 | 1,460,889 |
+| ocr/tesseract-core-simd-lstm.wasm.js | 3,899,472 | 1,461,552 |
+| ocr/tesseract-core-relaxedsimd-lstm.wasm.js | 3,905,767 | 1,462,763 |
+| ocr/deu.traineddata.gz | 1,333,102 | 1,331,781 |
+| pdf/pdf.min.mjs | 537,769 | 155,595 |
+| pdf/pdf.worker.min.mjs | 1,327,591 | 394,374 |
+| pdf/wasm/jbig2.wasm | 103,671 | 41,079 |
+| pdf/wasm/openjpeg.wasm | 220,817 | 70,569 |
+| pdf/wasm/qcms_bg.wasm | 96,589 | 35,473 |
+| pdf/wasm/jbig2_nowasm_fallback.js | 132,439 | 41,703 |
+| pdf/wasm/openjpeg_nowasm_fallback.js | 338,458 | 89,540 |
+
+A browser takes one of the three engine builds, by what its processor can do. All three are LSTM only, as the engine is run that way; the builds with the old engine are left out, and so are the `.wasm` files beside them, because each `.wasm.js` holds its own. Reading a sheet so takes about 2.84 MB with gzip. A PDF takes about 0.55 MB, and a scanned one up to 0.28 MB more for its image decoders. The worker that opens a PDF has no WebAssembly (`_headers`): pdf.js asks for a `.wasm` decoder, is refused and takes the `_nowasm_fallback.js` script. Colour profiles (`qcms_bg.wasm`) have no such script, so pdf.js goes on without them.
+
+The whole staged site is 223 files and 21,694,903 bytes. No file is over the 25 MiB that Cloudflare Pages takes: the largest has 3,905,767 bytes.
 
 ## The plan step for a page
 

@@ -7,11 +7,12 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { READERS } from "./reader_files.mjs";
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const PACKAGE = fileURLToPath(new URL("../../../packages/plan-reader", import.meta.url));
 const CHECK = join(SITE, "scripts/check_deploy.mjs");
-const REACHED = ["flatten.js", "read_plan.js", "sheet/find_flat.js", "slant.js", "square.js", "to_flat.js", "ui/corner_math.js", "ui/corners.js", "ui/plan_math.js", "ui/plan_step.css", "ui/plan_step.js"];
+const REACHED = ["flatten.js", "pdf/read_pdf.js", "read_plan.js", "sheet/checks.js", "sheet/facts.js", "sheet/find_flat.js", "sheet/lines.js", "sheet/marks.js", "sheet/ocr.js", "sheet/read_sheet.js", "sheet/thin_walls.js", "sheet/words.js", "slant.js", "square.js", "to_flat.js", "ui/corner_math.js", "ui/corners.js", "ui/plan_math.js", "ui/plan_step.css", "ui/plan_step.js"];
 const VENDOR = ["js/vendor/three.module.js", "js/vendor/three.core.js"];
 
 function temporary(t) {
@@ -45,7 +46,7 @@ function ready(t) {
   const root = temporary(t);
   put(root, "runtime/action-transport.js");
   for (const file of ["data/directory.json", "agent-manifest.json", "_headers"]) put(root, file, readFileSync(join(SITE, file), "utf8"));
-  for (const path of VENDOR) put(root, path);
+  for (const path of [...VENDOR, ...READERS.map((r) => r.to)]) put(root, path);
   put(root, "404.html", "");
   cpSync(join(copied(t), "plan-reader"), join(root, "plan-reader"), { recursive: true });
   return root;
@@ -102,7 +103,7 @@ test("a folder without one of the two three.js files is stopped", async (t) => {
 });
 
 // BH-044
-test("prepare-deploy copies three.js and the plan step, then checks the site folder", () => {
+test("prepare-deploy copies three.js, the plan step and the readers, then checks the site folder", () => {
   const { scripts } = JSON.parse(readFileSync(join(SITE, "package.json"), "utf8"));
-  assert.equal(scripts["prepare-deploy"], "node copy-three.mjs && node copy-plan-reader.mjs && node scripts/check_deploy.mjs .");
+  assert.equal(scripts["prepare-deploy"], "node copy-three.mjs && node copy-plan-reader.mjs && node copy-readers.mjs && node scripts/check_deploy.mjs .");
 });

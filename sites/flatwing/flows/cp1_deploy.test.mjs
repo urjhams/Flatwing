@@ -35,6 +35,7 @@ const FILES = {
   "sites/flatwing/tests/a.test.mjs": "// a test\n",
   "sites/flatwing/copy-three.mjs": step("three", "js/vendor/three.module.js"),
   "sites/flatwing/copy-plan-reader.mjs": step("plan", "plan-reader/index.js"),
+  "sites/flatwing/copy-readers.mjs": step("readers", "js/vendor/ocr/made.js"),
   "sites/flatwing/copy-runtime.mjs": step("runtime", "runtime/index.js"),
   "sites/flatwing/scripts/check_deploy.mjs": step("check"),
   "sites/lindenhof/.gitignore": "runtime/\n",
@@ -106,9 +107,9 @@ const stopped = (run, what) => {
 };
 
 // ---- a step that fails ----
-test("a failed copy of three.js or of the plan reader stops the deploy and the staging, before any later step", LIMIT, (t) => {
+test("a failed copy of three.js, of the plan reader or of the readers stops the deploy and the staging, before any later step", LIMIT, (t) => {
   const r = repo(t);
-  for (const [fail, ran] of [["three", ["three"]], ["plan", ["three", "plan"]]]) {
+  for (const [fail, ran] of [["three", ["three"]], ["plan", ["three", "plan"]], ["readers", ["three", "plan", "readers"]]]) {
     for (const args of [["flatwing"], ["flatwing", "--stage-only"]]) {
       const run = r.run(args, { FAIL: fail }), what = `${fail} fails, ${args.join(" ")}`;
       stopped(run, what);
@@ -129,11 +130,11 @@ test("as today: when every step passes they run in order, staging names the fold
   const r = repo(t);
   const staged = r.run(["flatwing", "--stage-only"]);
   assert.equal(staged.status, 0, staged.said);
-  assert.deepEqual([staged.steps, staged.uploads], [["three", "plan", "runtime", "check"], []]);
-  for (const file of ["index.html", "_headers", "js/flats.js", "runtime/index.js", "js/vendor/three.module.js", "plan-reader/index.js"]) assert.ok(existsSync(join(staged.last, file)), file);
+  assert.deepEqual([staged.steps, staged.uploads], [["three", "plan", "readers", "runtime", "check"], []]);
+  for (const file of ["index.html", "_headers", "js/flats.js", "runtime/index.js", "js/vendor/three.module.js", "js/vendor/ocr/made.js", "plan-reader/index.js"]) assert.ok(existsSync(join(staged.last, file)), file);
   const deployed = r.run(["flatwing"]);
   uploaded(deployed, "flatwing");
-  assert.deepEqual(deployed.steps, ["three", "plan", "runtime", "check"]);
+  assert.deepEqual(deployed.steps, ["three", "plan", "readers", "runtime", "check"]);
   uploaded(r.run(["lindenhof"]), "lindenhof");
   uploaded(r.run(["answers"]), "answers");
 });

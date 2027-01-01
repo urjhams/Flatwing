@@ -1,21 +1,26 @@
 // The text layer of a listing PDF, read on the device with pdf.js. Nothing is stored or sent.
 //
-// readPdf(bytes, { lib, worker, wasm, deadline }) resolves to { no, pages } and does not throw.
+// readPdf(bytes, { lib, worker, wasm, deadline, onPicture }) resolves to { no, pages } and does not throw.
 //   lib, worker, wasm: URLs on our own host of the pdf.js library, its worker and the folder of its image decoders
 //     (scanned pages need them). A browser passes them; Node leaves them out and takes the installed package.
-//   deadline: milliseconds, DEADLINE when left out.
+//   deadline: milliseconds for the whole file, the time onPicture takes included. Left out: 60000 with onPicture,
+//     8000 without.
+//   onPicture(image, page): when given, each picture is handed to it as it is made, in the order of the pages, and the
+//     next one is made only after its answer; true ends the search. At most MOST_HANDED pictures, and none is kept:
+//     the pages have image null. page is the page's entry in pages. If it throws, the reading ends there.
 //   no: null, or "not a PDF", "password", "pages", "library", "too large", "too much text" or "took too long";
 //     then pages is []. The text of all pages is read first. A limit, the deadline or a failure after that keeps what
 //     was read, if any page has text or a picture: no is then null, and each page that was to be a picture and was not
 //     reached has no picture and says "too large", "took too long" or "library" (past MOST_PICTURES pictures
 //     "not a plain scan").
 //   pages: { width, height, text, words: [{ text, box, confidence }], image, no } in PDF points from the top left, as
-//     the page is shown. image is { data, width, height } (RGBA) or null. It is drawn for a page without text, and for
-//     one with little text over a large image (a stamped scan), and only if the page is a plain scan: it paints
+//     the page is shown. image is { data, width, height } (RGBA) or null. It is made for a page without text, and for
+//     one with little text over a large image (a stamped scan), only if the page is a plain scan: it paints
 //     nothing but images (PAINT), with saves, restores, transforms and clips to one rectangle around them; under a
-//     stamp also text (STAMP), which is not drawn into the picture. no is "not a plain scan" for such a page that
-//     paints anything else or cannot be listed, else null. Every such page is checked; only the first MOST_PICTURES plain
-//     scans are drawn (the later ones have no picture and no reason), and not a page that cannot be drawn. A scan whose
+//     stamp also text (STAMP), which is not drawn into the picture. It is also made for a page with more text that
+//     holds an image over a quarter of the page: only its images are drawn, whatever else the page paints. no is "not a plain scan" for such a page that
+//     paints anything else or cannot be listed, else null. Every page is checked; only the first MOST_PICTURES pictures
+//     are drawn (the later ones have no picture and no reason), and not a page that cannot be drawn. A scan whose
 //     image cannot be decoded has no picture and says "not a plain scan" too, one over MOST_IMAGE says "too large".
 //
 // The file is untrusted: an arbitrary page is never drawn, and it is read in a worker of this module's own, which is
@@ -24,11 +29,11 @@
 // of an array make, arrays made from something without a length, and plain ArrayBuffers), and a page may list MOST_OPERATORS operators; past one of
 // these, or for a canvas over MOST_ONE_CANVAS, the reading ends as "too large" (see above for what is kept).
 // Accepted risk: before it is known what a page paints, pdf.js has to open the file, read its text and list the page,
-// which decodes its images and fonts. For up to 8 s a hostile PDF that the visitor chose can use memory that is not
-// counted while it opens, reads and lists the file (strings and operator lists inside pdf.js, what a canvas holds besides
+// which decodes its images and fonts. For up to 8 s (60 s with onPicture, which hands on up to 16 pictures) a hostile PDF
+// that the visitor chose can use memory that is not counted while it opens, reads and lists the file (strings and operator lists inside pdf.js, what a canvas holds besides
 // its pixels, and in a browser the decoded image bitmaps and canvases that pdf.js makes without the factory), which can
 // end the visitor's own tab. With one very long piece of text a file of under 1 KB can make the reading use about 3.7 GB
-// for up to 8 s (measured in Node) and so end the visitor's own tab. Drawing a plain scan takes uncounted memory
+// for up to 8 s (measured in Node) and so end the visitor's own tab; with onPicture, for up to 60 s. Drawing a plain scan takes uncounted memory
 // too: drawing one image of up to 40 million pixels can take about 900 MB that is not counted (an A4 page at 600 dpi
 // about 570 MB, about 1.1 GB from a cold start at the worst; measured in Node only). Nothing leaks and nothing is
 // stored. The page that calls this has to offer "Stop" and show the reason of a refusal.
@@ -36,6 +41,7 @@
 const MOST_PAGES = 20; // a listing is a few pages
 const LONG_SIDE = 2200; // px, fine enough to read a scan's print
 const DEADLINE = 8000; // ms, far above what a listing takes, short enough to wait for
+const SEARCH_DEADLINE = 60000; // ms, with onPicture: 16 pictures and their checks on a slow phone
 const MOST_BYTES = 20e6; // a listing with its photos is a few MB
 const MOST_WORDS = 20000; // pieces of text in one file, ten dense pages
 const MOST_CHARS = 200000; // characters in one file, the same ten pages
@@ -43,6 +49,7 @@ const MOST_IMAGE = 40e6; // pixels of one image: an A4 scan at 600 dpi has 35 mi
 const MOST_CANVAS = LONG_SIDE * LONG_SIDE * 4; // bytes: no image needs to be finer than the picture
 const MOST_ONE_CANVAS = MOST_IMAGE * 4; // bytes: pdf.js draws an image on a canvas of its full size before it scales it
 const MOST_PICTURES = 3; // each is up to 19 MB, more can end a phone's tab
+const MOST_HANDED = 16; // with onPicture: one at a time, none kept
 const NOT_PLAIN = "not a plain scan";
 // pdf.js only warns when it goes on without an image, and then draws blank or wrong paper
 const UNDECODED = /Unable to decode|Dependent image isn't ready|dimensions are missing|ignoring XObject|ignoring errors during|Invalid stream|Filter "[^"]*" is not supported|Unrecognized ColorSpace/;
@@ -78,31 +85,44 @@ if (node) {
 
 const refused = (no) => ({ no, pages: [] });
 
-export async function readPdf(bytes, { lib, worker, wasm, deadline = DEADLINE } = {}) {
+export async function readPdf(bytes, { lib, worker, wasm, onPicture, deadline = onPicture ? SEARCH_DEADLINE : DEADLINE } = {}) {
   if (bytes.byteLength > MOST_BYTES) return refused("too large");
   // a copy: the worker takes the buffer it is given away
-  const job = { data: new Uint8Array(bytes).slice(), lib, worker, wasm };
+  const job = { data: new Uint8Array(bytes).slice(), lib, worker, wasm, ask: !!onPicture };
   // a worker has no page address to take a relative URL from
   if (!node) for (const k of ["lib", "worker", "wasm"]) if (job[k]) job[k] = new URL(job[k], globalThis.location.href).href;
   let thread, timer;
   // what the worker has read so far: a limit reached later keeps it
-  let pages, pending = [];
+  let pages, pending = [], made = 0;
   try {
     return await new Promise((done) => {
-      // why: null when all is done, else what ended the reading
+      // why: null when all is done, else what ended the reading. Once only: an onPicture that answers after the
+      // deadline ends it again, and the result is returned by then.
+      let over = false;
       const end = (why) => {
-        if (why && !pages?.some((p) => p.text || p.image)) return done(refused(why));
+        if (over) return;
+        over = true;
+        if (why && !made && !pages?.some((p) => p.text)) return done(refused(why));
         // the pages that were to be a picture and were not reached: past the number that is drawn, none would have been
-        const drawn = pages.filter((p) => p.image).length;
-        for (const i of pending) pages[i].no = drawn >= MOST_PICTURES ? NOT_PLAIN : why;
+        for (const i of pending) pages[i].no = why && (made >= (onPicture ? MOST_HANDED : MOST_PICTURES) ? NOT_PLAIN : why);
         done({ no: null, pages });
       };
       // pdf.js's worker file greets whoever started the thread it is loaded in; its message has none of these keys
-      const heard = (m) => {
+      const heard = async (m) => {
         if (m?.read) ({ read: pages, pending } = m);
         else if (m && "at" in m) {
-          Object.assign(pages[m.at], { image: m.image, no: m.reason });
+          const page = pages[m.at];
           pending = pending.filter((i) => i !== m.at);
+          page.no = m.reason;
+          if (m.image) made++;
+          if (!onPicture || !m.image) return void (page.image = m.image);
+          // the worker waits: one picture at a time
+          try {
+            if (await onPicture(m.image, page) === true) end(null);
+            else thread.postMessage("next");
+          } catch {
+            end("library");
+          }
         } else if (m?.done) end(m.no);
       };
       timer = setTimeout(() => end("took too long"), deadline);
@@ -134,7 +154,7 @@ async function read(job, post) {
 }
 
 // posts what it reads as it goes, and gives back why it ended: null when it read all
-async function readFile({ data, lib, worker, wasm }, noted, post) {
+async function readFile({ data, lib, worker, wasm, ask }, noted, post) {
   let pdfjs;
   try {
     pdfjs = await import(lib ?? "../node_modules/pdfjs-dist/legacy/build/pdf.mjs");
@@ -166,24 +186,28 @@ async function readFile({ data, lib, worker, wasm }, noted, post) {
       if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return "too much text";
       sheets.push({ page, chars, read: { width, height, text: words.length > 0, words, image: null, no: null } });
     }
-    const candidates = sheets.flatMap(({ read, chars }, i) => !read.text || chars < FEW_CHARS ? [i] : []);
+    const little = ({ read, chars }) => !read.text || chars < FEW_CHARS;
+    // the pages that are a picture as a whole; a page with more text is one only if it holds a large image
+    const candidates = sheets.flatMap((sheet, i) => little(sheet) ? [i] : []);
     post({ read: sheets.map((s) => s.read), pending: candidates });
     let pictures = 0, tooLarge = false;
     // read before anything is drawn: the same intent as the drawing, so annotations are listed too.
     // Gives [whether the page is to be a picture, why it is not]; what cannot be listed is not known to be a plain scan.
-    const check = async (page, stamped) => {
+    const check = async (page, whole, stamped) => {
       const list = await page.getOperatorList({ intent: "print" }).catch(() => null);
-      if (!list) return [false, NOT_PLAIN];
-      if (stamped && !mostlyImage(pdfjs, page, list)) return [false, null];
+      if (!list) return [false, whole ? NOT_PLAIN : null];
+      // a drawing is large on the page, a logo is not; only its images are drawn
+      if (!whole) return [mostlyImage(pdfjs, page, list, 1 / 4), null];
+      if (stamped && !mostlyImage(pdfjs, page, list, 1 / 2)) return [false, null];
       return plain(pdfjs, list, stamped) ? [true, null] : [false, NOT_PLAIN];
     };
-    for (const i of candidates) {
-      const { page, read } = sheets[i];
+    for (const [i, sheet] of sheets.entries()) {
+      const { page, read } = sheet;
       noted.page();
       noted.leftOut = null;
-      let [toDraw, no] = await check(page, read.text);
+      let [toDraw, no] = await check(page, little(sheet), read.text);
       let image = null;
-      if (toDraw && pictures < MOST_PICTURES) {
+      if (toDraw && pictures < (ask ? MOST_HANDED : MOST_PICTURES)) {
         pictures++;
         image = await draw(pdfjs, doc, page, LONG_SIDE / Math.max(read.width, read.height)).catch(() => null);
       }
@@ -192,8 +216,9 @@ async function readFile({ data, lib, worker, wasm }, noted, post) {
       // what was drawn without its image is not this page's picture
       if (toDraw && noted.leftOut) [image, no] = [null, noted.leftOut];
       tooLarge ||= noted.leftOut === "too large";
-      read.image = image; // only to know below whether anything was read
+      read.image = !!image; // only to know below whether anything was read
       post({ at: i, image, reason: no });
+      if (ask && image) await answer();
       // gives the page's images back to the memory
       page.cleanup?.();
       // and forgets a broken image, so that the next page with it is warned of again
@@ -205,6 +230,12 @@ async function readFile({ data, lib, worker, wasm }, noted, post) {
     return e?.name === "PasswordException" ? "password" : /worker/i.test(e?.message) ? "library" : "not a PDF";
   }
 }
+
+// the owner's word to go on after a picture; when the search is over it ends this thread instead
+const answer = () => new Promise((go) => {
+  if (node) node.parentPort.once("message", go);
+  else globalThis.onmessage = () => { globalThis.onmessage = null; go(); };
+});
 
 // Only in our own worker, which ends with the reading: what pdf.js's thread may take, and what it says.
 function guard() {
@@ -319,8 +350,8 @@ async function readWords(page, count) {
   return { width, height, words, chars };
 }
 
-// whether one image covers half of the page: the unit square it fills, under the transforms in force
-function mostlyImage({ OPS, Util }, page, { fnArray, argsArray }) {
+// whether one image covers this share of the page: the unit square it fills, under the transforms in force
+function mostlyImage({ OPS, Util }, page, { fnArray, argsArray }, share) {
   const [x0, y0, x1, y1] = page.view, stack = [];
   let m = [1, 0, 0, 1, 0, 0];
   return fnArray.some((fn, i) => {
@@ -331,7 +362,7 @@ function mostlyImage({ OPS, Util }, page, { fnArray, argsArray }) {
       stack.push(m);
       if (argsArray[i][0]) m = Util.transform(m, argsArray[i][0]);
     } else if (fn === OPS.paintImageXObject || fn === OPS.paintImageMaskXObject) {
-      return Math.abs(m[0] * m[3] - m[1] * m[2]) >= (x1 - x0) * (y1 - y0) / 2;
+      return Math.abs(m[0] * m[3] - m[1] * m[2]) >= (x1 - x0) * (y1 - y0) * share;
     }
     return false;
   });
@@ -356,7 +387,8 @@ function rectangle(path) {
 }
 
 async function draw({ OPS }, doc, page, scale) {
-  const drawn = new Set([...PAINT, ...CLIP].map((name) => OPS[name]));
+  // a form's begin and end paint nothing themselves, and they place the images inside it
+  const drawn = new Set([...PAINT, ...CLIP, "paintFormXObjectBegin", "paintFormXObjectEnd"].map((name) => OPS[name]));
   const viewport = page.getViewport({ scale });
   const sheet = doc.canvasFactory.create(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
   const { width, height } = sheet.canvas;
