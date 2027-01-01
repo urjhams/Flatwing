@@ -221,7 +221,7 @@ export function choose([rules, ...models]) {
 
 const three = (s) => s ? `${s.right} / ${s.missing} / ${s.wrong}` : "-";
 const seconds = (ms) => ms === undefined ? "-" : (ms / 1000).toFixed(1);
-export function report(rows, { date, commit, items }) {
+export function report(rows, { date, commit, items, how = "" }) {
   return `# The eval of the second reader
 
 Date: ${date}. Commit: ${commit}. ${items} invented listings, ${RUNS} runs each. Made by \`eval/reader/run.mjs\`.
@@ -229,9 +229,9 @@ Cells with three figures are right / missing / wrong, summed over the runs. "Pag
 
 | Candidate | Model | Model alone, before checks | Model alone, after checks | Page | Page, 5 held apart | Quotes not verbatim | Middle s | Slowest s | USD per listing | Failed calls | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-${rows.map((r) => `| ${r.name} | ${r.model} | ${three(r.raw)} | ${three(r.checked)} | ${three(r.page)} | ${three(r.held)} | ${r.raw ? r.quotes : "-"} | ${seconds(middle(r.times))} | ${r.times.length ? seconds(Math.max(...r.times)) : "-"} | ${r.calls ? (r.usd / r.calls).toFixed(6) : "-"} | ${r.calls ? `${r.failed} of ${r.calls}` : "-"} | ${r.note} |`).join("\n")}
+${rows.map((r) => r.raw && !r.calls ? `| ${r.name} | ${r.model} | - | - | - | - | - | - | - | - | - | ${r.note} |` : `| ${r.name} | ${r.model} | ${three(r.raw)} | ${three(r.checked)} | ${three(r.page)} | ${three(r.held)} | ${r.raw ? r.quotes : "-"} | ${seconds(middle(r.times))} | ${r.times.length ? seconds(Math.max(...r.times)) : "-"} | ${r.calls ? (r.usd / r.calls).toFixed(6) : "-"} | ${r.calls ? `${r.failed} of ${r.calls}` : "-"} | ${r.note} |`).join("\n")}
 
-## Choice rule (written before any run)
+${how ? how + "\n\n" : ""}## Choice rule (written before any run)
 
 ${RULE}
 
@@ -255,7 +255,8 @@ async function main() {
   const rows = await evaluate({ data, candidates, module, spend: spender() });
   const git = (...args) => execFileSync("git", ["-C", fileURLToPath(new URL(".", import.meta.url)), ...args], { encoding: "utf8" }).trim();
   const commit = git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain", "--", "../../sites", ".") ? " (with uncommitted changes)" : "");
-  const text = report(rows, { date: new Date().toISOString().slice(0, 10), commit, items: data.length });
+  const how = Object.keys(RELAYS).length ? "The Workers AI models were asked through the relay's task \"read a listing\", run on this machine, as a page asks it: an answer is cut at 700 tokens, and a model that takes over 5 seconds counts as a failed call." : "";
+  const text = report(rows, { date: new Date().toISOString().slice(0, 10), commit, items: data.length, how });
   console.log(text);
   if (candidates.every((c) => c.notRun)) return void console.log("No model ran: docs/evidence/model-eval.md is not written.");
   mkdirSync(new URL("../../docs/evidence/", import.meta.url), { recursive: true });
