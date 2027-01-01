@@ -20,6 +20,7 @@ async function within(ms, stop, run) {
   const timer = setTimeout(() => late.abort(), ms);
   const signal = stop ? AbortSignal.any([stop, late.signal]) : late.signal;
   try {
+    signal.throwIfAborted(); // stopped before this step: it does not start
     const result = run(signal);
     return await Promise.race([result, new Promise((_, no) => (signal.aborted ? no(signal.reason) : signal.addEventListener("abort", () => no(signal.reason))))]);
   } finally {
@@ -86,6 +87,7 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
     return walls;
   };
   const readWords = async (image) => {
+    if (stop?.aborted) return;
     onStep("Reading the printed words.");
     const sheet = await within(end - Date.now(), stop, (signal) => use.readSheet(image, { signal, onStep }));
     out.why = sheet.no;
