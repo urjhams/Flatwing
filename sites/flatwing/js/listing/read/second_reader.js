@@ -31,7 +31,7 @@ const LABEL = new RegExp(Object.values(SAYS).map((r) => r.source).join("|"), "iu
 const PER_AREA = /(?:\/|pro|je|per)\s*(?:m²|m2|qm|sqm)/i;
 const NOT_RENT = /kaution|deposit|genossenschaft|garage|stellplatz|parking|bisher|vormiete|vorher|früher|previous/i;
 // a part of the area (inside, outside, "davon") is not the flat's size
-const NOT_LIVING = /nutzfläche|grundstück|innen|außen|davon|anrechenbar/i;
+const NOT_LIVING = /nutzfläche|grundstück|anrechenbar|(?<!\p{L})(?:innen|außen|davon)(?!\p{L})/iu;
 const MONEY = ["rent", "service", "heat", "warm"];
 // Header, login line and footer of a portal, and the lines of a contact box.
 const LOGIN = /angemeldet als|eingeloggt als|logged in as|signed in as/i, FOOTER = /impressum|datenschutz|©/i;

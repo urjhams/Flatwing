@@ -11,6 +11,7 @@ Cells with three figures are right / missing / wrong, summed over the runs. "Pag
 | Qwen 3.8 flash | alibaba/qwen3.8-flash | - | - | - | - | - | - | - | - | - | not run: no key yet |
 
 The Workers AI models were asked through the relay's task "read a listing", run on this machine, as a page asks it: an answer is cut at 700 tokens, and a model that takes over 5 seconds counts as a failed call.
+After this run the checks got three more refusals (commits 0e8dd683 and the two after it): a footer's link and the advert's number are not sent, and a part of the area (inside, outside) is never the flat's size. The lines sent for these 15 listings are the same as in the run; the eval was not run again, to stay under the day's 4,000 neurons.
 
 ## Choice rule (written before any run)
 
