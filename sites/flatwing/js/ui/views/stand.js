@@ -95,5 +95,6 @@ export function standView(state) {
   const ask = question && flats.length - warned.length > 0 && found.ranks.length > 3 && !state.compareNow ? decideView(found) : "";
   const body = canGo.length && !state.compareNow ? canGoView(found) : ask || compareView(state, found);
   const urgent = gone || (found.ranks.length > 3);
-  return { map: map(all, ranks), first: warned + gone + (urgent ? body : ""), later: urgent ? "" : body };
+  // With three flats or fewer the ranking stays at the top: its first rows are seen without a scroll (scripts/check_first.mjs).
+  return { map: map(all, ranks), first: urgent ? warned + gone + body : "", later: urgent ? "" : warned + body };
 }

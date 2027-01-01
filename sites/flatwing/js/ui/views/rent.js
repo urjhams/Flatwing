@@ -112,7 +112,7 @@ const HELP = (help) => line(`${link(help.link, "Mietpreisprüfstelle")}: the cit
 const END = `<p class="last"><b>${LAST_LINE}</b></p>`;
 
 // Short: the verdict, one bar, why it is open, and the year only where it is missing (BH-366, BH-367).
-function result(flat, words, now) {
+function result(flat, words, now, extra) {
   const { check } = words, { rule } = check.ten_percent;
   const open = check.missing.some((m) => m.what === "built");
   const official = `${whoTag("page")} ${esc(bareSource(words.source))} In force since ${link(MIETSPIEGEL.in_force_source, longDay(MIETSPIEGEL.in_force))}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`;
@@ -149,7 +149,7 @@ export function rentPanel(state, flat) {
   if (state.panel !== "rent") return "";
   const { now, words, none: says } = rentVerdict(flat), asked = state.rents?.[flat.id];
   const nearby = near(flat, asked), live = asked && (asked.sending || asked.card || asked.rents || asked.said); // what he asked for stays in sight
-  const body = words ? `${result(flat, words, asked)}${live ? nearby : ""}${more(`${live ? "" : nearby}${changes(flat)}${HELP(words.check.help)}${END}`)}` : `${none(flat, now, says)}${now.check ? HELP(now.check.help) : ""}${END}`;
+  const body = words ? `${result(flat, words, asked, `${live ? "" : nearby}${changes(flat)}${HELP(words.check.help)}${END}`)}${live ? nearby : ""}` : `${none(flat, now, says)}${now.check ? HELP(now.check.help) : ""}${END}`;
   return `<div class="pan rent"><header>${icon("range")}<b>Is the rent in the official range?</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${body}</div>`;
 }
 

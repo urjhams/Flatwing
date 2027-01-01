@@ -7,6 +7,8 @@
 /* the height moves only for a stop he chose: after a card it is at the middle at once, so that no button moves under a finger */
 #sheet:is(.tall,.short,.low){transition:transform .4s var(--spring),height .4s var(--spring)}
 body.work #sheet{--y:0px}
+/* All flats is a list to read: its sheet starts higher, so the ranking's first rows are seen without a scroll (picture 30) */
+#sheet:has(#pages .flats){--mid:70dvh}
 /* a consent card for all flats and a typed field have the full height at once, unless he draws the sheet down */
 body.work #sheet:is(.typing,.carded,:has(#asked)):not(.short,.low){transition:transform .4s var(--spring)}
 #sheet.tall,body.work #sheet:is(.typing,.carded,:has(#asked)):not(.short,.low){height:100dvh}
