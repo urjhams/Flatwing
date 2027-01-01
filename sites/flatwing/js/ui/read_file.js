@@ -1,4 +1,4 @@
-import { OTHER_FLATS } from "../read_input.js";
+import { OTHER_FLATS, readInput, thisFlat } from "../read_input.js";
 
 // One file of the visitor's, a PDF or a picture, to the facts of one flat (BH-250). Read on the device: nothing of it
 // is stored or sent. Every reader is loaded only when a file asks for it (BH-251), and each can be handed in instead.
@@ -66,14 +66,24 @@ async function shrunk(image) {
 }
 
 // Where the second pair of two columns begins in one printed line.
-const NEXT_PAIR = / (?=(?:Kaltmiete|Nebenkosten|Heizkosten|Gesamtmiete|Kaution|Etage|Wohnfläche(?: ca\.)?|Nutzfläche(?: ca\.)?|Zimmer|Baujahr|Bezugsfrei ab|Objektzustand|Haustiere):)/g;
+const NEXT_PAIR = / (?=(?:Kaltmiete|Nebenkosten|Heizkosten|Gesamtmiete|Kaution(?: o\. Genossenschaftsanteile)?|Etage|Wohnfläche(?: ca\.)?|Nutzfläche(?: ca\.)?|Zimmer|Baujahr|Bezugsfrei ab|Objektzustand|Haustiere):)/g;
+const high = (w) => w.box[3] - w.box[1];
 
-/** The words of a page as printed lines: a new line where the next word stands lower or higher, and one pair per line
- *  where two columns share a printed line (BH-386). */
-const textOf = ({ words = [] }) => words.map((w, i) => {
-  const last = words[i - 1];
-  return (!last ? "" : Math.abs(w.box[3] - last.box[3]) > (w.box[3] - w.box[1]) / 2 ? "\n" : " ") + w.text;
-}).join("").replace(NEXT_PAIR, "\n").replace(/ ²/g, "²"); // "72 m ²", as a print cuts it
+/** The words of a page as the page shows them, whatever their order in the file: top to bottom, each printed line from
+ *  the left. A gap wider than 8 letter heights ends a line unless a label stands left of it, a unit cut from its figure is joined to it, and two pairs of
+ *  one printed line are two lines (BH-386). Icons of a private font are left out. */
+function textOf({ words = [] }) {
+  const lines = [];
+  for (const w of words.filter((x) => /[^\s\u{E000}-\u{F8FF}]/u.test(x.text)).sort((a, b) => a.box[3] - b.box[3])) {
+    const line = lines.at(-1);
+    if (line && w.box[3] - line[0].box[3] < high(w) / 2) line.push(w); else lines.push([w]);
+  }
+  return lines.map((line) => line.sort((a, b) => a.box[0] - b.box[0]).map((w, i) => (!i ? "" : w.box[0] - line[i - 1].box[2] > 8 * high(w) && !/:\s*$/.test(line[i - 1].text) ? "\n" : " ") + w.text.trim()).join(""))
+    .join("\n").replace(NEXT_PAIR, "\n").replace(/ ²/g, "²"); // "72 m ²", as a print cuts it
+}
+
+// What the text of a file may add to the strict reader's facts.
+const FROM_TEXT = ["rent", "service", "heat", "warm", "size", "rooms", "floor", "floors", "ready"];
 
 const empty = () => ({ facts: {}, unsure: {}, streets: [], plan: null, pictures: [], why: null, text: "" });
 
@@ -132,6 +142,14 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
       const listing = await use.readListing(pdf.pages);
       out.facts = { ...listing.flat };
       out.unsure = listing.both;
+      // What the strict reader did not find is read from the text, as a pasted listing is. Two values: not sure.
+      const own = thisFlat(out.text), said = readInput(own).flat;
+      const second = { ...Object.fromEntries(FROM_TEXT.map((name) => [name, said[name]])), year: (await import("../rent_agent.js")).listedYear(own) };
+      for (const [name, value] of Object.entries(second)) {
+        if (value === undefined || name in out.unsure) continue;
+        if (out.facts[name] === undefined) out.facts[name] = value;
+        else if (out.facts[name] !== value) { out.unsure[name] = [out.facts[name], value]; delete out.facts[name]; }
+      }
       if (listing.elsewhere) out.elsewhere = listing.elsewhere; // another town (BH-383)
       const streets = listing.suggestedAddresses.map((a) => a.text);
       if (streets.length === 1) out.facts.address = streets[0];

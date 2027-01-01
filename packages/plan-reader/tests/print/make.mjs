@@ -313,6 +313,64 @@ function portalPrint({ title, address, addressAgain = address, big, left, right,
   return pdf([W, H], items, pictures, lines);
 }
 
+/** The same kind of print as a real one stores it (ANSWERS-11 of 1 January 2027, part A): the order in the file is not
+ *  the order on the page. The groups stand here in the file's order, each with its y on the page; x is 280 unless said. */
+function portalPrint2({ title, address, addressAgain = address, tiles, facts, costs, deposit, year, agent, office, text, plan, others }) {
+  const W = 1800, H = 7400, X = 280, items = [], pictures = [];
+  const put = (t, x, y, s = 20, f = 1) => items.push({ t, x, y, s, f });
+  const pair = ([label, value], x, valueX, y) => { put(label, x, y, 20); items.push(...cutValue(value, valueX, y, 20)); };
+  const flats = (list, y) => list.forEach((other, i) => {
+    const x = X + i * 520;
+    put(other.title, x, y, 22, 3); put(other.address, x, y + 36, 20);
+    other.rows.forEach((row, k) => pair(row, x, x + 220, y + 76 + k * 32));
+  });
+  // the footer, 7274
+  ["Impressum", "Datenschutz", "AGB", "Kontakt", "Sicherheit"].forEach((t, i) => put(t, X + i * 200, 7274, 18));
+  // the menu, 55
+  ["Suchen", "Merkzettel", "Nachrichten", "Anbieten"].forEach((t, i) => put(t, X + i * 190, 55, 20));
+  put("angemeldet als Erika Beispiel", 1300, 55, 20);
+  // "Beschreibung", 3048
+  put("Beschreibung", X, 3048, 28, 3);
+  text[0].slice(1).forEach((line, i) => put(line, X, 3100 + i * 34, 20));
+  // "Lage", 3320, and the address a second time, 3357
+  put("Lage", X, 3320, 28, 3); put(addressAgain, X, 3357, 20);
+  // the title and, under it, the address line, 780, with a heading beside it
+  put(title, X, 700, 40, 3);
+  items.push(ICON("F", X - 30, 784)); put(address, X, 780, 24); put("Karte", 900, 780, 24, 3);
+  // the large figures, and under them at 906 "Kaltmiete" with the price of a square metre, "Zi.", "Warmmiete"
+  tiles.forEach(([label, value, more], i) => {
+    const x = X + i * 340;
+    items.push(...cutValue(value, x, 850, 40)); put(label, x, 906, 18);
+    if (more) items.push(...cutValue(more, x + 96, 906, 18));
+  });
+  // the costs: 1968, (1999,) 2030, 2060, 2091
+  costs.forEach((row, i) => pair(row, X, 470, [1968, 1999, 2030, 2060, 2091][i]));
+  // "Kaution o.", 1968, x 659
+  pair(deposit, 659, 1040, 1968);
+  put("Kosten", X, 1926, 28, 3);
+  // "Weitere Einheiten", 5094
+  put(others[0][0], X, 5094, 32, 3); flats(others[0][1], 5170);
+  // "Typ:" 1053, "Etage:" 1084, "Wohnfläche ca.:" 1115, 1146, "Zimmer:" 1176
+  facts.forEach((row, i) => pair(row, X, 520, i === 4 ? 1176 : 1053 + i * 31));
+  // "Baujahr:", 2659
+  pair(["Baujahr:", String(year)], X, 520, 2659); pair(["Objektzustand:", "Gepflegt"], X, 520, 2690);
+  // the widgets above "Kosten" and the question chips, 1232 to 2955: none of them is a fact
+  put("Ist die Kaltmiete verhandelbar?", X, 1232, 18); put("Was ist in den Nebenkosten enthalten?", 620, 1232, 18);
+  put("Bonitätsauskunft", X, 1310, 24, 3); put("Mit einer Auskunft bewerben Sie sich schneller.", X, 1350, 18); put("Bonitätscheck starten", X, 1390, 20, 3);
+  put("KI-Highlights", X, 1470, 24, 3);
+  ["Heller Altbau mit Dielenboden", "Balkon nach Süden", "Ruhige Lage am Park"].forEach((t, i) => put(t, X, 1512 + i * 32, 18));
+  put("Internetgeschwindigkeit", X, 1650, 24, 3); put("Bis zu 1.000 Mbit/s an dieser Adresse", X, 1690, 18);
+  put("Dieses Angebot wurde 214 mal angesehen", X, 1780, 18);
+  pictures.push({ canvas: plan, at: [X, 2150, 600, Math.round(600 * plan.height / plan.width)], clip: [X, 2150, 600, 460] });
+  put("Fragen Sie den Anbieter", X, 2770, 24, 3);
+  ["Sind die Heizkosten in der Gesamtmiete enthalten?", "Wann ist eine Besichtigung möglich?", "Wie hoch ist die Kaution?"].forEach((t, i) => put(t, X, [2830, 2890, 2955][i], 18));
+  // the office, 5734, x 959
+  put(agent.company, 959, 5700, 20, 3); office.slice(1).forEach((line, i) => put(line, 959, 5734 + i * 34, 20));
+  // "Weiteres vom Anbietenden", 6017
+  put(others[1][0], X, 6017, 32, 3); flats(others[1][1], 6090);
+  return pdf([W, H], items, pictures);
+}
+
 const small = (w, h, paint) => { const canvas = createCanvas(w, h), g = canvas.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); paint(g); return canvas; };
 const portrait = () => small(96, 96, (g) => { g.fillStyle = "rgb(200,210,220)"; g.fillRect(0, 0, 96, 96); g.fillStyle = "rgb(224,184,150)"; g.beginPath(); g.arc(48, 38, 20, 0, 7); g.fill(); g.fillStyle = "rgb(50,70,110)"; g.fillRect(18, 62, 60, 34); });
 const logo = () => small(200, 60, (g) => { g.fillStyle = "rgb(40,70,110)"; g.fillRect(0, 0, 60, 60); g.fillStyle = "#141414"; g.font = 'bold 20px "Sheet Sans"'; g.fillText("Beispiel HV", 70, 38); });
@@ -358,6 +416,14 @@ const PORTAL = {
     ]],
   ],
 };
+// The print of part A: the same flat as PORTAL, with the heating as a figure of its own.
+const PORTAL_2 = {
+  ...PORTAL,
+  tiles: [["Kaltmiete", "1.000 €", "13,89 €/m²"], ["Zi.", "2"], ["Wohnfläche", "72 m²"], ["Warmmiete", "1.309 €"]],
+  facts: [["Typ:", "Etagenwohnung"], ["Etage:", "3 von 4"], ["Wohnfläche ca.:", "72 m²"], ["Bezugsfrei ab:", "01.03.2027"], ["Zimmer:", "2"]],
+  costs: [["Kaltmiete:", "1.000 €"], ["Preis/m²:", "13,89 €/m²"], ["Nebenkosten:", "+ 219 €"], ["Heizkosten:", "+ 90 €"], ["Gesamtmiete:", "1.309 €"]],
+  deposit: ["Kaution o. Genossenschaftsanteile:", "3.000 €"],
+};
 // The new-build loft of addition 2: the city's register has Gartenstraße 9 in 10115, and no 9 A.
 const LOFT = {
   ...PORTAL,
@@ -398,7 +464,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sheet = salesSheet(); png("sales_sheet", sheet.canvas);
   words.sales_sheet = { words: sheet.words, areas: SHEET_AREAS, total: SHEET_TOTAL };
   writeFileSync(join(HERE, "words.json"), JSON.stringify(words) + "\n");
-  for (const [name, bytes] of [["portal_print", portalPrint(PORTAL)], ["loft_print", portalPrint(LOFT)], ["loft_factsheet", factSheet()]]) {
+  for (const [name, bytes] of [["portal_print", portalPrint(PORTAL)], ["portal_print_2", portalPrint2(PORTAL_2)], ["loft_print", portalPrint(LOFT)], ["loft_factsheet", factSheet()]]) {
     writeFileSync(join(HERE, name + ".pdf"), bytes);
     const { no, pages } = await readPdf(new Uint8Array(bytes));
     if (no) throw new Error(name + ": " + no);
