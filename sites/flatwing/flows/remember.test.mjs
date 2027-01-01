@@ -448,7 +448,7 @@ test("coming back: one line, no request before the press, one consent card for e
   const first = ranking(back.state())[0].id;
   await back.press("keep-send", "lindenhof.example");
   assert.deepEqual([back.seen.asked, back.seen.cards], [[{ domain: "lindenhof.example", refs: ["WS-201"], sentence: "Flat WS-201: Are pets allowed?" }], []]);
-  assert.match(back.shown(), /Karl-Marx-Allee 90: Pets: no\. Another site: from the company's own site, Lindenhof Homes \(demo company\), \d+ [A-Z][a-z]{2} \d{4}\./); // today's date: the answer is new
+  assert.match(back.shown(), /Karl-Marx-Allee 90: Pets: no\. Another site: from the company's own site, Lindenhof Homes \(demo company\), \d+ [A-Z][a-z]{2,3} \d{4}\./); // today's date: the answer is new ("Sept" has four letters)
   assert.match(back.html(), /data-action="keep-send" data-id="card"/, "the other card still waits");
   await back.press("keep-send", "card");
   assert.deepEqual(back.seen.cards, [{ code: "FW-7K2M", ref: "AB-7788" }]);
