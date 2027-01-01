@@ -76,13 +76,13 @@ export function listedSays(flat) {
   if (!listed) return "";
   const { year, apart, late } = listed, says = `About the year built, the listing says ${year} (not checked).`;
   if (!apart) return says;
-  const both = late ? `The table is not for a house of ${year}, so the range is only for the years the city knows.` : "So the range is for both.";
+  const both = late ? `The table is not for a house of ${year}, so the range is only for the years the city knows.` : "So the range uses the city's years.";
   return `${says} The city's data as of 2015 has no house of that year in this block${year > 2015 ? ", and a later house is not in it" : ""}. ${both}`;
 }
-/** What the check counts with while no person has said a year: the listing's, the block's, or both where they differ. */
+/** What the check counts with while no person has said a year: the listing's, or the block's alone where they differ (BH-330). */
 function yearsKnown(flat) {
   const listed = listedBuilt(flat), block = cityOf(flat).ages?.value?.built;
-  return !listed ? block : listed.apart ? [...block, { from: listed.year, to: listed.year }] : listed.year;
+  return !listed || listed.apart ? block : listed.year;
 }
 
 /** What rentCheck takes, from the listing, the city, the owner and the visitor. The year of a person goes before the listing's and the block's. */
