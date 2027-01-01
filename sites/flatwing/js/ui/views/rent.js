@@ -76,8 +76,9 @@ const askButton = (fact, look) => `<button class="big ${look}" data-action="ask"
 
 /** The year built: whom to ask, and the visitor's own word. */
 function yearRow(flat, main) {
-  // Where the listing names the year, nobody is asked for it. The field stays, to put a wrong one right.
-  return `${listedBuilt(flat) ? "" : askButton("built", main ? "a" : "q")}<label class="size" for="rent-year"><span>I know the year<small class="hint">It counts as your own word.</small></span><input id="rent-year" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="big q" data-action="rent-year">Use this year</button>`;
+  // Where the listing names the year, nobody is asked for it, unless the city's block has no such house: then it is still
+  // open (BH-318). The field stays, to put a wrong one right.
+  return `${listedBuilt(flat) && !yearOpen(flat) ? "" : askButton("built", main ? "a" : "q")}<label class="size" for="rent-year"><span>I know the year<small class="hint">It counts as your own word.</small></span><input id="rent-year" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="big q" data-action="rent-year">Use this year</button>`;
 }
 
 /** GUTHMANN's asking rents: the button, the consent card, the wait, and the answer or that there is none. */

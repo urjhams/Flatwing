@@ -532,7 +532,7 @@ function placeBox(land) {
     paintPictures();
   } else if (dock && !docked) {
     docked = true;
-    $("land").innerHTML = startView({ ...state, rows: [] }).replace(START_BOX, LEAVING_BOX);
+    $("land").innerHTML = startView({ ...state, rows: [], flying: null }).replace(START_BOX, LEAVING_BOX);
     dock.innerHTML = DOCK_BOX;
   }
 }
@@ -1508,7 +1508,13 @@ const signsReply = (text) => (!/wohnungsgeber|landlord'?s? confirmation/i.test(t
 function readSectionReply(flat, text) {
   const found = [], signs = [];
   for (const fact of ["side", "pets", "heating", "viewings", "genuine"]) {
-    const read = read_reply(text, { flat: flat.id, fact, date: today(), company: flat.company });
+    const get = (words) => read_reply(words, { flat: flat.id, fact, date: today(), company: flat.company });
+    let read = get(text);
+    // A sentence that asks for a paper is "Too early to ask"'s, and does not make the answer beside it unclear (BH-320).
+    if (!read.settle && !read.signs.length && read.ask.length) {
+      const rest = get(read.ask.reduce((left, { quote }) => left.replace(quote, ""), text));
+      if (rest.settle) read = { ...rest, ask: read.ask };
+    }
     if (read.settle) found.push({ words: read.quote, read });
     else if (read.signs.length || read.ask.length) signs.push({ fact, read });
   }
