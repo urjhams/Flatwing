@@ -7,6 +7,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - A test names the `BH-###` it proves: `// BH-012` on the line above it, or `BH012` in its name. A change to a tagged test, or to this file, is a spine change: a person rules on it.
 - A behavior is retired, never deleted.
 - Status "waiting": the behavior is not built. Its id stands in `docs/agent/waiting-tests.txt`, and the lane that builds it takes the id off. Status "browser": only real Chrome can show it; its test is a browser test and its id never stands on that list.
+- BH-350 to BH-379 are the page of part 3, Quân's order of 1 January 2027 (D-122 to D-126): his words are kept, and a sentence he gives for the page stands letter for letter.
 - BH-170 and above are the phase of 31 December 2026 (`docs/agent/FUNCTIONS.md` has the ids of each lane). A behavior of before that changed then has a line "Changed" with its old words; one that went has a line "Removed".
 - From BH-170 on, "Then" holds the rule, and "Observable" names the call and what the test looks at. "Not looked at by this test" marks a part of the rule that no test holds yet.
 - Completion means every state of the hero flow, not more features.
@@ -27,12 +28,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the start page with a row that can be opened
 - When: Search is pressed
-- Then: one movement to the house of about 3 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its row of questions on Cost. A tap makes it faster. With reduced motion the picture changes at once, and a slow device fades out and in (BH-098). The address parameter of BH-095 does not change this flight (D-078, D-120). A flat whose house is not in the picture yet (a typed address, a listing that was added) shows on the city map while its house is found and built; then the camera flies down to the house in about 3 s too. Once F1 reads the listing at the building, the flat page comes after "See this flat" (BH-280), and a tap while the camera goes from claim to claim stops it (BH-193)
-- Observable: one movement to the house of about 3 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its row of questions on Cost. A tap makes it faster. With reduced motion the picture changes at once, and a slow device fades out and in (BH-098). The address parameter of BH-095 does not change this flight (D-078, D-120). A flat whose house is not in the picture yet (a typed address, a listing that was added) shows on the city map while its house is found and built; then the camera flies down to the house in about 3 s too. Once F1 reads the listing at the building, the flat page comes after "See this flat" (BH-280), and a tap while the camera goes from claim to claim stops it (BH-193)
+- Then: one movement to the house of about 3 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its nine tiles, all closed (BH-084, BH-089). A tap makes it faster. With reduced motion the picture changes at once, and a slow device fades out and in (BH-098). The address parameter of BH-095 does not change this flight (D-078, D-120). A flat whose house is not in the picture yet (a typed address, a listing that was added) shows on the city map while its house is found and built; then the camera flies down to the house in about 3 s too. Once F1 reads the listing at the building, the flat page comes after "See this flat" (BH-280), and a tap while the camera goes from claim to claim stops it (BH-193)
+- Observable: one movement to the house of about 3 s on the path of the old first flight, no cut and no cross-fade, then the flat page with its nine tiles, all closed (BH-084, BH-089). A tap makes it faster. With reduced motion the picture changes at once, and a slow device fades out and in (BH-098). The address parameter of BH-095 does not change this flight (D-078, D-120). A flat whose house is not in the picture yet (a typed address, a listing that was added) shows on the city map while its house is found and built; then the camera flies down to the house in about 3 s too. Once F1 reads the listing at the building, the flat page comes after "See this flat" (BH-280), and a tap while the camera goes from claim to claim stops it (BH-193)
 - Hero: yes
 - Status: planned
 - Source: completion bar; orders of 31 December 2026 on the flight (D-078, D-120)
 - Changed: 31 December 2026, was: Given "the start page", When "a sample or an address is chosen", Then "one movement to the house of at most 0.8 s, no cut, then the flat page with its row of questions on Cost. A tap makes it faster (D-040)" (D-062, D-063). The same day the flight got its old path back, about 3 s, also for a house that is not in the picture yet (D-078, D-120, pull request 86)
+- Changed: 1 January 2027, item a, was: "then the flat page with its row of questions on Cost" (D-122)
 
 ## BH-003 Any address
 
@@ -58,23 +60,25 @@ This file lists one behavior per state of the hero flow, copied from the complet
 ## BH-005 A property button
 
 - Given: a flat is open
-- When: one of the nine buttons about the city's data is pressed (BH-084)
+- When: one of the nine tiles about the city's data is pressed (BH-084)
 - Then: it shows on the map and in the panel, on the same page
 - Observable: it shows on the map and in the panel, on the same page
 - Hero: yes
 - Status: planned
 - Source: completion bar
 - Changed: 31 December 2026, part G, was: when "any solid button is pressed" (D-101). The words "solid" and "dashed" told the city's buttons from the owner's; the owner's row is one section now (BH-326), and the line "Solid buttons show. Dashed ones ..." is gone
+- Changed: 1 January 2027, item a, was: when "one of the nine buttons about the city's data is pressed" (D-122)
 
 ## BH-006 Floor plan
 
 - Given: a drawing is given
 - When: it is read
 - Then: walls, rooms and areas of a clean plan picture within 2 seconds (a full sheet, which the finder reads more than once, may take longer; the page reads it off the main thread with a visible state), on the device; the picture is sent nowhere and no other host is asked; the files that read the printed words come from our own site, loaded only once a file is chosen, and without them the walls and rooms are still read
-- Observable: walls, rooms and areas of a clean plan picture within 2 seconds (a full sheet, which the finder reads more than once, may take longer; the page reads it off the main thread with a visible state), on the device; the picture is sent nowhere and no other host is asked; the files that read the printed words come from our own site, loaded only once a file is chosen, and without them the walls and rooms are still read
+- Observable: walls, rooms and areas of a clean plan picture within 2 seconds (a full sheet, which the finder reads more than once, may take longer; the page reads it off the main thread with a visible state), on the device; the picture is sent nowhere and no other host is asked; the files that read the printed words come from our own site, loaded only once a file is chosen, and without them the walls and rooms are still read. The test that a bomb PDF stays small ("the bombs of the earlier rounds are refused or not drawn, and stay small" in `packages/plan-reader/tests/pdf_read_cases.mjs`) measures the memory in a process of its own, which reads nothing else, so that machine load and the cases before it do not fail it; its limit of 600 MB and its six inputs stay
 - Hero: no
 - Status: planned
 - Source: completion bar
+- Changed: 1 January 2027, Quân's answer, was: the bomb test measured the growth of the whole test process, and failed under load with "grew by 621 MB" (D-127)
 
 ## BH-007 Not a floor plan
 
@@ -346,11 +350,12 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the code of one listing stands in another
 - When: it is pasted
-- Then: "This code belongs to another listing. The text may be copied"
-- Observable: "This code belongs to another listing. The text may be copied"
+- Then: "This code belongs to another listing. The text may be copied". It is checked when a flat opens, so it shows for every flat, not only for the first one (BH-363)
+- Observable: "This code belongs to another listing. The text may be copied". The check at every flat's opening is held by BH-363
 - Hero: no
 - Status: planned
 - Source: completion bar
+- Changed: 1 January 2027, item i, was: the warning was looked for only at the flat that opens right after Search or "+ Add" (D-125)
 
 ## BH-033 Card deleted or old
 
@@ -820,35 +825,40 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: planned
 - Source: the builder's order of 27 December 2026 (D-040)
 
-## BH-084 The row of questions
+## BH-084 The nine tiles
 
 - Given: a flat is open
 - When: its page is looked at
-- Then: one row of nine buttons stands where the grid was: Cost, Night noise, Sun, Rooms, Way, Safety, Groceries, Kitas, Park, 8 px apart. It scrolls under the edges of the sheet and fades at an edge only while more is hidden there; the open one is black
-- Observable: one row of nine buttons stands where the grid was: Cost, Night noise, Sun, Rooms, Way, Safety, Groceries, Kitas, Park, 8 px apart. It scrolls under the edges of the sheet and fades at an edge only while more is hidden there; the open one is black
+- Then: nine tiles replace the row of question buttons: Cost, Night noise, Sun, Rooms, Way, Safety, Groceries, Kitas, Park. Each tile: name, value, small picture. Three in a row, no sideways scrolling (BH-350). A tap opens the answer directly under that row (BH-089). The tiles get no arrow and no hint
+- Observable: the HTML of `flatView`: one group with `aria-label="Questions about this flat"` holds nine `button` with `data-action="panel"` and, in this order, the `data-id` money, night, sun, rooms, work, safety, food, kids, green. Each button holds its name, its value in `b` (BH-351) and one small picture with `aria-hidden="true"`; `aria-pressed` is "true" on the open one alone. With a question open, its panel stands inside the group, directly after the last tile of the open tile's row (the third, the sixth or the ninth button) and before the next tile. The group holds no arrow, and no line of the page explains the tiles. The class `qrow` is gone. A flat that still asks "Which one do you mean?" has no tiles, as it had no row
 - Hero: no
 - Status: planned
-- Source: the builder's order of 27 December 2026 (D-040) and the lead's ruling on the row
+- Waiting list: this id stands on `docs/agent/waiting-tests.txt` because it is an old behaviour that changed on 1 January 2027 (see "Changed" below), and the new tests of the change wait until it is built. Its status stays "planned"
+- Source: Quân's order of 1 January 2027, part 1, item a (D-122; verbatim in `ANSWERS-6.md`); pictures 01 and 03
+- Changed: 1 January 2027, item a, was: title "The row of questions", Then "one row of nine buttons stands where the grid was: Cost, Night noise, Sun, Rooms, Way, Safety, Groceries, Kitas, Park, 8 px apart. It scrolls under the edges of the sheet and fades at an edge only while more is hidden there; the open one is black" (D-040, D-041)
 
-## BH-089 The same question, still open
+## BH-089 All tiles closed, and the same question still open
 
 - Given: no question is open yet, or one is
-- When: a flat is opened, another flat, a new one, or one after All flats
-- Then: the first flat opens on Cost, with the rent check as a row in it; an open question stays open at every flat after it; a scam warning is still seen first; a question the visitor closed is not open, and an owner's panel in between changes nothing; a headline that warns or says what to do is never hidden, only a plain summary of good facts on a screen under 600 px high
-- Observable: the first flat opens on Cost, with the rent check as a row in it; an open question stays open at every flat after it; a scam warning is still seen first; a question the visitor closed is not open, and an owner's panel in between changes nothing; a headline that warns or says what to do is never hidden, only a plain summary of good facts on a screen under 600 px high
+- When: a flat is opened, another flat, a new one, or one after All flats; and a tile is tapped, once and again
+- Then: all tiles are closed when a flat opens, on phone and laptop: "a flat opens on Cost" ends. A tap opens the answer directly under that row, a second tap closes it, one at a time. The open question still goes along from flat to flat; a question the visitor closed is not open, and an owner's panel in between changes nothing. With none open the 3D shows the flat by day without coloured blocks, and the capsule shows Cost (BH-086). The rent check still stands as a row in Cost, and while it is open Cost is the open tile. A scam warning is still seen first (BH-356); a headline that warns or says what to do is never hidden, only a plain summary of good facts on a screen under 600 px high
+- Observable: the running page (`js/ui/dom.js` on a stand-in document, `visit` of `flows/bh_26_page.mjs`). After Search opened the first flat: no panel, no tile with `aria-pressed="true"`, and the capsule is the one of Cost. A press on a tile opens its panel; a press on the same tile leaves no panel and no pressed tile; a press on another tile leaves one panel, the other's. With Night noise open, another flat opened by its tab shows Night noise open; after the visitor closed it, the next flat shows none. With no question open the page asks the 3D for the day and for nothing to draw. Not looked at by this test: the picture itself, which only real Chrome shows
 - Hero: no
 - Status: planned
-- Source: the builder's order of 27 December 2026 (D-040) and the lead's ruling
+- Waiting list: this id stands on `docs/agent/waiting-tests.txt` because it is an old behaviour that changed on 1 January 2027 (see "Changed" below), and the new tests of the change wait until it is built. Its status stays "planned"
+- Source: Quân's order of 1 January 2027, part 1, item a (D-122; verbatim in `ANSWERS-6.md`)
+- Changed: 1 January 2027, item a, was: title "The same question, still open", Then "the first flat opens on Cost, with the rent check as a row in it; an open question stays open at every flat after it; a scam warning is still seen first; a question the visitor closed is not open, and an owner's panel in between changes nothing; a headline that warns or says what to do is never hidden, only a plain summary of good facts on a screen under 600 px high" (D-040 and the lead's ruling)
 
 ## BH-086 The capsule
 
 - Given: a phone held upright, a flat open
 - When: the sheet is drawn down by drag, or with the arrow key
-- Then: a floating capsule 72 px high shows the answer of the open question: a small picture, one big line, one small line. The round ask button of 72 px stands beside it, clear of the bottom edge and the safe area. The sheet is never closed
-- Observable: a floating capsule 72 px high shows the answer of the open question: a small picture, one big line, one small line. The round ask button of 72 px stands beside it, clear of the bottom edge and the safe area. The sheet is never closed
+- Then: a floating capsule 72 px high shows the answer of the open question: a small picture, one big line, one small line. With no question open it shows Cost. Its number is the one of the tile and of the panel (BH-351). While the page waits for an owner's agent it says so (BH-361). The round ask button of 72 px stands beside it, clear of the bottom edge and the safe area. The sheet is never closed
+- Observable: a floating capsule 72 px high shows the answer of the open question: a small picture, one big line, one small line. With no question open it shows Cost. Its number is the one of the tile and of the panel (BH-351). While the page waits for an owner's agent it says so (BH-361). The round ask button of 72 px stands beside it, clear of the bottom edge and the safe area. The sheet is never closed
 - Hero: yes
 - Status: planned
 - Source: the builder's order of 27 December 2026 (D-040)
+- Changed: 1 January 2027, items a, b and h, added: Cost with no question open, the same number as the tile, and the words while an owner's agent is asked (D-122, D-124)
 
 ## BH-087 A scam flat's capsule
 
@@ -1696,21 +1706,23 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the drawn sheets and PDFs of the repository, never the builder's own listing, sheet, name or address
 - When: each is chosen on the page in real Chrome, also on a processor four times slower
-- Then: the facts show, the page says what it is doing and "Stop" works; about 2 MB are loaded for a PDF and about 4.5 MB more for reading a picture, all from our own host and none before a file was chosen. Once the picture path is published, the OCR runs with the policy of BH-253
-- Observable: a browser test that serves the staged site with its real headers. Its browser test is written by lane integration together with the build: a lane may add a new BH test, it may not change one. The test will be in `sites/flatwing/flows/readers_cases_test.mjs`
+- Then: the flat page shows the facts ("the facts show" means the flat page, not the row), the page says what it is doing and "Stop" works; about 2 MB are loaded for a PDF and about 4.5 MB more for reading a picture, all from our own host and none before a file was chosen. Once the picture path is published, the OCR runs with the policy of BH-253
+- Observable: a browser test that serves the staged site with its real headers. Its browser test is written by lane integration together with the build: a lane may add a new BH test, it may not change one. The test will be in `sites/flatwing/flows/readers_cases_test.mjs`: after Search and "See this flat" the flat page holds the rent, the size and the rooms of the file. The readers' browser files, this one and `flows/readers_host_cases_test.mjs`, fail without `FLATWING_KIT` and do not skip; they still skip without Chrome or without a local port
 - Hero: no
 - Status: browser
 - Source: Quân's order of 31 December 2026, item 3; answer 3: "Prove in real Chrome that the OCR runs with it" (D-070)
+- Changed: 1 January 2027, Quân's answers, was: "the facts show", which could be read as the file's row; and the readers' browser file skipped without the kit, so it passed with 4 of 5 cases skipped (D-127)
 
 ## BH-260 What stands on the start page
 
 - Given: the start page, with no flat kept in this browser
 - When: it is shown
-- Then: top to bottom, over today's night view of the city: Flatwing and its mark; the headline "Drop in the flats you saved."; the line "I fly to each building, check what the listing says, and ask what only the owner knows."; one box; the line about reading (BH-264); "No listing at hand? Try three samples" (phone: "Try three samples"); "More". Gone are "One of these windows is yours.", "Show me in 30 seconds" with tour.js, tour.json and their tests (`js/ui/tour.js`, `js/ui/views/tour.js`, `data/baked/tour.json` and `flows/tour.test.mjs`), the three sample tiles, "Try it as the owner", "Start over" and its two paragraphs. The recorded address that many tests use lives on as a test fixture, with the same content: `sites/flatwing/flows/fixtures/recorded_address.json`. `sites/flatwing/scripts/check_view.mjs`, `flows/tour_record.test.mjs` and the capsule, flight, parts, scene_bugs and scene_smooth cases read the fixture. No file of the page reads it
+- Then: top to bottom, over today's night view of the city: Flatwing and its mark; the headline "Drop in the flats you saved."; the line "I fly to each building, check what the listing says, and ask what only the owner knows."; one box; the line about reading (BH-264); "No listing at hand? Try three samples" (phone: "Try three samples"), which is hidden while rows stand in the box (BH-364); "More". Gone are "One of these windows is yours.", "Show me in 30 seconds" with tour.js, tour.json and their tests (`js/ui/tour.js`, `js/ui/views/tour.js`, `data/baked/tour.json` and `flows/tour.test.mjs`), the three sample tiles, "Try it as the owner", "Start over" and its two paragraphs. The recorded address that many tests use lives on as a test fixture, with the same content: `sites/flatwing/flows/fixtures/recorded_address.json`. `sites/flatwing/scripts/check_view.mjs`, `flows/tour_record.test.mjs` and the capsule, flight, parts, scene_bugs and scene_smooth cases read the fixture. No file of the page reads it
 - Observable: the HTML of `startView(state, { modelReads })` in `js/ui/views/start.js`: these texts in this order, and none of the texts that are gone, also after "Start over"; no module of the page loads a `tour.js`; the file `data/baked/tour.json` is not in the repository, the fixture `flows/fixtures/recorded_address.json` is, and no file under `js/` or `agents/`, and not `index.html`, names `tour.json` or `recorded_address`. The night view behind the page is not looked at by this test: only real Chrome shows it (BH-279)
 - Hero: no
 - Status: waiting
 - Source: Quân's order of 31 December 2026, item 4 (D-062)
+- Changed: 1 January 2027, item j, added: "Try three samples" is hidden while rows stand in the box (BH-364), and the headline on a phone (BH-365) (D-125)
 
 ## BH-261 The box
 
@@ -1916,11 +1928,12 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: Search flies to a flat that has a listing text
 - When: the camera flies, and claims arrive
-- Then: the reading starts by itself, with no button. Each claim shows with its exact words, at its place or under "about you", and once code has set it with its result word (fits, differs, ask, too early, not allowed) and the source and date of what it was held against. A rent claim is the one exception: it never reads "differs" or "fits" on the page. The page writes the words of BH-242 for it: "above the official range", "inside the official range" or "depends on the year built". On a flat with a hard warning sign, and on a flat that must not be praised (BH-226), the rent's line has no green sign and no word of praise beside it: on WS-102 "inside the official range" stands as plain words. A claim that differs counts in the flat's headline too, the summary of "Really on offer?". While one claim of the flat has the result "differs" and was not held against a wish, that headline is not "Nothing contradicts the city. That is a good sign, not a promise.", and no line of the flat calls anything a good sign. In its place the headline counts those claims: "One thing to ask about." or, for example, "2 things to ask about." A headline that warns stays as it is: the one of a hard or a soft sign, and the desk's reason to ask. So WS-101, whose listing says "Erbaut: 1925" where the city's block has no house of that year, shows no good sign. Also: nothing shows an agent at work while none is working. The words of a listing, of a PDF, of a link and of an owner's answer are data: every view shows them as text, never as markup, so a "<" in them shows as a character and no tag of theirs reaches the page
-- Observable: the stand-in for the reader (`read` of `search`) is called once, with the listing's text and with no further action. `gotClaims(state, flatId, { claims, by, why? })` puts the answer on the flat, and `claimsView(flat)` in `js/ui/views/claims.js` shows one entry per claim, marked with its place, with its exact words, its result word (for a rent claim the words of `resultWords`, BH-242), and its source and date when it has them. For a rent claim with "differs" and the source "Berliner Mietspiegel 2026" the entry holds "above the official range" and not the word "differs"; with "differs" and the source "your wish" it holds "above your rent limit". The green sign is the mark `data-tone="good"` on the entry of a claim that fits. For the sample WS-102 with its rent claim "Kaltmiete: 690 €" and the result "fits", the entry holds "inside the official range", has no `data-tone="good"`, and holds none of the words "good", "fair", "cheap" and "great". Before the reader is called, and after the answer, the views hold no word of work ("reading", "asking", "working", "looking it up"); the line of BH-264 does not count. For a claim whose quote and source hold `<img src=x onerror=alert(1)>`, and for an answer whose `why` holds it, the HTML of `claimsView` holds no `<img`, and its words hold that text. `headlineOf(state, flat, result)` of `js/ui/views/fit.js`, for a flat that holds claims and a `result` of the level "none": with the six claims of WS-101 as the expected table holds them it gives "2 things to ask about." (the rent and the year); with the year claim alone as "differs" it gives "One thing to ask about."; neither holds "good sign" or "Nothing contradicts". With every claim as "fits" or "ask", and with one rent claim that differs against the source "your wish", it gives today's line. For a `result` of the level "hard" it gives that result's own headline. The test is "BH-281 no good sign in the headline while a claim differs" in `sites/flatwing/flows/bh_281_read.test.mjs`
+- Then: the reading starts by itself, with no button. Each claim shows with its exact words, in the block "What the listing says" (BH-355), and once code has set it with its result word (fits, differs, ask, too early, not allowed) and the source and date of what it was held against. A rent claim is the one exception: it never reads "differs" or "fits" on the page. The page writes the words of BH-242 for it: "above the official range", "inside the official range" or "depends on the year built". On a flat with a hard warning sign, and on a flat that must not be praised (BH-226), the rent's line has no green sign and no word of praise beside it: on WS-102 "inside the official range" stands as plain words. A claim that differs counts in the flat's headline too, the summary of "Really on offer?". While one claim of the flat has the result "differs" and was not held against a wish, that headline is not "Nothing contradicts the city. That is a good sign, not a promise.", and no line of the flat calls anything a good sign. In its place the headline counts those claims: "One thing to ask about." or, for example, "2 things to ask about." A headline that warns stays as it is: the one of a hard or a soft sign, and the desk's reason to ask. So WS-101, whose listing says "Erbaut: 1925" where the city's block has no house of that year, shows no good sign. Also: nothing shows an agent at work while none is working. The words of a listing, of a PDF, of a link and of an owner's answer are data: every view shows them as text, never as markup, so a "<" in them shows as a character and no tag of theirs reaches the page
+- Observable: the stand-in for the reader (`read` of `search`) is called once, with the listing's text and with no further action. `gotClaims(state, flatId, { claims, by, why? })` puts the answer on the flat, and `claimsView(flat)` in `js/ui/views/claims.js` shows one entry per claim, in the order and with the fold of BH-355, with its exact words, its result word (for a rent claim the words of `resultWords`, BH-242), and its source and date when it has them. For a rent claim with "differs" and the source "Berliner Mietspiegel 2026" the entry holds "above the official range" and not the word "differs"; with "differs" and the source "your wish" it holds "above your rent limit". The green sign is the mark `data-tone="good"` on the entry of a claim that fits. For the sample WS-102 with its rent claim "Kaltmiete: 690 €" and the result "fits", the entry holds "inside the official range", has no `data-tone="good"`, and holds none of the words "good", "fair", "cheap" and "great". Before the reader is called, and after the answer, the views hold no word of work ("reading", "asking", "working", "looking it up"); the line of BH-264 does not count. For a claim whose quote and source hold `<img src=x onerror=alert(1)>`, and for an answer whose `why` holds it, the HTML of `claimsView` holds no `<img`, and its words hold that text. `headlineOf(state, flat, result)` of `js/ui/views/fit.js`, for a flat that holds claims and a `result` of the level "none": with the six claims of WS-101 as the expected table holds them it gives "2 things to ask about." (the rent and the year); with the year claim alone as "differs" it gives "One thing to ask about."; neither holds "good sign" or "Nothing contradicts". With every claim as "fits" or "ask", and with one rent claim that differs against the source "your wish", it gives today's line. For a `result` of the level "hard" it gives that result's own headline. The test is "BH-281 no good sign in the headline while a claim differs" in `sites/flatwing/flows/bh_281_read.test.mjs`
 - Hero: no
 - Status: waiting
 - Source: Quân's answers of 31 December 2026, answer 1, F1 (D-068); the words for a rent, and no green sign and no praise on WS-102: his ruling "Words" of the same day on pull request 84 (D-098); Quân's order of 31 December 2026, item 4: "Do not show an agent at work that is not working"; no good sign while a claim differs: the lead's ruling for the fix round of 31 December 2026, after the taste lens of round 3. The words "One thing to ask about." are the drafter's, after the desk's line of today ("One thing to ask about: ...")
+- Changed: 1 January 2027, item c, was: each claim shows "at its place or under "about you"", one entry per claim "marked with its place" (D-122). The claim's place on the building stays the world's (BH-190)
 
 ## BH-282 The samples are read live
 
@@ -2158,11 +2171,12 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a flat with open questions, the sample WS-103; a pasted reply that answers the pets question ("Haustiere sind erlaubt."), one that answers step 1 of "Can I register here?" ("Ja, die Wohnungsgeberbestätigung unterschreibe ich."), and one that asks for a copy of the ID ("Bitte schicken Sie vorab eine Kopie Ihres Personalausweises.")
 - When: each reply is pasted into the field for a reply, and the visitor says yes to what the page read (BH-011)
-- Then: a pasted reply fills in what it answers. The reply is read as before (BH-011, BH-012), and the visitor's yes to "I read: ... Right?" stays. The answer then stands as one line of what is already answered (BH-326), with the words "from the owner's reply" and the day of the paste. The question it answers leaves "Check at the viewing" (BH-275). A reply can answer step 1 of "Can I register here?": step 1 then says "signs it" or "does not", "from the owner's reply" and the day (BH-227, BH-287). F4 checks every pasted reply (BH-313): the third reply shows "Too early to ask" with its line. A reply that answers no open question changes nothing, and one sentence says why (BH-012). Pasting sends nothing to any site (BH-039). This holds on every flat, with an agent or without. The words "from the owner's reply" and the day stand at the answer on the flat's page. Elsewhere the page says "by message, not checked" for a pasted reply, as for an answer card (BH-029): in All flats and in what the assistant is told. This behaviour does not change those words
-- Observable: on the running page with WS-103 open, and with a stand-in for fetch that writes every request down. After the first reply and the yes: the pets question shows its answer with "from the owner's reply" and the day, and `section#viewing-check` no longer holds it. After the second: `#register-here` holds "signs it", "from the owner's reply" and the day, and the list no longer holds the sentence of step 1. After the third: the flat shows "Too early to ask" and the reply's exact words. "Rufen Sie mich an." changes nothing and brings one sentence. Over all four the stand-in for fetch got no request
+- Then: a pasted reply fills in what it answers. The reply is read as before (BH-011, BH-012), and the visitor's yes stays, with new words. The place for a pasted reply gets a title and its purpose: "Got a reply?" and "Paste it, and I tick off what it answers." Then the page asks "I read this. Right?", with what it read below, and offers "Yes, tick it off" and "No". The answer then stands as one line of what is already answered (BH-326), with the words "from the owner's reply" and the day of the paste. The question it answers leaves "Check at the viewing" (BH-275). A reply can answer step 1 of "Can I register here?": step 1 then says "signs it" or "does not", "from the owner's reply" and the day (BH-227, BH-287). F4 checks every pasted reply (BH-313): the third reply shows "Too early to ask" with its line. A reply that answers no open question changes nothing, and one sentence says why (BH-012). Pasting sends nothing to any site (BH-039). This holds on every flat, with an agent or without. The words "from the owner's reply" and the day stand at the answer on the flat's page. Elsewhere the page says "by message, not checked" for a pasted reply, as for an answer card (BH-029): in All flats and in what the assistant is told. This behaviour does not change those words
+- Observable: on the running page with WS-103 open, and with a stand-in for fetch that writes every request down. After the first reply and the yes: the pets question shows its answer with "from the owner's reply" and the day, and `section#viewing-check` no longer holds it. After the second: `#register-here` holds "signs it", "from the owner's reply" and the day, and the list no longer holds the sentence of step 1. After the third: the flat shows "Too early to ask" and the reply's exact words. "Rufen Sie mich an." changes nothing and brings one sentence. Over all four the stand-in for fetch got no request. Before the field for a pasted reply stand the title "Got a reply?" and the line "Paste it, and I tick off what it answers."; after a paste the page holds "I read this. Right?", not "I read:", and the two buttons of `data-action="heard"` read "Yes, tick it off" (`data-id="yes"`) and "No" (`data-id="no"`)
 - Hero: no
 - Status: waiting
 - Source: Quân's ruling I of 31 December 2026 on pull request 84, "A flat whose owner has no agent" (D-094): "A pasted reply fills in what it answers, with "from the owner's reply" and the day, and F4 checks it, as already planned. The question it answers leaves the list."; Quân's ruling J of 31 December 2026 on pull request 84, "One way to register" (D-095): "a pasted reply can answer it"
+- Changed: 1 January 2027, item f, was: "the visitor's yes to "I read: ... Right?" stays", with the buttons "Yes" and "No", and the field had no title (D-123, which changes D-026)
 
 ## BH-321 F3 on a flat whose owner has no agent: the question itself
 
@@ -2209,21 +2223,23 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the cards of F2 (a question about WS-101), of F3 (a claim with its evidence) and of step 1 of F5, each for Lindenhof Homes, a demo company of the directory; a card for a company whose line is not marked as a demo; Ankommen's card of step 2 (BH-324) and the card of "Ask the guide something else" (BH-328)
 - When: the card is open
-- Then: the open card shows only this, in this order. The title "Ask Lindenhof Homes?". One line "Demo company · lindenhof.example"; for a company that is no demo, its name and its domain. The request in one box, whole: for F2 the flat's number and the question, for F3 the flat's number, the claim and its evidence, for step 1 of F5 the flat's number and the sentence. The words "Exactly this is sent." The buttons "Send it" and "Do not send". And one closed fold "Details", which holds the address that is really called, who checked the site, and when. The card's own words, without the request, the buttons and the fold, are 20 at most. The card holds nothing else: no "Only the flat number WS-101 is sent" (BH-329), no "Nothing is sent before you agree", no "A code from the chat?", no "make an answer card", no German message and no place for a pasted reply. For a flat whose owner has an agent, "A code from the chat?" and "make an answer card" stand neither on the card nor in the panel around it: on every flat the code field is the one closed fold at the end of the section (BH-319, BH-326). The two cards of step 2 have the same parts: the title "Ask the Ankommen registration guide?", the line with the guide's name and its domain, the request whole in the box (the group and "Job: other (not asked)", or the visitor's question), "Exactly this is sent.", the two buttons and the fold. Every value of the request is shown as text, never as markup
-- Observable: the HTML of `consentCardView(card)` in `js/ui/views/consent_card.js` for a card `{ to: { name, domain }, sends }` (BH-284); the view takes the rest from the directory's line of that domain. For the three cards of Lindenhof, in order: `h3` with "Ask Lindenhof Homes?"; `p.who` with "Demo company · lindenhof.example"; one element `.sent` that holds every value of `sends` but the domain (for F2 "WS-101" and the question; for F3 "WS-101", the quote, the sentence of the data, its source and its date; for F5 "WS-101" and "Will the owner sign the Wohnungsgeberbestätigung?"); `p.exact` with "Exactly this is sent."; the buttons `consent-yes` ("Send it") and `consent-no` ("Do not send"); and one `details` without the attribute `open` whose `summary` is "Details" and which holds "lindenhof-2zx.pages.dev", "Flatwing (our own site)" and "23 Dec 2026". The words of the card outside `.sent`, the two buttons and `details` are counted as runs of letters and digits between spaces: at most 20 for each of the three cards, and for the two cards of step 2. For a line without `demo` (name "Birkenhain Wohnen", domain "birkenhain.example") `p.who` is "Birkenhain Wohnen · birkenhain.example". No card holds "Only the flat number", "Nothing is sent before you agree", "A code from the chat", "make an answer card", `data-action="code"` or `data-action="copy"`. The panel of a fixed question on WS-101 (`ladderView` of `js/ui/views/ladder.js`) holds neither "A code from the chat" nor "make an answer card". A question that holds `<img src=x onerror=alert(1)>` leaves no `<img` in the HTML. The tests are "BH-325 the card that asks an owner shows only its six parts" and "BH-325 the card's own words are 20 at most" in `sites/flatwing/flows/bh_325_card.test.mjs`
+- Then: the open card shows only this, in this order. The title "Ask the owner's agent?", and for a claim that differs (F3) "Ask the owner which is right?". Under it two lines: "Lindenhof Homes, the owner. Its own agent answers." and "lindenhof.example, a demo company"; for a company that is no demo, the first line with its name and then its domain alone. The request in one box, whole: for F2 the flat's number and the question, for F3 the flat's number, the claim and its evidence, for step 1 of F5 the flat's number and the sentence. The words "Exactly this is sent." The buttons "Send it" and "Do not send". And one closed fold "Details", which holds the address that is really called, who checked the site, and when. The card's own words, without the request, the buttons and the fold, are 24 at most. The card holds nothing else: no "Only the flat number WS-101 is sent" (BH-329), no "Nothing is sent before you agree", no "A code from the chat?", no "make an answer card", no German message and no place for a pasted reply. For a flat whose owner has an agent, "A code from the chat?" and "make an answer card" stand neither on the card nor in the panel around it: on every flat the code field is the one closed fold at the end of the section (BH-319, BH-326). The two cards of step 2 have the same parts: the title "Ask the Ankommen registration guide?", the line with the guide's name and its domain, the request whole in the box (the group and "Job: other (not asked)", or the visitor's question), "Exactly this is sent.", the two buttons and the fold. Every value of the request is shown as text, never as markup
+- Observable: the HTML of `consentCardView(card)` in `js/ui/views/consent_card.js` for a card `{ to: { name, domain }, sends }` (BH-284); the view takes the rest from the directory's line of that domain. For the three cards of Lindenhof, in order: `h3` with "Ask the owner's agent?" for F2 and F5 and "Ask the owner which is right?" for F3, the card whose `sends` holds a `claim`; `p.who` with "Lindenhof Homes, the owner. Its own agent answers."; `p.site` with "lindenhof.example, a demo company"; one element `.sent` that holds every value of `sends` but the domain (for F2 "WS-101" and the question; for F3 "WS-101", the quote, the sentence of the data, its source and its date; for F5 "WS-101" and "Will the owner sign the Wohnungsgeberbestätigung?"); `p.exact` with "Exactly this is sent."; the buttons `consent-yes` ("Send it") and `consent-no` ("Do not send"); and one `details` without the attribute `open` whose `summary` is "Details" and which holds "lindenhof-2zx.pages.dev", "Flatwing (our own site)" and "23 Dec 2026". The words of the card outside `.sent`, the two buttons and `details` are counted as runs of letters and digits between spaces: at most 24 for each of the three cards, and for the two cards of step 2. For a line without `demo` (name "Birkenhain Wohnen", domain "birkenhain.example") `p.who` is "Birkenhain Wohnen, the owner. Its own agent answers." and `p.site` is "birkenhain.example". No card holds "Only the flat number", "Nothing is sent before you agree", "A code from the chat", "make an answer card", `data-action="code"` or `data-action="copy"`. The panel of a fixed question on WS-101 (`ladderView` of `js/ui/views/ladder.js`) holds neither "A code from the chat" nor "make an answer card". A question that holds `<img src=x onerror=alert(1)>` leaves no `<img` in the HTML. The tests are "BH-325 the card that asks an owner shows only its six parts" and "BH-325 the card's own words are 24 at most" in `sites/flatwing/flows/bh_325_card.test.mjs`
 - Hero: no
 - Status: waiting
 - Source: Quân's ruling F of 31 December 2026 on pull request 84, "The card that asks an owner is short" (D-100; verbatim in `ANSWERS-3.md`, last block): "The card's own words, without the request, the buttons and the fold: 20 at most, with a test."; "the card of F" for step 1: his ruling J of the same day (D-095)
+- Changed: 1 January 2027, item e, was: the title "Ask Lindenhof Homes?" on every card of Lindenhof, one line "Demo company · lindenhof.example" (no demo: "Birkenhain Wohnen · birkenhain.example"), and 20 words at most (D-123, which changes D-100). The two cards of step 2 keep their title and their line
 
 ## BH-326 One section "Only the owner knows"
 
 - Given: the sample WS-101, whose owner has an agent, with one answered question (the bedroom side: "yard", by Lindenhof Homes, on 30 December 2026), three offered questions and other open questions; the sample of Ms Weber, WS-103, whose owner has none; the sample WS-102, which has a hard warning sign; and a flat that has only an address
 - When: the flat is shown
-- Then: there is one place for questions to the owner. The row "What only the owner knows" with its five buttons (Really on offer?, Bedroom side, Pets allowed?, See it, Heating works?) is gone: it does not stand beside the offered questions and the field "Ask the owner". In its place stands one section with the title "Only the owner knows", and its parts stand in this order. One: what is already answered, one line each, with who said it and the day. Two: at most three offered questions, each with its line why (BH-283, BH-243); a tap opens the card of F (BH-325). Three: the field "Ask the owner", only where the owner has an agent (BH-311). Four: "Can I register here?" (BH-314). Five: every other open question, in "Check at the viewing" (BH-275). After these, on every flat: the place for a pasted reply, then the one closed fold "I have a code from the owner" (BH-319), and last "See it" where the owner has a window of its own (BH-327). A part with nothing in it is not shown, and leaves no empty place. On a flat whose owner has no agent parts two and three are not there: the section says its one sentence first, and the offered questions are the first entries of the list. That view keeps the order of part I: the sentence, what is already answered, the list, the place for a pasted reply, "Can I register here?", the fold (BH-319). An open question is never a button of its own, dashed or greyed out, and no line under it says "ask owner", "by message" or a person's name. The line "Solid buttons show. Dashed ones ..." stands on no flat, in either of its two forms. The row of nine buttons about the city's data stays as it is (BH-084). Nothing that can be asked today is lost: a question that had a button is an offered question, an entry of the list that the visitor can type into "Ask the owner", or the last step. "Really on offer?" alone keeps a button, offered or answered, on every flat: a tap opens the page's own check of the listing, as today (the warning, the signs, the missing floors of BH-034), and that sends nothing. On a flat whose owner has an agent the card of F stands open in that panel, under the signs, in the place of today's button "Ask the owner". On a flat with a hard warning sign the button keeps today's red look and its words (BH-243). A line of what is already answered keeps the marks of today's answered button, and a tap opens the answer in full, as today: the reply or the rule quoted, with its source and day. An answer that says no is never shown in the green of a yes. A flat that has only an address has no listing and no known owner: it keeps its five buttons with "needs the listing" under each, and their answers of today (D-015), under the new title and without the line. "Can I register here?" stands there too, after the five buttons (BH-314)
-- Observable: the HTML of `flatView`, of `section#owner-knows`, which `ownerView` of `js/ui/views/owner.js` makes. For WS-101, in this order: `h3` with "Only the owner knows" and the amber bird of today; `ul#owner-said` with one `li` for the bedroom side, which holds "Yard side", "Lindenhof Homes" and "30 Dec"; `ol#offered` with three `li data-offered`; `form#ask-owner`; `#register-here`; `section#viewing-check`; the field for a pasted reply; `details.card-code` without `open`; `#see-it`. With nothing answered there is no `#owner-said`. An offered question stands in no entry of `section#viewing-check`, and an answered one in neither. For WS-101, WS-103 and the flat with only an address the page holds none of "What only the owner knows", "Solid buttons show" and "Dashed ones", and "Only the owner knows" stands once. For WS-101 and WS-103 the section holds no `button` with the class `q` other than the one with `data-id="genuine"`, and no `em` whose words are "ask owner", "by message" or "Frau Weber". The nine buttons of BH-084 stand before the section, as today. The button of "Really on offer?" has `data-action="offer"`, `data-id="genuine"`, the class `tile`, the class `q` while it is open, its question in `b` and its why in `em`; for WS-102 also the class `bad`, "Doesn't fit. 3 odd things" in `em`, and the warning in its `aria-label`. After a press on it for WS-102 the panel shows the warning before the signs, the row of the floors first, and then the card of BH-325 (`p.exact`) and no button "Ask the owner". A line of `#owner-said` is one `button` with the classes `tile a`, `data-action="ask"` and the question's `data-id`, the answer in `b` in today's words ("Yard side", "Pets: no", "Heating: yes") and who and the day in `em`; with an answer that says no it also has the class `refused`. For the flat with only an address: five buttons with "needs the listing", then `#register-here` (BH-314), no `#offered`, no `form#ask-owner`, no `#see-it`. A name from a listing that holds `<b>Max</b>` leaves no `<b>Max` in the section. The tests are in `sites/flatwing/flows/bh_326_owner_section.test.mjs`: "BH-326 one section Only the owner knows holds its parts in his order", "BH-326 the row of five buttons and the line Solid buttons show are gone, and the nine buttons stay", "BH-326 what is already answered is one line with who said it and the day", "BH-326 Really on offer? opens the page's own check, with the card of F in it" and "BH-326 a flat with only an address keeps its five buttons and has no line under them"
+- Then: there is one place for questions to the owner. The row "What only the owner knows" with its five buttons (Really on offer?, Bedroom side, Pets allowed?, See it, Heating works?) is gone: it does not stand beside the offered questions and the field "Ask the owner". In its place stands one section with the title "Only the owner knows", and its parts stand in this order. One: what is already answered, one line each, with who said it and the day. Two: at most three offered questions, each with its line why (BH-283, BH-243); a tap opens the card of F (BH-325). Three: the field "Ask the owner", only where the owner has an agent (BH-311). Four: "Can I register here?" (BH-314). Five: every other open question, in "Check at the viewing" (BH-275). After these, on every flat: the place for a pasted reply, then the one closed fold "I have a code from the owner" (BH-319), and last "See it" where the owner has a window of its own (BH-327). A part with nothing in it is not shown, and leaves no empty place. On a flat whose owner has no agent parts two and three are not there: the section says its one sentence first, and the offered questions are the first entries of the list. That view keeps the order of part I: the sentence, what is already answered, the list, the place for a pasted reply, "Can I register here?", the fold (BH-319). An open question is never a button of its own, dashed or greyed out, and no line under it says "ask owner", "by message" or a person's name. The line "Solid buttons show. Dashed ones ..." stands on no flat, in either of its two forms. The nine tiles about the city's data (BH-084) stand before the section. The section looks like picture 04: answered lines with a check, open ones with an empty ring, one line why. Nothing that can be asked today is lost: a question that had a button is an offered question, an entry of the list that the visitor can type into "Ask the owner", or the last step. "Really on offer?" alone keeps a button, offered or answered, on every flat: a tap opens the page's own check of the listing, as today (the warning, the signs, the missing floors of BH-034), and that sends nothing. On a flat whose owner has an agent the card of F stands open in that panel, under the signs, in the place of today's button "Ask the owner". On a flat with a hard warning sign the button keeps today's red look and its words (BH-243). A line of what is already answered keeps the marks of today's answered button, and a tap opens the answer in full, as today: the reply or the rule quoted, with its source and day. An answer that says no is never shown in the green of a yes. A flat that has only an address has no listing and no known owner: it keeps its five buttons with "needs the listing" under each, and their answers of today (D-015), under the new title and without the line. "Can I register here?" stands there too, after the five buttons (BH-314)
+- Observable: the HTML of `flatView`, of `section#owner-knows`, which `ownerView` of `js/ui/views/owner.js` makes. For WS-101, in this order: `h3` with "Only the owner knows" and the amber bird of today; `ul#owner-said` with one `li` for the bedroom side, which holds "Yard side", "Lindenhof Homes" and "30 Dec"; `ol#offered` with three `li data-offered`; `form#ask-owner`; `#register-here`; `section#viewing-check`; the field for a pasted reply; `details.card-code` without `open`; `#see-it`. With nothing answered there is no `#owner-said`. An offered question stands in no entry of `section#viewing-check`, and an answered one in neither. For WS-101, WS-103 and the flat with only an address the page holds none of "What only the owner knows", "Solid buttons show" and "Dashed ones", and "Only the owner knows" stands once. For WS-101 and WS-103 the section holds no `button` with the class `q` other than the one with `data-id="genuine"`, and no `em` whose words are "ask owner", "by message" or "Frau Weber". The nine tiles of BH-084 stand before the section. Each line of `#owner-said` holds one mark `i.mark.check`; each `li data-offered` and each entry of `section#viewing-check` holds one mark `i.mark.ring`, and each `li data-offered` exactly one line why. The button of "Really on offer?" has `data-action="offer"`, `data-id="genuine"`, the class `tile`, the class `q` while it is open, its question in `b` and its why in `em`; for WS-102 also the class `bad`, "Doesn't fit. 3 odd things" in `em`, and the warning in its `aria-label`. After a press on it for WS-102 the panel shows the warning before the signs, the row of the floors first, and then the card of BH-325 (`p.exact`) and no button "Ask the owner". A line of `#owner-said` is one `button` with the classes `tile a`, `data-action="ask"` and the question's `data-id`, the answer in `b` in today's words ("Yard side", "Pets: no", "Heating: yes") and who and the day in `em`; with an answer that says no it also has the class `refused`. For the flat with only an address: five buttons with "needs the listing", then `#register-here` (BH-314), no `#offered`, no `form#ask-owner`, no `#see-it`. A name from a listing that holds `<b>Max</b>` leaves no `<b>Max` in the section. The tests are in `sites/flatwing/flows/bh_326_owner_section.test.mjs`: "BH-326 one section Only the owner knows holds its parts in his order", "BH-326 the row of five buttons and the line Solid buttons show are gone, and the nine buttons stay", "BH-326 what is already answered is one line with who said it and the day", "BH-326 Really on offer? opens the page's own check, with the card of F in it" and "BH-326 a flat with only an address keeps its five buttons and has no line under them"
 - Hero: no
 - Status: waiting
 - Source: Quân's ruling G of 31 December 2026 on pull request 84, "One place for questions to the owner" (D-101; verbatim in `ANSWERS-3.md`, last block); the title is his: "It becomes one section, "Only the owner knows""; a flat whose owner has no agent: his ruling I of the same day (D-094)
+- Changed: 1 January 2027, items a and d, was: "The row of nine buttons about the city's data stays as it is (BH-084)", and no mark at a line (D-122). The order of the parts is not changed
 
 ## BH-327 "See it" is the last step: booking a viewing in the owner's own window
 
@@ -2334,3 +2350,253 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: waiting
 - Source: Quân's ruling of 31 December 2026 on the open cells of the expected table (`ANSWERS-3.md`, about 12:10), point 3: "On WS-101 this claim is one of the offered questions, and it starts the chain to Spree Heat." (D-114)
+
+## BH-350 Three tiles in a row, and the opened answer in view
+
+- Given: a flat open in real Chrome at 320x568, 390x844 and 1280x800
+- When: the page is looked at, and one tile of each of the three rows is tapped
+- Then: three in a row, no sideways scrolling, at every size. The opened answer stands directly under the row of its tile and scrolls fully into view above the ask box
+- Observable: a browser test. The nine tiles stand in three rows of three. Neither the page nor the sheet scrolls sideways: `scrollWidth` is not more than `clientWidth`. After a tap, once the scrolling has ended, the panel's top is not above the visible top of the sheet and its bottom not below the top of the ask box; a panel that is higher than that room stands with its top at the top of the room
+- Hero: no
+- Status: browser
+- Source: Quân's order of 1 January 2027, part 1, item a (D-122; verbatim in `ANSWERS-6.md`); pictures 01 and 03
+
+## BH-351 A tile, its panel and its capsule show the same number
+
+- Given: the three samples and one added flat with the city's figures, and each of the nine questions
+- When: the tile, the open panel and the capsule of that question are shown
+- Then: a tile, its panel and its capsule show the same number. One function gives the figure of a question and all three take it from there: none works it out again, and none rounds it in another way. The words around the number may differ ("About", "a month, all in", "Berlin"); the number does not. Night noise: all three show the figure outside the bedroom where its side is known, and the same two figures where it is not. Rooms has no panel with a number: its tile and its capsule show the rooms of the plan, and "Add plan" without one
+- Observable: for each flat and each question: the value in `b` of the tile (BH-084), the big line of `capsuleView(flat, panel, plan, no3d)` and the heading of the panel (`cityPanel(flat, id)`, for Cost also `rentPanel`) hold the same figure, digit for digit. For WS-101 that is "1,318 €" for Cost and "2.4×" for Safety. A figure that is not there reads the same in all three ("No figure", "Looking up")
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item b (D-122; verbatim in `ANSWERS-6.md`); pictures 01, 03 and 50
+
+## BH-352 Safety shows the figure of D-038, not street robbery
+
+- Given: the three samples, whose police areas have 7,639 (WS-101, Nördliche Luisenstadt), 1,494 (WS-102, Karlshorst) and 3,333 (WS-103, Marzahn-Mitte) Kieztaten per 100,000 residents against Berlin's 3,174 in 2025 (`data/baked/crime.json`); and areas at 0.74, 0.75, 0.90, 1.10, 1.25 and 1.26 times Berlin's rate
+- When: the Safety tile, its panel, its capsule and the assistant's line are shown
+- Then: Safety takes the figure of D-038 (about 2.4, 1.05 and 0.5 on the samples), not street robbery: the area's Kieztaten per 100,000 residents divided by Berlin's, latest year. It is written with one decimal, and with two decimals from 0.90 to 1.10. Its words are "Below average" under 0.75, "About average" from 0.75 to 1.25 and "Above average" over 1.25. The tile shows the figure. The assistant gives the figure the tile shows (BH-076). Street robbery stays a detail row of the panel and the basis of the wish "Safe late at night" (D-032); it is the figure of no tile, no capsule and no heading
+- Observable: `safetyOf(flat)` in `js/ui/views/panels/safety.js` gives `{ times, text, word }`, or null without a figure: for the samples the `text` is "2.4×", "0.5×" and "1.05×"; 0.74 gives "Below average", 0.75 and 1.25 "About average", 1.26 "Above average"; 0.90 gives "0.90×" and 1.10 "1.10×". The Safety tile of WS-101 holds "2.4×" and not "6.3"; its capsule holds "2.4×" and not "street robbery"; the panel still holds the row of street robbery beside Berlin's. The samples of `js/flats.js` hold the Kieztaten of their area and of Berlin, as an added flat gets them from `data/baked/crime.json`
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item b and k (D-122, D-126; D-032, D-038; verbatim in `ANSWERS-6.md`)
+
+## BH-353 Amber only where a real limit is passed
+
+- Given: the three samples; a flat whose rent the rent check puts above the official range for certain, one where that depends on the year built, and one inside the range
+- When: the tiles, the open panel and the capsule are shown
+- Then: amber only where a real limit is passed: rent above the official range, safety above average. On a tile, in its panel and on its capsule amber marks these two and nothing else. Cost is amber only when the rent check says for certain that the asked rent is above the official range; a flat with a hard warning sign says its warning instead and has no amber. Safety is amber only when its figure is over 1.25 (BH-352). A part of a picture that passes no limit is never amber: the slices of the cost donut and the bars keep their neutral colours. Red stays for scam warnings alone (D-042)
+- Observable: the HTML of `flatView`: the tile has the attribute `data-over` in exactly these two cases, and no other tile ever has it. The Safety tile of WS-101 has it, those of WS-102 and WS-103 do not. The Cost tile of WS-101 has it: its rent is above the range in every case. Those of WS-102 and WS-103, whose rents are inside the range, do not, and neither does the tile of a flat whose rent is above the range only for some years built. The panel's heading and `capsuleView` carry the same mark in the same cases. Not looked at by this test: the colour itself
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item b (D-122; verbatim in `ANSWERS-6.md`)
+
+## BH-354 The order of the flat page
+
+- Given: the samples WS-101, WS-102 and WS-103, each open
+- When: the flat page is shown
+- Then: order of the flat page: tabs, headline, what the listing says (BH-355), the nine tiles (BH-084), "Only the owner knows" (BH-326), the rest as today. A scam flat shows its white warning card first (BH-356). The lines under the headline (the address; size, floor and cost; the rent check's source) stay with it. "What the city knows" and its lines stay after the tiles and before "Only the owner knows", and the end of the page is the one of BH-373
+- Observable: the HTML of `flatView(state)`: `nav.tabs`, `h2`, `section#listing-says`, the group of the tiles, `<h3>What the city knows`, `section#owner-knows` and the button with `data-action="remove"` stand in this order. A flat without claims has no `section#listing-says`, and the rest keeps its order
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item c (D-122; verbatim in `ANSWERS-6.md`); picture 01
+
+## BH-355 "What the listing says"
+
+- Given: WS-101 with its six checked claims as the expected table holds them (the rent and the year differ, the size and the heating say "ask", two fit); a flat whose claims all fit; WS-102
+- When: the flat page is shown
+- Then: "What the listing says" shows the claims that differ or need a look first, each with its exact words and its action at the right, and folds the ones that fit into one line such as "2 more lines fit". A claim needs a look when its result is "differs", "ask", "too early" or "not allowed"; the ones that differ stand first. A rent claim keeps the page's words of BH-242 and is never "fits" or "differs" on the page: it needs a look when it is "above the official range" or "depends on the year built". The action is the one the contract gives that claim, and a claim without one has none: "Clear this up" (BH-285), or the question itself on a flat whose owner has no agent (BH-321), and "Is this rent normal?" at a rent (BH-315). The fold is closed and counts its lines: "1 more line fits", "2 more lines fit"; when every line fits, "3 lines of the listing fit". On a flat with a hard warning sign, and on one that must not be praised (BH-226), the fold has no green sign (BH-281). "Too early to ask" (BH-286) stays as it is
+- Observable: `claimsView(flat)` in `js/ui/views/claims.js` gives `section#listing-says`. For WS-101: four entries `li[data-result]` outside the fold, the two with "differs" first, each with the claim's quote letter for letter; the year's entry ends with a button "Clear this up", the rent's with "Is this rent normal?", and the rent's entry holds "above the official range" and not "differs"; then one `details.fits` without `open`, whose `summary` is "2 more lines fit" and which holds the two quotes. With three claims that all fit: no entry outside the fold and the `summary` "3 lines of the listing fit". For WS-102 the fold has no `data-tone="good"`
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item c (D-122; verbatim in `ANSWERS-6.md`); picture 01
+
+## BH-356 A scam flat shows its white warning card first
+
+- Given: WS-102, which has a hard warning sign, with no question open and with each question open; and WS-101
+- When: the flat page is shown
+- Then: a scam flat shows its white warning card first (D-043): a white card with one red label "Warning signs of a scam", then in big black words "Don't pay. Don't send your ID.", then the reasons. It shows as soon as the flat opens and stays at the top of every panel. Nothing on it is green. The headline of the flat follows it, as today. Its buttons: BH-368
+- Observable: the HTML of `flatView` for WS-102: directly after `nav.tabs` stands `section#scam-card`. It holds "Warning signs of a scam", then "Don't pay. Don't send your ID.", then one entry for each hard sign that `checkFlat(flat)` gives, and no `data-tone="good"`. It stands before the `h2`, before `section#listing-says` and before the tiles, with every value of `state.panel`. The page of WS-101 has no `#scam-card`. Not looked at by this test: that the card stays in view while a panel is read
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item c and k (D-122, D-126; D-043; verbatim in `ANSWERS-6.md`); picture 45
+
+## BH-357 The line of steps while an owner's agent is asked
+
+- Given: a request to Lindenhof's agent after the visitor's yes (F2, F3 or step 1 of F5): while it waits, when it is answered, answered with `onward` by Spree Heat, and not answered in time
+- When: the waiting card is shown in each state
+- Then: a line of steps shows who is asked now: Flatwing, Lindenhof, City data. Spree Heat joins it only when the answer arrives. Steps that run at the same time stand in one frame. "Stop waiting" is always there while the page waits (BH-358). "City data" stands in the line where code holds the answer against the city's data (F3). A step that is done has a check. After no answer the line ends at Lindenhof, marked as not answered, and the flat shows the view of BH-322
+- Observable: `waitingView(wait)` in `js/ui/views/waiting.js`, for `wait = { by, state, steps }`, with `state` "asking", "answered" or "silent" and `steps` a list of names, where a list inside the list is a set of steps that run at the same time. It gives one `ol.steps` with one `li[data-step]` for each name, in order: "done" for Flatwing, then "now", "next", "done" or "silent". While asking F3: Flatwing, Lindenhof ("now"), City data ("next"), and a button with `data-action="stop-waiting"` and the words "Stop waiting". No state but an answer with `onward` holds "Spree Heat". Two names given as one set stand inside one `li.frame`. The answered and the silent state have no "Stop waiting"
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item g (D-124; verbatim in `ANSWERS-6.md`); pictures 11 and 21
+
+## BH-358 "Stop waiting" ends the wait
+
+- Given: the running page (`js/ui/dom.js` on a stand-in document, `visit` of `flows/bh_26_page.mjs`), with WS-101 open and a stand-in for Lindenhof's site that answers late
+- When: "Send it" is pressed, then "Stop waiting", and then the late answer arrives
+- Then: "Stop waiting" is always there. A press ends the wait at once: the waiting card goes, the late answer is not shown and changes nothing, and nothing is asked again by itself. The page does not say "Nothing was sent", because the request was sent, and not "Lindenhof did not answer." (BH-322), because the visitor stopped. The question stays open where it was and can be asked again
+- Observable: on the page: after "Stop waiting" the page holds no waiting card, none of "Nothing was sent" and "did not answer", and the flat has no `silent`; after the stand-in answers, the page is the same. `askOwner`, `replyOwner` and `clearUp` take the option `signal`, an `AbortSignal`: once it aborts the call gives `{ stopped: true }` (for `clearUp` the state, unchanged) and drops a later answer (contract "Owner agent's answer")
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item g (D-124; verbatim in `ANSWERS-6.md`); picture 11
+
+## BH-359 The edge of the waiting card is a real clock
+
+- Given: real Chrome, WS-101, a stand-in for Lindenhof that answers after 3 seconds and one that never answers; and the same with reduced motion
+- When: "Send it" is pressed and the card waits
+- Then: the edge of the card is a real clock: full after the 10 seconds of BH-013. When the answer comes it closes at once, turns green and fades. Nothing moves longer than 5 seconds except the clock. With reduced motion nothing moves
+- Observable: a browser test. The clock on the card's edge is one animation whose length is `OWNER_WAIT_MS`, and it is full when that time is over. At the answer the edge is closed within 100 ms, green, and gone within 5 seconds. Five seconds after a state began, `document.getAnimations()` holds no running animation but the clock. With `prefers-reduced-motion: reduce` it holds no running animation at any time, and the card still says who is asked
+- Hero: no
+- Status: browser
+- Source: Quân's order of 1 January 2027, part 1, item g (D-124; verbatim in `ANSWERS-6.md`); pictures 11 and 21
+
+## BH-360 For a year, the block's houses stand as small houses
+
+- Given: F3 on WS-101 for the claim "Erbaut: 1925": the city's count of the block has 50 houses (40 until 1900, 6 from 1901 to 1910, 4 from 1951 to 1960), and Lindenhof's statement says 1895. And a claim of another kind
+- When: the two statements are shown (BH-285)
+- Then: for a year the block's houses stand as small houses, the ones that fit are green. Green means "the city's data fits this statement", never "trusted". There is one small house for each house of the city's count. Green are the houses of the class of years that holds the year of the statement which the data fits (BH-312); when the data fits neither statement, none is green. A claim of another kind has no small houses
+- Observable: the view of the two statements, for the year claim of WS-101 with the city's count and the answer 1895: 50 elements `i.house`, 40 of them with the class `fits`; the line beside them names the count and its source with its date; the view does not hold the word "trusted". With the listing's 1925 alone no house has `fits`. For a heating claim the view holds no `i.house`
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item g (D-124; verbatim in `ANSWERS-6.md`); picture 12
+
+## BH-361 The capsule while an owner's agent is asked
+
+- Given: WS-101 while a request to Lindenhof's agent waits, and after its answer came and was not read yet; WS-102, which has a hard warning sign
+- When: the capsule is shown
+- Then: while it waits the capsule says "Asking Lindenhof" and "You can look around". Then "Lindenhof answered" and "Tap to read". The name is the owner's, as in "Lindenhof did not answer." (BH-322). After no answer, after "Stop waiting" and once the answer was read, the capsule shows the open question again (BH-086). A flat with a hard warning sign keeps its own capsule (BH-087)
+- Observable: `capsuleView(flat, panel, plan, no3d, wait)` in `js/ui/views/capsule.js`: with `wait = { by: "Lindenhof", state: "asking" }` the big line is "Asking Lindenhof" and the small one "You can look around"; with the state "answered" they are "Lindenhof answered" and "Tap to read"; without `wait` the capsule is the one of the question. For WS-102 it is "Don't pay." and "Don't send your ID." with any `wait`
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item h (D-124; verbatim in `ANSWERS-6.md`); pictures 19 and 20
+
+## BH-362 The sheet stays folded while it waits
+
+- Given: a phone held upright in real Chrome, WS-101, a request sent to a stand-in for Lindenhof, and the sheet drawn down to the capsule; an answer that brings a question back (BH-284)
+- When: the page waits, the answer comes, and the capsule is tapped
+- Then: the sheet is folded while it waits: the capsule says "Asking Lindenhof" and "You can look around", and the clock goes on along its edge. Then "Lindenhof answered" and "Tap to read". The sheet never opens by itself: it stays at the low stop when the answer comes, also when the answer brings a card. A tap opens the sheet with the answer. The page does not fold the sheet by itself either: the visitor folds it
+- Observable: a browser test. With the sheet at the low stop while the page waits: the capsule holds the two lines of BH-361 and the clock's animation of BH-359 runs on the capsule's edge with the time that is left. When the answer comes the sheet is still at the low stop one second later and the capsule holds "Lindenhof answered". After a tap on the capsule the sheet is at the middle stop and shows the answer
+- Hero: no
+- Status: browser
+- Source: Quân's order of 1 January 2027, part 1, item h (D-124; verbatim in `ANSWERS-6.md`); pictures 19 and 20
+
+## BH-363 The copied-listing warning is checked when a flat opens
+
+- Given: the running page (`js/ui/dom.js` on a stand-in document, `visit` of `flows/bh_26_page.mjs`), with two rows in the box; the text of the second holds the code of an answer card that belongs to another listing (BH-029, BH-032). Search opened the first flat
+- When: the second flat is opened by its tab, closed and opened again
+- Then: BH-032, the copied-listing warning: it is checked when a flat opens, so it shows for every flat, not only for the first one. The check is the one that today runs for the flat that opens right after Search or "+ Add": a code in the flat's own listing text brings the card that asks the answers site, and nothing is sent before "Send it" (BH-029). After the answer the flat says "This code belongs to another listing. The text may be copied" (BH-032). A flat is asked about once while the page is open: after a yes or a no its card does not come again when the flat is opened again. A code is never read out of a link, as today
+- Observable: on the page: when the second flat is opened by its tab, and also from a row of All flats, the consent card for the answers site shows and the stand-in for fetch got no request. After "Send it" and the answer of the stand-in the flat holds "This code belongs to another listing". A flat that is opened again brings no card. A flat without a code brings none
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item i (D-125; verbatim in `ANSWERS-6.md`)
+
+## BH-364 "Try three samples" is hidden while rows stand in the box
+
+- Given: the start page with no row, with the three rows of the samples, and after every row was removed again
+- When: it is shown
+- Then: "Try three samples" is hidden while rows stand in the box. With an empty box it is there, as BH-260 says
+- Observable: `startView(state)` in `js/ui/views/start.js`: with no row the HTML holds the button with `data-action="samples"`; with one row or more it holds neither that button nor "No listing at hand?"; after the last row was removed it holds both again
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item j (D-125; verbatim in `ANSWERS-6.md`)
+
+## BH-365 On a phone the headline stays readable over the lit building
+
+- Given: the start page in real Chrome at 390x844 and 320x568, with none, three and five rows in the box
+- When: it is shown
+- Then: on a phone the headline stays readable over the lit building. Rows in the box lift the text onto the lit house, as a status under the box does; then the night comes up behind the headline, as it does for a status today
+- Observable: a browser test: with three and with five rows the `h1` has the dark shade behind it that a status gives it today, and in a picture of the page the headline's letters stand against the ground behind them with a contrast of at least 3 to 1, the measure for large text (BH-022). The shade adds no scrolling
+- Hero: no
+- Status: browser
+- Source: Quân's order of 1 January 2027, part 1, item j (D-125; verbatim in `ANSWERS-6.md`)
+
+## BH-366 A panel is short: one number, one picture, one sentence
+
+- Given: the panels of Cost (with the rent check), Night noise, Sun, Way, Safety, Groceries, Kitas and Park, for the three samples, with every fold closed
+- When: the panel is shown inside its opened tile
+- Then: the short panels stand inside the opened tiles: one number, one picture, one sentence, at most 50 words, the rest folded, nothing lost. The full text of before, its tables, the law and the sources move into closed rows such as "Details and source" (D-042). Every panel opens at its title (D-034), and every fold can be opened by keyboard
+- Observable: `cityPanel(flat, id)` in `js/ui/views/city.js` and `rentPanel(state, flat)` in `js/ui/views/rent.js`: the words outside every `details`, counted as `flows/words.mjs` counts, are 50 at most for each panel and each sample; the panel starts with its heading; no `details` has `open`; and every figure, every table row and every source of the panel of before (`flows/fixtures/panels_before.json`) still stands in the HTML. Not looked at by this test: the picture
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item k (D-126; D-042, D-034; verbatim in `ANSWERS-6.md`); pictures 40 to 44
+
+## BH-367 What each short panel shows
+
+- Given: WS-101 with each of these panels open; a flat without a rent, one whose year built is missing, one whose bedroom side is not known, and a flat in an area below and one about average
+- When: the panel is shown with its folds closed
+- Then: as D-042 says. Rent check: the verdict, one bar with the range and the asked rent, one sentence, and "I know the year" when the year is missing; its words are those of BH-288. Night noise: the outside figure is the biggest thing, one scale with the bedroom and the street side, a window control (closed, tilted, open) that changes the figure in the room, one Listen button, "traffic only" stays visible, and both figures when the bedroom side is not known. Monthly cost: a donut of rent, service and heating, each with its amount and "from the listing" or "average", "about" while any part is an average, the rent check as one row below, and no donut without a rent. Safety: "More reported crime than average" (never "More crime") above 1.25, "Less reported crime than average" under 0.75 and "Reported crime is about average" between; three bars (all close to home, break-ins, bike theft) with a mark for Berlin, and the note on areas with many visitors. Way to centre: total time and number of changes, then one leg per line, the station names in between folded and reachable by keyboard. Red is only for scam warnings
+- Observable: the HTML of each panel outside its `details`. Rent: the words of BH-288, one bar, and the button "I know the year" only on the flat without a year. Night: the figure outside the bedroom in the heading (BH-351), three buttons for the window, one button "Listen" and "traffic only"; two figures on the flat without a known side. Cost: three rows with their amounts and "from the listing" or "average", "About" in the heading while a part is an average, one row for the rent check, and no donut on the flat without a rent. Safety: the sentence of its case, never "More crime", three rows of bars, and the figure of BH-352 at "All, close to home". Way: the total time and the changes in the heading, one line for each leg, and the stations between inside a `details`. Not looked at by this test: the map labels "This flat" and "Alexanderplatz, 13 min" and the colour of the noise columns, which are the 3D's
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item k (D-126; D-042; verbatim in `ANSWERS-6.md`); pictures 40 to 44
+
+## BH-368 A scam flat in lists, on the map, and its buttons
+
+- Given: WS-102, which has a hard warning sign and names Lindenhof Homes, a company of our list; a flat with a hard warning sign that names no company of the list; All flats with these and other flats
+- When: the flat page, All flats and the city map are shown
+- Then: as D-043 says. In lists a scam flat is a normal card with the red label "Warning signs of a scam"; on the map it is a white pin with a small red sign. Its main button is "Leave this flat"; "Check the company" stands beside it only when the named company is on our list. The page never suggests writing to that person (D-034). Scam flats are never ranked: such a flat has no rank, is never compared, and is not one of the flats that can go (BH-370). "Leave this flat" does what "Remove this flat" does, with its "Undo" (BH-373); "Check the company" opens the page's own check with the card that asks the company (BH-326)
+- Observable: the HTML of `flatView` for WS-102: `#scam-card` (BH-356) is followed by a button "Leave this flat" with `data-action="remove"` and a button "Check the company" with `data-action="offer"`; the flat without a listed company has the first button alone; neither page holds a German message or a text to copy. The view of All flats: the card of WS-102 holds "Warning signs of a scam", no rank and no "Keep"; it is in no row of BH-370 and in no column of BH-372. The pin of `js/ui/views/citymap.js` for WS-102 has the class of the white pin with the red sign
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item k (D-126; D-043, D-034; verbatim in `ANSWERS-6.md`); pictures 45 and 30
+
+## BH-369 All flats is the city map with every flat
+
+- Given: All flats with the three samples, with two flats in one house, and with none
+- When: All flats is shown
+- Then: as D-034 and D-044 say. "All flats" shows a map of Berlin with every flat as a pin with its name, and a tap flies down to the flat (BH-374). Flats in one house share one pin ("2 flats") and one card with the shared facts once and then rent, size, floor, sun and noise side for each. All flats has one question box, at the bottom, with the ready questions as chips; the form "One question for all flats" inside the page goes. `js/compare.js` and `js/ui/views/citymap.js` are connected to the page. All flats is always night (BH-088). "Start over" (BH-276) and the line about what the device keeps (BH-061, BH-064) stay at its end
+- Observable: the HTML of the view of All flats (`listView` of `js/ui/views/list.js`): it holds the map of `citymap.js` with one pin for each house, each with the flat's name and `data-action="open"`; two flats of one house give one pin with "2 flats" and one card that holds the address once and two lines with rent, size and floor; the page holds no `form` for a question besides the bottom box, and the ready questions are buttons beside that box. `js/ui/dom.js` or a view that it loads imports `compare.js` and `citymap.js`
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item k (D-126; D-034, D-044; verbatim in `ANSWERS-6.md`); pictures 30 and 34
+
+## BH-370 All flats: what can go and why
+
+- Given: more than three flats of the visitor, for which `compare()` of `js/compare.js` says that some can go: one that the owner's agent says is let, one over the visitor's own rent limit, and one that another flat beats on everything that counts; and a flat with a figure missing
+- When: All flats is shown, "Keep" is pressed at one row, then the floating button, then "Undo"
+- Then: as D-044 says: what can go and why, each with its evidence, "Keep" and "Undo". The page suggests with evidence and the visitor decides. "N of your M flats can go", each row with one reason that can be checked (the owner's agent says it is let, over the visitor's own limit, or another flat is better on everything that counts); a tap shows both flats side by side with what speaks for the one that would go; each row has "Keep". Nothing is set aside until the visitor presses the floating button; then "N set aside" and "Undo", the list stays open, and each flat can be brought back alone. The rules are those of `compare()`, which has its own tests (`tests/compare.test.mjs`): a flat loses only if it loses even in its best case; a missing figure never sets a flat aside ("not enough known"); small differences are "about the same"; equal flats share a rank. A scam flat is never one of the N (BH-368)
+- Observable: the HTML of the view of All flats and the page's state: the heading holds the numbers that `compare()` gives; each row holds the flat's name, one reason and a button "Keep"; a row whose reason is another flat opens the two side by side. Before the floating button is pressed no flat is set aside in the state. After it: "N set aside", a button "Undo", and one button for each flat that brings it back alone. After "Keep" the flat is in no row and N is one less. The flat with a missing figure is in no row
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item k (D-126; D-044; verbatim in `ANSWERS-6.md`); pictures 30 and 31
+
+## BH-371 All flats: one question that can decide
+
+- Given: more than three flats left, with one open question that `compare()` gives as able to remove a flat; and more than three flats with no such question
+- When: All flats is shown
+- Then: as D-044 says: still more than 3 and one question can remove a flat: that one question with two buttons of equal weight, "Compare now" always there, and with no useful question left, compare. The question is one that `compare()` gives: the page makes up none
+- Observable: the HTML of the view of All flats: with such a question it holds the question once, two buttons with the same class, and a button "Compare now"; with none it shows the comparison of BH-372. The page holds no question that `compare()` did not give
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item k (D-126; D-044; verbatim in `ANSWERS-6.md`); picture 32
+
+## BH-372 All flats: compare up to three
+
+- Given: two and three flats of the visitor; no wish chosen yet, and then a rent limit entered
+- When: All flats is shown
+- Then: as D-044 says. Up to 3 flats: side by side, only what differs, and "See X first" with one line for and one against. Under the title one line ("Cost, night noise, sun, way. No rent limit. Change") where the visitor picks what matters and may enter a rent limit, which the page passes to `rank()`; the page never says "you picked" before the visitor chose. With 3 flats or fewer an open question is one quiet row
+- Observable: the HTML of the view of All flats with three flats: one column for each flat; a row whose values are the same for all three is not there; the heading holds "See" and the name of the flat that `compare()` puts first, with one line "For it" and one "Against it". The line under the title names the four and "No rent limit" and holds the button "Change"; before a choice the page does not hold "you picked". After a limit was entered, `rank()` got it
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item k (D-126; D-044; verbatim in `ANSWERS-6.md`); pictures 33 and 35
+
+## BH-373 The end of the flat page
+
+- Given: a flat of the visitor and a sample, each open
+- When: the end of its page is shown, "Remove this flat" is pressed, and then "Undo"
+- Then: as D-045 says: below "Only the owner knows" stand two filled buttons with icons, "Remove this flat" and "Samples". Remove is not red and offers "Undo". "Samples" opens the note about the samples that stands there today
+- Observable: the HTML of `flatView`: after `section#owner-knows` come a button with `data-action="remove"` and the words "Remove this flat" and a control "Samples", both with the class of a filled button and each with one icon; the first has no class of a warning. After the press the page offers "Undo", and Undo brings the flat back
+- Hero: no
+- Status: waiting
+- Source: Quân's order of 1 January 2027, part 1, item k (D-126; D-045, D-047; verbatim in `ANSWERS-6.md`); picture 46
+
+## BH-374 All flats and the flat page in real Chrome
+
+- Given: real Chrome at 390x844 and 1280x800, with nine flats, one of them with a long name and a long address
+- When: All flats and a flat page are shown, and a pin is tapped
+- Then: as D-034, D-044 and D-045 say. A tap on a pin flies down to the flat. The floating button of BH-370 stands clear of the bottom edge and covers no row's button. There is one way to close (the cross). Long names and addresses wrap with German hyphenation and are never cut. Map labels stay short and never cover each other. No text is under 14 px
+- Observable: a browser test: after a tap on a pin the flat page of that flat stands; no text element has a computed size under 14 px; no name or address has a cut (`text-overflow` at work, or a `scrollWidth` above its `clientWidth`); no two map labels overlap; every open panel closes with its cross
+- Hero: no
+- Status: browser
+- Source: Quân's order of 1 January 2027, part 1, item k (D-126; D-034, D-044, D-045; verbatim in `ANSWERS-6.md`); pictures 30 to 35
