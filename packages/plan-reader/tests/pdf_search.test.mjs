@@ -6,12 +6,18 @@ import { drawingPdf } from "./bh_300_pdf.mjs";
 
 const two = () => drawingPdf([{ drawing: true }, { drawing: true }]);
 
-// the caller never answers before the deadline: a clock that stops during onPicture would never end this
+// The test moves the clock, so a slow start of the worker is not part of the deadline. The caller is still in onPicture
+// when the deadline passes: a clock that stops during onPicture would never end this.
 for (const [name, late] of [["true", (yes) => yes(true)], ["a throw", (yes, no) => no(new Error("late"))]]) {
-  test("the deadline counts the time in onPicture, and " + name + " after it changes nothing", { timeout: 20000 }, async () => {
-    let answer;
-    const got = await readPdf(two(), { deadline: 3000, onPicture: () => new Promise((yes, no) => { answer = () => late(yes, no); }) });
+  test("the deadline counts the time in onPicture, and " + name + " after it changes nothing", { timeout: 30000 }, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let answer, asked;
+    const inPicture = new Promise((done) => { asked = done; });
+    const reading = readPdf(two(), { deadline: 3000, onPicture: () => new Promise((yes, no) => { answer = () => late(yes, no); asked(); }) });
+    await Promise.race([inPicture, reading]);
     assert.ok(answer, "no picture before the deadline");
+    t.mock.timers.tick(3000);
+    const got = await reading;
     assert.equal(got.no, null);
     assert.deepEqual(got.pages.map((p) => p.no), [null, "took too long"]);
     const before = structuredClone(got);
@@ -62,4 +68,6 @@ test("a drawing inside a form is drawn where the form's matrix puts it, and the 
   assert.ok(dark(300, 650), "the drawing inside the form is missing");
   assert.ok(dark(300, 150), "the drawing after the form is missing");
   assert.ok(!dark(300, 480), "the text or a misplaced drawing is in the picture");
+  // along the middle of the first text line, which starts at x 60 on the baseline 460
+  assert.ok(!Array.from({ length: 300 }, (_, i) => 60 + i / 2).some((x) => dark(x, 463)), "the text is in the picture");
 });
