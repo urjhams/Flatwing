@@ -86,6 +86,8 @@ export function mountSheet($, moved) {
     letGo();
     set(at);
     follow(event.currentTarget);
+    // No ring after a finger or a mouse (capsule.css). Chrome would draw one if a key was the last input before the drag.
+    if (capsule && STOPS[stopNow()].name === "low") capsule.dataset.quiet = "";
   };
   const keys = (event) => {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
@@ -100,6 +102,8 @@ export function mountSheet($, moved) {
     handle.addEventListener("pointercancel", letGo);
     handle.addEventListener("keydown", keys);
   }
+  // The next key on the capsule, or leaving it, brings the keyboard's ring back.
+  for (const type of ["keydown", "blur"]) capsule?.addEventListener(type, () => delete capsule.dataset.quiet);
   grab.addEventListener("click", (event) => {
     if (event.detail && dragged) return; // the end of a drag, not a tap
     set(stopNow() === MIDDLE ? STOPS.length - 1 : MIDDLE); // a tap: full, and from anywhere else the middle

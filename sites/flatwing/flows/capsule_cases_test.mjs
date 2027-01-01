@@ -445,6 +445,8 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
     await sleep(900);
   };
   const atMiddle = async (said) => assert.ok(Math.abs((await page.sheet()).top - middle.top) <= 3 && !(await page.capsule()), said + ": the middle");
+  // The keyboard was the last way of input (a flat opened with it): the finger that follows still draws no ring.
+  for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   for (const [way, what] of [["drag", "#grab"], ["flick again", "#capsule"]]) {
     await drag(843, what);
     assert.ok(await page.capsule(), way + ": the capsule");
