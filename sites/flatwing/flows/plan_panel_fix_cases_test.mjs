@@ -40,7 +40,7 @@ const sample = async (page, id = "kreuzberg") => page.sample(id, 700);
 async function added(page) {
   await page.run(() => { const box = document.querySelector("#q"); box.value = "Cozy flat in a quiet street, 900 € warm, 3rd floor"; box.form.requestSubmit(); });
   await page.until(() => Boolean(document.querySelector('[data-action="open"][data-id="added-1"]') && document.querySelector('#pages [data-action="panel"]')));
-  await sleep(700);
+  await page.still(700);
 }
 const rooms = async (page) => {
   await page.click(act("panel", "rooms"));
@@ -55,7 +55,7 @@ async function readPlan(page) {
   await page.click(".ps-kinds button");
   await page.click("#planstep .ps-big.a"); // "Read the plan"
   await page.until(() => Boolean(window.view.find('#pages .edge [data-action="street"]')), 90_000);
-  await sleep(700);
+  await page.still(700);
 }
 
 /* ---- what the visitor sees ---- */
@@ -211,6 +211,7 @@ describe("no two kinds of block of any panel can touch, and no gap is doubled", 
     const page = await visit(390);
     await sample(page);
     await page.click(act("panel", "rooms"));
+    await sleep(700); // fixed: the assertion is that nothing happens
     assert.equal(await page.run(() => window.view.seen(document.querySelector("#planstep"))), false);
   });
 });
@@ -311,7 +312,7 @@ describe("there is one drawing of the ×", () => {
 /* ---- 3. Escape ---- */
 async function escape(page) {
   for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
-  await sleep(700);
+  await page.still(700);
 }
 const focus = (page, selector) => page.run((selector) => { const e = window.view.find(selector); e?.focus(); return Boolean(e) && document.activeElement === e; }, selector);
 const holds = (page, selector) => page.run((selector) => Boolean(document.activeElement?.matches(selector)), selector);
@@ -400,6 +401,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
     await page.click(act("list"), { scroll: null });
     await page.click(act("all", "pets"));
     await page.click(`#asked ${act("all-decline")}`);
+    await sleep(700); // fixed: the assertion is that nothing happens
     assert.ok(await page.run(() => Boolean(window.view.find("#asked"))), "premise: the panel stays after the no");
     await focus(page, "#asked header .x");
     await escape(page);
@@ -422,7 +424,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
           await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
         }
         await page.until(() => Boolean(window.view.find("#asked")));
-        await sleep(700);
+        await page.still(700);
         // An offered question brings its consent card, where Escape does nothing: the card is refused first.
         while (await page.run(() => Boolean(window.view.find('#asked [data-action="all-decline"]')))) await page.click('#asked [data-action="all-decline"]');
         await focus(page, "#asked header .x");
@@ -450,7 +452,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
     const page = await visit(390);
     await page.run(() => { location.hash = "#card=FW-7K2M"; });
     await page.until(() => Boolean(window.view.find('.pan [data-action="card-decline"]')));
-    await sleep(700);
+    await page.still(700);
     await page.click(act("card-decline"));
     await focus(page, ".pan header .x");
     await escape(page);
@@ -473,11 +475,11 @@ describe("the assistant's panel gives the focus back to the question box", () =>
         await focus(page, "#q");
         await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
         await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-        await sleep(700);
+        await page.still(700);
       }
     }
     await page.until(() => Boolean(window.view.find("#assistant")), 60_000);
-    await sleep(700);
+    await page.still(700);
   }
   const shuts = {
     "Escape from its ×": async (page) => { assert.ok(await focus(page, "#assistant header .x")); await escape(page); },
@@ -505,7 +507,7 @@ describe("the assistant's panel gives the focus back to the question box", () =>
       const { x, y } = await page.run(() => { const r = window.view.find("#assistant header .x").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
       await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await sleep(700);
+      await page.still(700);
     },
   };
   // BH-014
@@ -531,7 +533,7 @@ describe("the assistant's panel gives the focus back to the question box", () =>
       assert.ok(await focus(page, "#assistant header .x"));
       await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key === " " ? "Space" : key, windowsVirtualKeyCode: code, text });
       await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key === " " ? "Space" : key, windowsVirtualKeyCode: code });
-      await sleep(700);
+      await page.still(700);
       assert.ok(await holds(page, "#q"), `the focus is on the question box, not on ${await held(page)}`);
     });
   }
@@ -576,6 +578,7 @@ describe("Escape keeps what it does today", () => {
       await focus(page, "#q");
       await page.run((typed) => { document.querySelector("#q").value = typed; }, typed);
       await escape(page);
+      await sleep(700); // fixed: the assertion is that nothing happens
       assert.deepEqual(await panels(page), ["Monthly cost"]);
       assert.equal(await page.run(() => document.querySelector("#q").value), typed);
       assert.ok(await holds(page, "#q"));
@@ -590,6 +593,7 @@ describe("Escape keeps what it does today", () => {
       await focus(page, ".pan [data-plan-size]");
       await page.send("Input.insertText", { text: typed });
       await escape(page);
+      await sleep(700); // fixed: the assertion is that nothing happens
       assert.deepEqual(await panels(page), ["Floor plan"]);
       assert.equal(await page.run(() => document.querySelector("[data-plan-size]").value), typed);
       assert.ok(await holds(page, "[data-plan-size]"));
@@ -605,6 +609,7 @@ describe("Escape keeps what it does today", () => {
     await focus(page, "#reply");
     await page.send("Input.insertText", { text: "Yes, a small cat is fine." });
     await escape(page);
+    await sleep(700); // fixed: the assertion is that nothing happens
     assert.equal((await panels(page)).length, 1);
     assert.equal(await page.run(() => document.querySelector("#reply").value), "Yes, a small cat is fine.");
   });
@@ -624,6 +629,7 @@ describe("Escape keeps what it does today", () => {
       else assert.ok(await holds(page, "[data-card]"), "premise");
       const sent = page.outside.length;
       await escape(page);
+      await sleep(700); // fixed: the assertion is that nothing happens
       assert.ok(await page.run(() => Boolean(window.view.find('.pan [data-action="send"]') && window.view.find('.pan [data-action="decline"]'))), "the card stays");
       assert.equal(page.outside.length, sent, "nothing is asked");
     });
@@ -635,6 +641,7 @@ describe("Escape keeps what it does today", () => {
     await page.click(act("list"), { scroll: null });
     await page.click(act("all", "pets"));
     await escape(page);
+    await sleep(700); // fixed: the assertion is that nothing happens
     assert.ok(await page.run(() => Boolean(window.view.find('#asked [data-action="all-send"]'))));
   });
   for (const typed of ["", "Karl-Marx"]) {
@@ -647,6 +654,7 @@ describe("Escape keeps what it does today", () => {
       await focus(page, "#add-text");
       if (typed) await page.send("Input.insertText", { text: typed });
       await escape(page);
+      await sleep(700); // fixed: the assertion is that nothing happens
       assert.equal(await page.run(() => Boolean(window.view.find("#pages .add"))), false);
       assert.deepEqual(await panels(page), ["Monthly cost"]);
       assert.ok(await holds(page, act("add-flat")));
@@ -661,6 +669,7 @@ describe("Escape keeps what it does today", () => {
     await focus(page, tile);
     const before = await page.run(() => document.querySelector("#pages").innerHTML);
     await escape(page);
+    await sleep(700); // fixed: the assertion is that nothing happens
     assert.equal(await page.run(() => document.querySelector("#pages").innerHTML), before);
     assert.ok(await holds(page, act("panel", "night")));
   });
@@ -710,6 +719,7 @@ describe("Escape on a card of the kit that waits in the assistant's panel", () =
           if (where) assert.ok(await focus(page, where), where);
           else await page.run(() => document.activeElement.blur());
           await escape(page);
+          await sleep(700); // fixed: the assertion is that nothing happens
           assert.deepEqual(await page.run(() => window.pressed), [], `pressed, from ${where}`);
           assert.ok(await page.run(() => Boolean(window.view.find("#assistant"))), `the panel stays, from ${where}`);
         }
@@ -850,6 +860,7 @@ describe("Escape in a panel without a ×", () => {
       assert.ok(await page.run(() => Boolean(window.view.find("#assistant header .x"))), "premise: the card's panel is on the screen");
       assert.ok(await focus(page, ".pan select"));
       await escape(page);
+      await sleep(700); // fixed: the assertion is that nothing happens
       assert.equal(await page.run(() => window.pressed), 0, "the × of the card's panel is not pressed");
       assert.ok(await holds(page, "select"), "the focus stays");
     });
