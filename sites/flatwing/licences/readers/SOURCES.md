@@ -2,11 +2,7 @@
 
 The engine is tesseract.js-core 7.0.0 (tag v7.0.0, commit acffef2b66eb44a31df297e11d905f4b39001068 of github.com/naptha/tesseract.js-core). The libraries and their commits are those its build files name: `.gitmodules` and the submodule commits, `build.sh`, `build-scripts/`, `build-with-docker.sh` (Emscripten 4.0.15) and the link list in the Tesseract fork's `CMakeLists.txt`. libc++, libc++abi and compiler-rt are not named there: they are the C++ and compiler runtime that Emscripten links into a C++ program.
 
-Each file is the upstream file, byte for byte, never edited. The URLs are GitHub's contents API, fetched with `Accept: application/vnd.github.raw+json`. For libjpeg and zlib the licence is part of the README. libjpeg and giflib come from the mirrors the build uses, not from the authors' own download pages.
-
-## Missing
-
-libtiff (https://gitlab.com/libtiff/libtiff, commit b51bb157123264e26d34c09cc673d213aea61fc7, file `LICENSE.md`) is compiled into the engine, and its licence text is not here: the network rule of the machine that fetched these files refuses gitlab.com. Until `libtiff.txt` is here, `copy-readers.mjs` publishes no file of the engine and `check_deploy.mjs` stops a folder that holds one. Add it as `libtiff.txt` with a row below, its library named `libtiff`.
+Each file is the upstream file, byte for byte, never edited. The files are kept as `.md` in the repository (libtiff.txt keeps its name) and published as `.txt`; the "File" column names the published name. The URLs are GitHub's contents API, fetched with `Accept: application/vnd.github.raw+json`. For libjpeg and zlib the licence is part of the README. libjpeg and giflib come from the mirrors the build uses, not from the authors' own download pages.
 
 ## Files
 
@@ -25,3 +21,4 @@ libtiff (https://gitlab.com/libtiff/libtiff, commit b51bb157123264e26d34c09cc673
 | libcxx.txt | libc++ | as in Emscripten tag 4.0.15 | https://api.github.com/repos/emscripten-core/emscripten/contents/system/lib/libcxx/LICENSE.TXT?ref=4.0.15 | 2026-12-28 | 539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b |
 | libcxxabi.txt | libc++abi | as in Emscripten tag 4.0.15 | https://api.github.com/repos/emscripten-core/emscripten/contents/system/lib/libcxxabi/LICENSE.TXT?ref=4.0.15 | 2026-12-28 | e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c |
 | compiler-rt.txt | compiler-rt | as in Emscripten tag 4.0.15 | https://api.github.com/repos/emscripten-core/emscripten/contents/system/lib/compiler-rt/LICENSE.TXT?ref=4.0.15 | 2026-12-28 | 1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d |
+| libtiff.txt | libtiff | the engine builds commit b51bb157123264e26d34c09cc673d213aea61fc7, but this text is not from that commit: the builder saved it by hand from the master branch (file LICENSE.md), because tools cannot fetch gitlab.com. Compared on 2027-01-01 with LICENSE.md of github.com/libsdl-org/libtiff (master): the same bytes | https://gitlab.com/libtiff/libtiff/-/blob/master/LICENSE.md | 2026-12-31 | 0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade |
