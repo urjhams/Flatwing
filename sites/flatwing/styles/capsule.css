@@ -16,12 +16,13 @@ body.night .nine>[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--rim)}
 .nine>[data-over]>b,.pan>header em[data-over],.cap-words b[data-over]{color:#9a5b00}
 .nine>[data-over] :is(.cap-rate s,.cap-donut){background:#d98200}
 body.night :is(.nine>[data-over]>b,.pan>header em[data-over],.cap-words b[data-over]),.nine>[aria-pressed=true][data-over]>b{color:var(--amber)}
-.pan>header em{font-style:normal;font-weight:700;font-size:19px;white-space:nowrap}
+.pan>header{flex-wrap:wrap}
+.pan>header em{order:1;width:100%;font-style:normal;font-weight:700;font-size:19px;white-space:nowrap}
 /* the rent check, a row of the Cost panel */
 .pan .tile.wide{width:100%;min-height:0;margin-top:12px;background:var(--fill);display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px}.tile.wide svg{grid-row:1/3;margin:0}.tile.wide :is(b,em){margin:0}
 /* as before the row: an open panel stands for the facts, the address stays. A flat with a hard sign keeps them. */
 :not([data-warn])+.lead:has(~.pan,~.nine>.pan) .sub:not(h2+.sub,.ready){display:none}
-.lead:has(~.pan,~.nine>.pan) h2{font-size:22px}
+.lead:has(~.pan,~.nine>.pan,#assistant:not([hidden])) h2{font-size:22px}
 /* only a plain summary of good facts makes room, and only on a low screen: a warning, or what to do, is never taken away */
 @media(max-height:600px){[data-plain]+.lead:has(~.pan) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media(max-height:600px){[data-plain]+.lead:has(~.nine>.pan) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* still read out, and found by its heading */

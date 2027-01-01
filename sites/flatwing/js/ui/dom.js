@@ -717,6 +717,7 @@ let leftAt = 0; // how far the screen was scrolled when the form took its place
 const ADD_FIELDS = ["add-street", "add-text"];
 
 let askedBefore = false; // a line "Asking ..." stood in the page at the last redraw
+let toldBefore = ""; // what the guide's entry said at the last redraw
 function render() {
   const shownBefore = shownAt;
   const move = slideFor(shownBefore);
@@ -829,6 +830,10 @@ function render() {
   const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
   if (asksNow && !askedBefore && stayed) reveal(".asking", { block: "nearest" });
   askedBefore = asksNow;
+  // What came of the guide's card stands far down the flat's page (BH-354): it is brought into view when it is new.
+  const told = $("pages").querySelector?.("#register-here [role=status]")?.textContent ?? "";
+  if (told && told !== toldBefore && stayed) reveal("#register-here [role=status]", { block: "nearest" });
+  toldBefore = told;
   noticeCard(shownBefore !== state.at);
   moreBelow();
 }
@@ -839,7 +844,7 @@ function moreBelow() {
   const end = open?.getBoundingClientRect?.().bottom, view = page?.getBoundingClientRect?.(), edge = view?.bottom;
   // A consent card's buttons that are whole in the page are not faded: they are the answer asked for.
   const asks = open?.querySelector?.('.ns-consent-actions, [data-action$="send"], #ask-card')?.getBoundingClientRect?.();
-  page?.classList?.toggle?.("more", end > edge + 8 && !(asks?.bottom <= edge && asks.top >= view.top));
+  page?.classList?.toggle?.("more", end > edge + 8 && !(asks?.bottom <= edge + 1 && asks.top >= view.top));
 }
 
 // The bedroom's wall, chosen by the visitor or answered by somebody else, stands in the picture while the night panel is open,
