@@ -43,6 +43,9 @@ test("BH-369 All flats is the city map with every flat as a pin, one pin for one
   const html = view();
   assert.deepEqual(pins(html).map((p) => /data-id="([^"]*)"/.exec(p.attrs)[1]).sort(), ["karlshorst", "kreuzberg", "marzahn"]);
   for (const name of ["Kreuzberg", "Karlshorst", "Marzahn"]) assert.ok(words(html).includes(name), name);
+  const pin = (id) => pins(html).find((p) => p.attrs.includes(`data-id="${id}"`))?.attrs ?? "";
+  for (const { id, rank } of compare(Object.values(samples()), { hard: ["karlshorst"] }).ranks) assert.match(pin(id), new RegExp(`aria-label="[^"]*\\brank ${rank}\\b`), id);
+  assert.match(pin("karlshorst"), /aria-label="[^"]*not ranked/);
   assert.doesNotMatch(html, /<form\b/, "the one question box is the one at the bottom");
   const { kreuzberg, karlshorst, marzahn } = samples();
   const twin = { ...copy(kreuzberg, "added-0", "Second"), address: { label: "Adalbertstraße 1", at: placeOf(kreuzberg) } };
