@@ -645,3 +645,9 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Affected lanes: check,tasks,integration
 - Commit: 524ed7ce
 - Status: active
+
+## D-122 · 2027-01-01 · A house built 2015 to 2024 (part F): when the listing's year is later than the date of the city's ages of the block (2015), the block says nothing about the house: the rent check counts with the listing's year alone and says "Counted with <year>, the year in the listing, not checked", never "the year built is not known" beside it. A listed year up to 2015 that the block does not have leaves both possible and nothing is above for certain. For a year built of 2014 or later the rent never leads the headline, the panel says first "For a new house the rent cap probably does not apply.", and no figure of the 10 percent rule is said or shown in panel, card or rentSays; the tile may say "47 € above". All rent words still come from rentVerdict(flat) in sites/flatwing/js/rent_agent.js. This is newer than D-083 and BH-330 (the city's years alone) and than BH-057 where it shows the figure 10 percent above for a house of 2014 or later.
+- Why: Quân, 1 January 2027, about 12:55, addition 3, part F (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-9.md): a listing of 2021 in a block of the 1960s got "47 to 847 € a month above the official range"; the 847 compares a house of 2021 with houses of the 1960s.
+- Affected lanes: check,tasks,integration
+- Commit: 0bc53170
+- Status: active

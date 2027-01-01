@@ -67,23 +67,31 @@ export function listedYear(text) {
 const LAST_READY = 2024;
 /** The listing's year while no person has said one, else null. apart: no house of the city's block is of that year. late: the table does not cover it. */
 export function listedBuilt(flat) {
-  const year = flat.got?.built ? undefined : listedYear(flat.text), block = cityOf(flat).ages?.value?.built;
+  const year = flat.got?.built ? undefined : listedYear(flat.text), { value, date } = cityOf(flat).ages ?? {}, block = value?.built;
   if (!year) return null;
   const apart = Boolean(block) && !block.some(({ from, to }) => (from ?? 0) <= year && year <= (to ?? 9999));
   return { year, apart, late: year > LAST_READY };
+}
+/** The listing's year is later than the city's data of the block (its date, 2015): the block says nothing about this house (Quân, 1 January 2027). */
+const afterData = (flat, listed) => Boolean(cityOf(flat).ages?.value?.built) && listed.year > (parseInt(cityOf(flat).ages.date, 10) || 2015);
+/** The listing's year and the block's years both stay possible. */
+export function yearOpen(flat) {
+  const listed = listedBuilt(flat);
+  return Boolean(listed?.apart) && !afterData(flat, listed);
 }
 /** The one sentence about the listing's year, or "". */
 export function listedSays(flat) {
   const listed = listedBuilt(flat);
   if (!listed) return "";
-  const { year, apart, late } = listed, says = `About the year built, the listing says ${year} (not checked).`;
+  const { year, apart, late } = listed, after = afterData(flat, listed), says = `About the year built, the listing says ${year} (not checked).`;
+  if (after && !late) return `Counted with ${year}, the year in the listing, not checked. The city's data of this block is older than that, so it says nothing about this house.`;
   if (!apart || late) return says;
-  return `${says} The city's data as of 2015 has no house of that year in this block${year > 2015 ? ", and a later house is not in it" : ""}. So the range is for both.`;
+  return `${says} The city's data as of 2015 has no house of that year in this block. So the range is for both.`;
 }
 /** What the check counts with while no person has said a year: the listing's, the block's, or both where they differ. */
 function yearsKnown(flat) {
   const listed = listedBuilt(flat), block = cityOf(flat).ages?.value?.built;
-  return !listed ? block : listed.apart ? [...block, { from: listed.year, to: listed.year }] : listed.year;
+  return !listed ? block : yearOpen(flat) ? [...block, { from: listed.year, to: listed.year }] : listed.year;
 }
 
 /** What rentCheck takes, from the listing, the city, the owner and the visitor. The year of a person goes before the listing's and the block's. */
@@ -108,7 +116,7 @@ export function rentOf(flat) {
   if (listed?.late) return { kind: "late", year: listed.year };
   const check = rentCheck(input, MIETSPIEGEL, listed?.year);
   // While the listing's year and the block's differ, the year is open: nothing is above for certain (Quân, 1 January 2027).
-  if (listed?.apart && check.distance?.position === "above") {
+  if (yearOpen(flat) && check.distance?.position === "above") {
     const over = { ...check.distance.over_high, from: 0 };
     check.distance = { ...check.distance, position: "depends", over_high: over, says: `It depends on what is still unknown: from inside the range to ${over.to} € a month above its top.` };
     check.ten_percent.over.from = 0;
@@ -156,6 +164,7 @@ function reasons({ unknown, input }, flat) {
       : `The year built is not known: the city knows it only for the whole block, as of 2015. Of ${ages.houses} houses there, ${ages.predominant.houses} were built ${years(ages.predominant)}.` }))];
 }
 
+export const NEW_HOUSE = "For a new house the rent cap probably does not apply.";
 const EXCEPTIONS = new Map(exceptions().map((one) => [one.id, one]));
 /** The exceptions that an answer names, or that the year built points to. `off`: the 10 percent rule may not apply at all. */
 function namedIn({ ten_percent, input, first_use }) {
@@ -175,15 +184,17 @@ export function rentWords(flat) {
   const { kind, check } = rentOf(flat);
   if (kind !== "ok") return null;
   const { asked, range, distance, ten_percent: ten } = check, stands = standing(distance);
+  // A house of 2014 or later (Quân, 1 January 2027): the rent cap probably does not apply, so its figures are not said and the rent never leads the headline.
+  const fresh = check.first_use ? NEW_HOUSE : "";
   // The notes of the table that touch these rows: the west and the east from 1973 to 1990, and the years after.
   const rows = MIETSPIEGEL.rows.filter((r) => check.rows.includes(r.row));
   const marks = MIETSPIEGEL.footnotes.filter(({ built_from, part }) => rows.some((r) => r.built_from === built_from && (!part || r.part === part)));
   return {
-    check, asked: `The asked cold rent is ${eur(asked.eur_month)} a month for ${asked.area} m².`,
+    check, fresh, asked: `The asked cold rent is ${eur(asked.eur_month)} a month for ${asked.area} m².`,
     standing: stands, middle: besideMiddle(distance.over_middle),
     range: `The official range for this flat is ${span({ from: range.low.eur_month, to: range.high.eur_month })} a month, with ${middleOf(range.middle)} in the middle.`,
-    rule: `The 10 percent rule would allow ${span({ from: ten.low.eur_month, to: ten.high.eur_month })} a month: every value inside the range can be the comparison rent.`,
-    above: aboveRule(ten.over), reasons: reasons(check, flat), named: namedIn(check),
+    rule: fresh ? "" : `The 10 percent rule would allow ${span({ from: ten.low.eur_month, to: ten.high.eur_month })} a month: every value inside the range can be the comparison rent.`,
+    above: fresh ? "" : aboveRule(ten.over), reasons: reasons(check, flat), named: namedIn(check),
     notes: [MIETSPIEGEL.note, ...marks.map((m) => m.says)], source: `Source: our own calculation from the official table, ${sourceOf()}.`,
   };
 }
@@ -209,7 +220,7 @@ export function rentSays(flat) {
   return [
     words.standing, ...(first ? [first] : []), words.range, ...trial, words.asked, words.middle, ...words.reasons.map((r) => r.says),
     ...words.named.map((one) => one.words).filter((said) => said !== first),
-    `${off ? "Without that exception: " : ""}${words.rule}`, words.above, words.source, LAST_LINE,
+    ...(words.fresh ? [] : [`${off ? "Without that exception: " : ""}${words.rule}`, words.above]), words.source, LAST_LINE,
   ];
 }
 

@@ -1,7 +1,7 @@
 // The rent of one flat beside the official table: the wide tile under the city's tiles, the panel "Is the rent in the
 // official range?", and the small result card under an answer of the assistant. (flat, state) -> HTML. Every figure and
 // every sentence comes from js/rent_agent.js. The behaviour is in ../../../flows/plan_c.test.mjs.
-import { cityOf, districtOf, isDown, LAST_LINE, listedBuilt, listedSays, longDay, middleOf, nearSays, NOT_FOR_LIST, rentVerdict, rowOf, sourceOf, trialLine } from "../../rent_agent.js";
+import { cityOf, districtOf, isDown, LAST_LINE, listedBuilt, listedSays, yearOpen, longDay, middleOf, nearSays, NOT_FOR_LIST, rentVerdict, rowOf, sourceOf, trialLine } from "../../rent_agent.js";
 import { MIETSPIEGEL } from "../../../data/baked/mietspiegel2026.js";
 import { exceptions } from "../../rent.js";
 import { isRentFact, RENT_TITLES } from "../../rent_questions.js";
@@ -51,7 +51,7 @@ const listingOf = (flat) => ({ source: flat.sample ? "the sample listing, invent
 function listedLine(flat) {
   const listed = listedBuilt(flat), { ages } = cityOf(flat);
   // The visitor corrects a rent or a size, never this year: it is always the listing's own.
-  return listed ? `${line(esc(listedSays(flat)))}${whoLine(listingOf({ ...flat, fix: undefined }))}${listed.apart && !listed.late ? whoLine({ source: ages.source, date: "as of 2015" }) : ""}` : "";
+  return listed ? `${line(esc(listedSays(flat)))}${whoLine(listingOf({ ...flat, fix: undefined }))}${yearOpen(flat) && !listed.late ? whoLine({ source: ages.source, date: "as of 2015" }) : ""}` : "";
 }
 /** Why something is unknown, one line each. */
 const reasonLines = (words, flat) => words.reasons.map(({ says }) => (says === listedSays(flat) ? listedLine(flat) : line(esc(says)))).join("");
@@ -62,7 +62,7 @@ function used(flat) {
   const row = (name, value, from) => line(`${name}: <b>${esc(value)}</b>${whoSmall(from)}`);
   const own = listingOf(flat);
   const listed = listedBuilt(flat), block = ages?.value ? row("Year built", "only the block's houses are known", { source: ages.source, date: `as of 2015. ${ages.value.limit}` }) : "";
-  const year = got.built ? row("Year built", got.built.value, got.built) : listed ? row("Year built", `the listing says ${listed.year} (not checked)`, own) + (listed.apart ? block : "") : block;
+  const year = got.built ? row("Year built", got.built.value, got.built) : listed ? row("Year built", `the listing says ${listed.year} (not checked)`, own) + (yearOpen(flat) ? block : "") : block;
   return `<details><summary class="lnk">What the check used</summary>${row("Cold rent and size", `${eur(flat.rent)}, ${flat.size} m²`, own)}${place?.value ? row("Location class", `${place.value.wohnlage}, ${place.value.part === "Ost" ? "former east" : "former west"}`, place) : ""}${year}${["furnished", "exception"].filter((fact) => got[fact]).map((fact) => row(RENT_TITLES[fact][0], RENT_TITLES[fact][1][got[fact].value], got[fact])).join("")}</details>`;
 }
 
@@ -113,11 +113,11 @@ function result(flat, words, now) {
   const open = check.missing.some((m) => m.what === "built");
   const official = `${whoTag("page")} ${esc(bareSource(words.source))} In force since ${link(MIETSPIEGEL.in_force_source, longDay(MIETSPIEGEL.in_force))}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`;
   const off = words.named.some((one) => one.off);
-  return `${line(`<b>${esc(words.standing)}</b>`, "say")}${rentNews(flat)}${trial(flat)}${band(check)}${reasonLines(words, flat)}
+  return `${words.fresh && line(`<b>${esc(words.fresh)}</b>`, "say")}${line(`<b>${esc(words.standing)}</b>`, "say")}${rentNews(flat)}${trial(flat)}${band(check)}${reasonLines(words, flat)}
 ${open || listedBuilt(flat) ? yearRow(flat, !now?.card) : ""}
 ${figures(check.range, "Official range, cold, a month")}${line(esc(words.middle))}${line(official, "src")}
 ${words.named.map((one) => `<div class="general"><p>${esc(one.words)}</p>${line(link(one.links[0], one.paragraph), "src")}</div>`).join("")}
-${figures(check.ten_percent, `What the 10 percent rule would allow${off ? ", without that exception" : ""}`)}${line(esc(words.above))}${small("Every value inside the range can be the comparison rent, so this is a range too (brochure, page 9).")}${line(`${esc(rule.says)} ${link(rule.link, rule.paragraph)}, ${link(rule.regulation.link, `Berlin's regulation of ${longDay(rule.regulation.date)}`)}`, "src")}
+${words.fresh ? "" : `${figures(check.ten_percent, `What the 10 percent rule would allow${off ? ", without that exception" : ""}`)}${line(esc(words.above))}${small("Every value inside the range can be the comparison rent, so this is a range too (brochure, page 9).")}`}${line(`${esc(rule.says)} ${link(rule.link, rule.paragraph)}, ${link(rule.regulation.link, `Berlin's regulation of ${longDay(rule.regulation.date)}`)}`, "src")}
 ${words.notes.map(small).join("")}${used(flat)}`;
 }
 
@@ -152,5 +152,5 @@ export function rentCard(flat, asked) {
   const answers = Object.entries(flat.got ?? {}).filter(([fact]) => isRentFact(fact)).map(([fact, got]) => line(`${RENT_TITLES[fact][0]} <b>${esc(RENT_TITLES[fact][1]?.[got.value] ?? got.value)}</b>${whoSmall(got)}`)).join("");
   const news = flat.rent_news ? line(esc(flat.rent_news)) : "";
   if (!words) return `${head}${line(`<b>${esc(says)}</b>`)}${kind === "out" || kind === "late" ? listedLine(flat) : ""}${trial(flat)}${answers}${rents}${whoLine({ source: "page" }, "this sentence, from what is known about the flat.")}${small(LAST_LINE)}`;
-  return `${head}${line(`<b>${esc(words.standing)}</b>`)}${band(words.check)}${line(esc(words.range))}${news}${trial(flat)}${reasonLines(words, flat)}${line(`${esc(words.rule)} ${esc(words.above)}`)}${words.named.map((one) => line(esc(one.words))).join("")}${line(`${whoTag("page")} ${esc(bareSource(words.source))}`, "src")}${answers}${rents}${small(LAST_LINE)}`;
+  return `${head}${line(`<b>${esc(words.standing)}</b>`)}${band(words.check)}${line(esc(words.range))}${news}${trial(flat)}${reasonLines(words, flat)}${words.fresh ? "" : line(`${esc(words.rule)} ${esc(words.above)}`)}${words.named.map((one) => line(esc(one.words))).join("")}${line(`${whoTag("page")} ${esc(bareSource(words.source))}`, "src")}${answers}${rents}${small(LAST_LINE)}`;
 }

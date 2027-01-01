@@ -32,7 +32,7 @@ const isOut = (flat) => flat.facts.genuine?.value === false || flat.got?.genuine
 function dearBy(flat, check) {
   const { kind, none, words } = rentVerdict(flat), distance = words?.check.distance;
   if (isOut(flat) || check?.signs.some((s) => s.kind === "hard")) return "";
-  return kind === "late" ? none : distance?.position === "above" ? `The rent is ${rentSpan(distance.over_high)} a month above the official range.` : "";
+  return kind === "late" ? none : distance?.position === "above" && !words.fresh ? `The rent is ${rentSpan(distance.over_high)} a month above the official range.` : "";
 }
 
 /**
