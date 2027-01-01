@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { LISTING, visit } from "./bh_26_page.mjs";
 
 const { createState } = await import("../js/ui/store.js");
-const { fileRow, search } = await import("../js/ui/rows.js");
+const { fileRow, putInBox, search } = await import("../js/ui/rows.js");
 
 const ADDRESS = "Karl-Marx-Allee 90, 10243 Berlin";
 const READ = { facts: { address: ADDRESS, rent: 700, size: 64.5, rooms: 2 }, unsure: {}, streets: [], why: null };
@@ -84,4 +84,27 @@ test("Stop, removing the row and Start over each end the running read (BH-252)",
   assert.deepEqual(ended(), [true, true, false]);
   await page.press("restart");
   assert.deepEqual(ended(), [true, true, true]);
+});
+
+const NO_ADDRESS = { rent: 700, size: 64.5, rooms: 2 };
+
+test("a typed address joins the one file row that lacks its address (BH-254)", async () => {
+  const state = putInBox(fileRow(createState(), "expose.pdf", { ...READ, facts: NO_ADDRESS }), ADDRESS);
+  assert.deepEqual(state.rows.map((r) => [r.label, r.opens]), [["expose.pdf", true]]);
+  const flown = await search(state);
+  const flat = flown.flats.find((f) => f.id === flown.flying);
+  assert.match(flat.text, /Karl-Marx-Allee 90/);
+  assert.deepEqual([flat.rent, flat.size], [700, 64.5]);
+  assert.deepEqual(flown.rows, []);
+});
+
+test("with no file row that lacks an address, the typed address is its own row (BH-270)", () => {
+  const state = putInBox(fileRow(createState(), "expose.pdf", READ), "Karl-Marx-Allee 92, 10243 Berlin");
+  assert.deepEqual(state.rows.map((r) => r.label), ["expose.pdf", "Karl-Marx-Allee 92, 10243 Berlin"]);
+});
+
+test("with two file rows that lack an address, the typed address is its own row (BH-270)", () => {
+  const add = (state, name) => fileRow(state, name, { ...READ, facts: NO_ADDRESS });
+  const state = putInBox(add(add(createState(), "a.pdf"), "b.pdf"), ADDRESS);
+  assert.deepEqual(state.rows.map((r) => [r.label, r.opens]), [["a.pdf", false], ["b.pdf", false], [ADDRESS, true]]);
 });

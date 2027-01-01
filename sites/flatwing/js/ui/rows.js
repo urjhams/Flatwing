@@ -20,7 +20,7 @@ function read(text, lines) {
   const flat = dry.flats.find((f) => !f.sample);
   if (!flat) return { line: dry.notice, opens: false };
   const line = flat.query ? `Address read: ${flat.query}` : flat.text ? dry.notice ?? "Listing text read, no street and house number." : "Map point read.";
-  return { line, opens: true };
+  return { line, opens: true, bare: Boolean(flat.query && !flat.text) };
 }
 
 /** One more row. The same text twice is one row; a typed question goes to `ask` and makes none. */
@@ -34,7 +34,11 @@ export function putInBox(state, text, { ask, directory = checked.lines } = {}) {
       return state;
     }
   }
-  return push(state, { text: words, label: words.split("\n")[0], ...read(words, directory) });
+  const { bare, ...said } = read(words, directory);
+  // A typed address answers the one file row that asks for it (BH-254). With none, or several, it is its own row.
+  const [asking, more] = bare ? (state.rows ?? []).filter((r) => r.facts && !r.address) : [];
+  if (asking && !more) return change(state, asking.id, (row) => told({ ...row, address: words, streets: [] }));
+  return push(state, { text: words, label: words.split("\n")[0], ...said });
 }
 
 const NO_PICTURE = "No floor plan picture found. A plan drawn as lines cannot be read: add a screenshot of the plan.";
