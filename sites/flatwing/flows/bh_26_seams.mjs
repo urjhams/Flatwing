@@ -10,6 +10,7 @@ const SEAMS = {
   "/js/tasks/questions.js": ["offeredQuestions"],
   "/js/ui/ask_register.js": ["askGuide"],
   "/js/listing/read/clean.js": ["clean"],
+  "/js/ui/read_file.js": ["readFlatFile"],
 };
 const code = (source) => ({ url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true });
 registerHooks({
