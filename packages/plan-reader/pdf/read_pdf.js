@@ -96,8 +96,12 @@ export async function readPdf(bytes, { lib, worker, wasm, onPicture, deadline = 
   let pages, pending = [], made = 0;
   try {
     return await new Promise((done) => {
-      // why: null when all is done, else what ended the reading
+      // why: null when all is done, else what ended the reading. Once only: an onPicture that answers after the
+      // deadline ends it again, and the result is returned by then.
+      let over = false;
       const end = (why) => {
+        if (over) return;
+        over = true;
         if (why && !made && !pages?.some((p) => p.text)) return done(refused(why));
         // the pages that were to be a picture and were not reached: past the number that is drawn, none would have been
         for (const i of pending) pages[i].no = why && (made >= (onPicture ? MOST_HANDED : MOST_PICTURES) ? NOT_PLAIN : why);
