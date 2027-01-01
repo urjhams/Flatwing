@@ -2,7 +2,7 @@
 import { wallNames } from "../noise.js";
 import { PLAN_PANEL } from "../plan.js";
 import { span } from "../../cost.js";
-import { rentWords, sourceOf as rentSource, span as rentSpan } from "../../rent_agent.js";
+import { rentVerdict, sourceOf as rentSource, span as rentSpan } from "../../rent_agent.js";
 import { checkFlat, floorOf, hardSign, listed, listedSide, OFFLINE, ranking, unclearMonth } from "../store.js";
 import { cityPanel } from "./city.js";
 import { day, esc, eur } from "./html.js";
@@ -28,10 +28,11 @@ export const choice = (state) => (state.twin && !state.adding ? twinAsk()
 
 const isOut = (flat) => flat.facts.genuine?.value === false || flat.got?.genuine?.value === "no";
 
-/** How far the asked rent is above the official range (the rent check, rent.js), where it is above for certain. A red flat says its warning instead. */
+/** The headline's sentence about the rent (rentVerdict): how far it is above the official range for certain, or that the table does not cover the house. A red flat says its warning instead. */
 function dearBy(flat, check) {
-  const distance = rentWords(flat)?.check.distance;
-  return distance?.position === "above" && !isOut(flat) && !check?.signs.some((s) => s.kind === "hard") ? rentSpan(distance.over_high) : "";
+  const { kind, none, words } = rentVerdict(flat), distance = words?.check.distance;
+  if (isOut(flat) || check?.signs.some((s) => s.kind === "hard")) return "";
+  return kind === "late" ? none : distance?.position === "above" ? `The rent is ${rentSpan(distance.over_high)} a month above the official range.` : "";
 }
 
 /**
@@ -115,7 +116,7 @@ export function flatView(state) {
   const hard = checkFlat(flat);
   const over = dearBy(flat, hard), { says, plain } = headline(state, flat, hard);
   // "The cheapest" says nothing beside a rent that is too high.
-  const head = over ? `The rent is ${over} a month above the official range. ${says.replace("The cheapest. But where", "Where")}` : says;
+  const head = over ? `${over} ${says.replace("The cheapest. But where", "Where")}` : says;
   const summary = plain && !over;
   const table = over ? `<p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";

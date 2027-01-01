@@ -136,16 +136,15 @@ test("the listing's year carries it too where the city has no years for the bloc
 // BH-057, BH-058
 test("a listed year from after the table's end, with and without a range, carries it", LIMIT, () => {
   for (const [more, year] of [["Baujahr: 2025", 2025], ["Baujahr: 2026", 2026]]) {
-    const beside = flat(more);
-    assert.equal(rentOf(beside).kind, "ok", more);
-    carries(rentOf(beside).check, year, more);
-    saidInVerdict(rentSays(beside), more);
-    const alone = flat(more, NONE), state = rentOf(alone);
-    assert.equal(state.kind, "out", more);
-    carries(state.check, year, more);
-    saidInVerdict(rentSays(alone), more);
-    assert.match(noResult(alone, state), /^The table is not for this flat, so there is no result\./, more);
-    assert.match(noResult(alone, state), PROBABLY, more);
+    // Quân, 1 January 2027: the table does not cover a house ready after 2024, so there is no check, no range and no 10 percent line.
+    for (const one of [flat(more), flat(more, NONE)]) {
+      const state = rentOf(one);
+      assert.equal(state.kind, "late", more);
+      assert.equal(state.check, undefined, more);
+      assert.equal(noResult(one, state), `Built ${year}. The official rent table does not cover it.`, more);
+      assert.equal(rentSays(one)[0], noResult(one, state), more);
+      assert.doesNotMatch(rentSays(one).join(" "), /10 percent|€/, more);
+    }
   }
 });
 
@@ -185,11 +184,14 @@ test("the panel and the assistant's card show it without opening a fold, with it
 
 // BH-058
 test("a flat that is only too new for the table shows it on the panel and on the card", LIMIT, () => {
-  for (const one of [flat("Baujahr: 2025", NONE), said(flat(), 2026)]) {
-    for (const html of [rentPanel({ panel: "rent" }, one), rentCard(one)]) {
-      assert.match(unfolded(html), /The table is not for this flat/);
-      assert.match(unfolded(html), PROBABLY);
-    }
+  for (const html of [rentPanel({ panel: "rent" }, said(flat(), 2026)), rentCard(said(flat(), 2026))]) {
+    assert.match(unfolded(html), /The table is not for this flat/);
+    assert.match(unfolded(html), PROBABLY);
+  }
+  // Quân, 1 January 2027: a listed year after 2024 gets the one sentence, and no 10 percent line.
+  for (const html of [rentPanel({ panel: "rent" }, flat("Baujahr: 2025", NONE)), rentCard(flat("Baujahr: 2025", NONE))]) {
+    assert.match(unfolded(html), /Built 2025\. The official rent table does not cover it\./);
+    assert.doesNotMatch(unfolded(html), /10 percent/);
   }
 });
 

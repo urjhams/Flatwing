@@ -569,7 +569,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the cold rent, the size, the location class, the year of building and the part of the city
 - When: the rent is held against the Berliner Mietspiegel 2026
-- Then: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. For a year built of 2014 or later (listed, said by a person or the city's), also a listed one beside older block data, the answer itself says that the 10 percent rule probably does not apply (§ 556f BGB), because the page does not know the date of the first letting
+- Then: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. For a year built of 2014 or later (listed, said by a person or the city's), also a listed one beside older block data, the answer itself says that the 10 percent rule probably does not apply (§ 556f BGB), because the page does not know the date of the first letting. A listed year after 2024 gets no range and no 10 percent line, only "Built <year>. The official rent table does not cover it." (Quân, 1 January 2027, D-121)
 - Observable: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. From 2014 on, "probably does not apply" with § 556f BGB and that reason stands in the answer, not only in a folded row, also where the table gives no range; before 2014 nothing changes
 - Hero: no
 - Status: planned
@@ -579,7 +579,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: an answer is missing, or the table is not for this flat
 - When: the rent is checked
-- Then: the widest range over all rows that could apply and what would narrow it, or a plain reason and no range; nothing is guessed
+- Then: the widest range over all rows that could apply and what would narrow it, or a plain reason and no range; nothing is guessed. For a listed year after 2024 the reason is "Built <year>. The official rent table does not cover it." (Quân, 1 January 2027, D-121)
 - Observable: the widest range over all rows that could apply and what would narrow it, or a plain reason and no range; nothing is guessed
 - Hero: no
 - Status: planned
@@ -2259,7 +2259,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the sample WS-101 with "Baujahr: 1925" in its listing, where the city's block has houses up to 1900, from 1901 to 1910 and from 1951 to 1960, and nobody has said a year; the same flat with "Baujahr: 1905", a year that the block has; and the same flat after the owner said 1895
 - When: the rent is checked, by today's rent check and for F6
-- Then: while the listing's year and the city's years differ, the rent check uses the city's years alone. The listing's year is in no row, no range and no figure, and the range is the same as without that line in the listing. The page still says what the listing says, and that nobody checked it: "About the year built, the listing says 1925 (not checked). The city's data as of 2015 has no house of that year in this block. So the range uses the city's years." The words "So the range is for both" go. A listing's year that the block has counts as today, and a person's answer goes before both, as today. The note of BH-057 about a year from 2014 on stays as it is. F6 takes this rent check as it is (BH-230), so its official range never rests on a listing's year that differs
+- Then: while the listing's year and the city's years differ, the rent check uses the city's years alone. The listing's year is in no row, no range and no figure, and the range is the same as without that line in the listing. The page still says what the listing says, and that nobody checked it: "About the year built, the listing says 1925 (not checked). The city's data as of 2015 has no house of that year in this block. So the range uses the city's years." The words "So the range is for both" go. A listing's year that the block has counts as today, and a person's answer goes before both, as today. The note of BH-057 about a year from 2014 on stays as it is. F6 takes this rent check as it is (BH-230), so its official range never rests on a listing's year that differs. While the two differ, nothing is above for certain: "can be inside the official range, or up to ... above its top" (Quân, 1 January 2027, D-121)
 - Observable: `rentInput(flat)`, `rentOf(flat)` and `listedSays(flat)` of `sites/flatwing/js/rent_agent.js`. With "Baujahr: 1925": `built` is the list of the block's three spans and holds no 1925; the range is 415 to 839 € a month, equal to the range of the same flat without that line; `listedSays` equals the sentence above. With "Baujahr: 1905": `built` is 1905. After the owner's 1895: `built` is 1895. The test is "BH-330 the rent check counts with the city's years while the listing's year differs" in `sites/flatwing/tests/rent_bh_330.test.mjs`
 - Hero: no
 - Status: waiting

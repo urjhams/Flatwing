@@ -1,7 +1,7 @@
 // The rent of one flat beside the official table: the wide tile under the city's tiles, the panel "Is the rent in the
 // official range?", and the small result card under an answer of the assistant. (flat, state) -> HTML. Every figure and
 // every sentence comes from js/rent_agent.js. The behaviour is in ../../../flows/plan_c.test.mjs.
-import { cityOf, districtOf, isDown, LAST_LINE, listedBuilt, listedSays, longDay, middleOf, nearSays, noResult, NOT_FOR_LIST, rentOf, rentState, rentWords, rowOf, sourceOf, trialLine } from "../../rent_agent.js";
+import { cityOf, districtOf, isDown, LAST_LINE, listedBuilt, listedSays, longDay, middleOf, nearSays, NOT_FOR_LIST, rentVerdict, rowOf, sourceOf, trialLine } from "../../rent_agent.js";
 import { MIETSPIEGEL } from "../../../data/baked/mietspiegel2026.js";
 import { exceptions } from "../../rent.js";
 import { isRentFact, RENT_TITLES } from "../../rent_questions.js";
@@ -22,7 +22,7 @@ const bareSource = (text) => text.replace(/^Source: /, "");
 
 /** The tile. It says one short state and never warns by its colour. */
 export function rentTile(flat, open) {
-  const state = rentState(flat);
+  const { state } = rentVerdict(flat);
   return `<button class="tile wide${state === "looking it up" ? " wait" : ""}" data-action="panel" data-id="rent" aria-pressed="${esc(open === "rent")}" aria-label="Rent: ${esc(state)}, against the official range">${icon("range")}<b>${esc(state)}</b><em>Rent, official range</em></button>`;
 }
 
@@ -51,7 +51,7 @@ const listingOf = (flat) => ({ source: flat.sample ? "the sample listing, invent
 function listedLine(flat) {
   const listed = listedBuilt(flat), { ages } = cityOf(flat);
   // The visitor corrects a rent or a size, never this year: it is always the listing's own.
-  return listed ? `${line(esc(listedSays(flat)))}${whoLine(listingOf({ ...flat, fix: undefined }))}${listed.apart ? whoLine({ source: ages.source, date: "as of 2015" }) : ""}` : "";
+  return listed ? `${line(esc(listedSays(flat)))}${whoLine(listingOf({ ...flat, fix: undefined }))}${listed.apart && !listed.late ? whoLine({ source: ages.source, date: "as of 2015" }) : ""}` : "";
 }
 /** Why something is unknown, one line each. */
 const reasonLines = (words, flat) => words.reasons.map(({ says }) => (says === listedSays(flat) ? listedLine(flat) : line(esc(says)))).join("");
@@ -122,35 +122,35 @@ ${words.notes.map(small).join("")}${used(flat)}`;
 }
 
 /** Why there is no result, and the one thing to do. */
-function none(flat, state) {
-  const say = line(`<b>${esc(noResult(flat, state))}</b>`, "say");
+function none(flat, state, says) {
+  const say = line(`<b>${esc(says)}</b>`, "say");
   if (state.kind === "missing") {
     if (addressOnly(flat)) return `${say}<button class="big a" data-action="add-listing">Add the listing text</button>`;
     const field = (name, label) => (state.missing.includes(name) ? `<label class="size"><span>${label}</span>${unitIn(label, `<input data-field="${name === "size" ? "size" : "rent"}" inputmode="decimal">`)}</label>` : "");
     return say + field("size", "Size in m²") + field("cold rent", "Cold rent in €");
   }
   if (state.kind === "address") return say;
-  if (state.kind !== "out") return askingLine(askingFigure("rent"));
+  if (state.kind !== "out" && state.kind !== "late") return askingLine(askingFigure("rent"));
   const listed = listedLine(flat);
-  return `${say}${rentNews(flat)}${trial(flat)}${listed && listed + yearRow(flat, true)}${state.check.out_of_scope.map(({ page }) => line(`${whoTag("table")} ${esc(sourceOf())}, brochure, page ${page}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`, "src")).slice(0, 1).join("")}${used(flat)}`;
+  return `${say}${rentNews(flat)}${trial(flat)}${listed && listed + yearRow(flat, true)}${(state.check?.out_of_scope ?? [{ page: 7 }]).map(({ page }) => line(`${whoTag("table")} ${esc(sourceOf())}, brochure, page ${page}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`, "src")).slice(0, 1).join("")}${used(flat)}`;
 }
 
 /** The panel, or "" while another one is open. */
 export function rentPanel(state, flat) {
   if (state.panel !== "rent") return "";
-  const now = rentOf(flat), words = rentWords(flat), asked = state.rents?.[flat.id];
-  const body = words ? `${result(flat, words, asked)}${near(flat, asked)}${changes(flat)}${HELP(words.check.help)}` : `${none(flat, now)}${now.check ? HELP(now.check.help) : ""}`;
+  const { now, words, none: says } = rentVerdict(flat), asked = state.rents?.[flat.id];
+  const body = words ? `${result(flat, words, asked)}${near(flat, asked)}${changes(flat)}${HELP(words.check.help)}` : `${none(flat, now, says)}${now.check ? HELP(now.check.help) : ""}`;
   return `<div class="pan rent"><header>${icon("range")}<b>Is the rent in the official range?</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${body}${END}</div>`;
 }
 
 /** The code's own result under an answer of the agent: the same figures as in the panel. `says` only where there is no result. */
 export function rentCard(flat, asked) {
-  const words = rentWords(flat);
+  const { kind, words, none: says } = rentVerdict(flat);
   const head = `<span class="lab">Rent check of ${esc(flat.name)}, worked out by this page</span>`;
   const rents = asked?.rents ? nearSays(asked.rents, districtOf(flat), flat.size).map((s) => (s.startsWith("Source: ") ? line(`${whoTag("public")} ${esc(bareSource(s))}`, "src") : line(esc(s)))).join("") : "";
   // What an owner, a site or the visitor said, and the check counts with, stands with its own source.
   const answers = Object.entries(flat.got ?? {}).filter(([fact]) => isRentFact(fact)).map(([fact, got]) => line(`${RENT_TITLES[fact][0]} <b>${esc(RENT_TITLES[fact][1]?.[got.value] ?? got.value)}</b>${whoSmall(got)}`)).join("");
   const news = flat.rent_news ? line(esc(flat.rent_news)) : "";
-  if (!words) return `${head}${line(`<b>${esc(noResult(flat, rentOf(flat)))}</b>`)}${rentOf(flat).kind === "out" ? listedLine(flat) : ""}${trial(flat)}${answers}${rents}${whoLine({ source: "page" }, "this sentence, from what is known about the flat.")}${small(LAST_LINE)}`;
+  if (!words) return `${head}${line(`<b>${esc(says)}</b>`)}${kind === "out" || kind === "late" ? listedLine(flat) : ""}${trial(flat)}${answers}${rents}${whoLine({ source: "page" }, "this sentence, from what is known about the flat.")}${small(LAST_LINE)}`;
   return `${head}${line(`<b>${esc(words.standing)}</b>`)}${band(words.check)}${line(esc(words.range))}${news}${trial(flat)}${reasonLines(words, flat)}${line(`${esc(words.rule)} ${esc(words.above)}`)}${words.named.map((one) => line(esc(one.words))).join("")}${line(`${whoTag("page")} ${esc(bareSource(words.source))}`, "src")}${answers}${rents}${small(LAST_LINE)}`;
 }

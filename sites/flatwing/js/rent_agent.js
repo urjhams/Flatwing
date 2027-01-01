@@ -1,7 +1,7 @@
 // The rent check for one flat of the page: what is known and from whom, the engine's result (rent.js), and every sentence
 // the page, the assistant and other sites say about it. Code writes all figures: the model of the agent rent_checker
 // repeats these sentences, and guardFigures() takes out each one of its own that holds another figure. No DOM.
-import { classesFor, exceptions, outOfScope, rentCheck, whatChanged } from "./rent.js";
+import { exceptions, outOfScope, rentCheck, whatChanged } from "./rent.js";
 import { AGES_SOURCE, blockAges, builtOf, PLACES_SOURCE, TOO_SLOW, UNREACHED, wohnlageOf } from "./rent_sources.js";
 import { LABELS } from "./ladder.js";
 import { isBuiltYear, isRentFact } from "./rent_questions.js";
@@ -63,21 +63,22 @@ export function listedYear(text) {
   return years.size === 1 ? [...years][0] : undefined;
 }
 
-/** The listing's year while no person has said one, else null. apart: no house of the city's block is of that year. late: and the table has no row for it. */
+// Berliner Mietspiegel 2026, section 3 "Geltungsbereich", page 7: only flats "bis zum 31. Dezember 2024 bezugsfertig" (https://mietspiegel.berlin.de/wp-content/uploads/2026/05/mietspiegel2026.pdf, read 1 January 2027).
+const LAST_READY = 2024;
+/** The listing's year while no person has said one, else null. apart: no house of the city's block is of that year. late: the table does not cover it. */
 export function listedBuilt(flat) {
   const year = flat.got?.built ? undefined : listedYear(flat.text), block = cityOf(flat).ages?.value?.built;
   if (!year) return null;
   const apart = Boolean(block) && !block.some(({ from, to }) => (from ?? 0) <= year && year <= (to ?? 9999));
-  return { year, apart, late: apart && !classesFor(year, null).length };
+  return { year, apart, late: year > LAST_READY };
 }
 /** The one sentence about the listing's year, or "". */
 export function listedSays(flat) {
   const listed = listedBuilt(flat);
   if (!listed) return "";
   const { year, apart, late } = listed, says = `About the year built, the listing says ${year} (not checked).`;
-  if (!apart) return says;
-  const both = late ? `The table is not for a house of ${year}, so the range is only for the years the city knows.` : "So the range is for both.";
-  return `${says} The city's data as of 2015 has no house of that year in this block${year > 2015 ? ", and a later house is not in it" : ""}. ${both}`;
+  if (!apart || late) return says;
+  return `${says} The city's data as of 2015 has no house of that year in this block${year > 2015 ? ", and a later house is not in it" : ""}. So the range is for both.`;
 }
 /** What the check counts with while no person has said a year: the listing's, the block's, or both where they differ. */
 function yearsKnown(flat) {
@@ -95,7 +96,7 @@ export function rentInput(flat) {
   };
 }
 
-/** Where the check stands: "missing" (no size or no cold rent), "wait", "out" (not for this flat) or "ok". */
+/** Where the check stands: "missing" (no size or no cold rent), "wait", "late" (a listed year after the table's end: no check), "out" (not for this flat) or "ok". */
 export function rentOf(flat) {
   const input = rentInput(flat), { place, ages } = cityOf(flat);
   const missing = [["area", "size"], ["cold_rent", "cold rent"]].filter(([key]) => !input[key]).map(([, name]) => name);
@@ -103,14 +104,22 @@ export function rentOf(flat) {
   if (flat.looking || (flat.asking && !flat.sample && !(place && ages))) return { kind: "wait" };
   // Without a house there is no official range for "this address": the rent tile, its panel and "Really on offer?" all ask here.
   if (!flat.sample && !flat.address && !place) return { kind: "address" };
-  const check = rentCheck(input, MIETSPIEGEL, listedBuilt(flat)?.year);
+  const listed = listedBuilt(flat);
+  if (listed?.late) return { kind: "late", year: listed.year };
+  const check = rentCheck(input, MIETSPIEGEL, listed?.year);
+  // While the listing's year and the block's differ, the year is open: nothing is above for certain (Quân, 1 January 2027).
+  if (listed?.apart && check.distance?.position === "above") {
+    const over = { ...check.distance.over_high, from: 0 };
+    check.distance = { ...check.distance, position: "depends", over_high: over, says: `It depends on what is still unknown: from inside the range to ${over.to} € a month above its top.` };
+    check.ten_percent.over.from = 0;
+  }
   return { kind: check.ok ? "ok" : "out", check };
 }
 
 /** The official range for the listing check of an added flat (fit_city.js, BH-036): euros per m², or undefined. */
 export function officialRent(flat) {
   const { kind, check } = flat.sample ? {} : rentOf(flat);
-  if (kind !== "ok" || !check.input.wohnlage || listedBuilt(flat)?.late) return undefined; // without the location class it is no figure for this address
+  if (kind !== "ok" || !check.input.wohnlage) return undefined; // without the location class it is no figure for this address
   const { low, middle, high } = check.range;
   return { official: { low: low.eur_m2, middle: middle.from.eur_m2, high: high.eur_m2, source: low.source, date: low.date } };
 }
@@ -171,7 +180,7 @@ export function rentWords(flat) {
   const marks = MIETSPIEGEL.footnotes.filter(({ built_from, part }) => rows.some((r) => r.built_from === built_from && (!part || r.part === part)));
   return {
     check, asked: `The asked cold rent is ${eur(asked.eur_month)} a month for ${asked.area} m².`,
-    standing: listedBuilt(flat)?.late ? `For the years the city knows, ${stands[0].toLowerCase()}${stands.slice(1)}` : stands, middle: besideMiddle(distance.over_middle),
+    standing: stands, middle: besideMiddle(distance.over_middle),
     range: `The official range for this flat is ${span({ from: range.low.eur_month, to: range.high.eur_month })} a month, with ${middleOf(range.middle)} in the middle.`,
     rule: `The 10 percent rule would allow ${span({ from: ten.low.eur_month, to: ten.high.eur_month })} a month: every value inside the range can be the comparison rent.`,
     above: aboveRule(ten.over), reasons: reasons(check, flat), named: namedIn(check),
@@ -182,7 +191,8 @@ export function rentWords(flat) {
 const NOT_FOR = "The table is not for this flat, so there is no result.";
 export const NO_HOUSE = "The address of this flat is not known, so the rent is not compared.";
 /** What is said when there is no result. */
-export function noResult(flat, { kind, missing, check }) {
+export function noResult(flat, { kind, missing, check, year }) {
+  if (kind === "late") return `Built ${year}. The official rent table does not cover it.`;
   if (kind === "missing") return `The ${missing.join(" and the ")} of this flat ${missing.length > 1 ? "are" : "is"} not known, so there is nothing to compare yet.`;
   if (kind === "wait") return "The city's figures for this address are still being looked up.";
   if (kind === "address") return NO_HOUSE;
@@ -192,7 +202,7 @@ export function noResult(flat, { kind, missing, check }) {
 /** Every sentence of the check that the agent may repeat, the most important first. */
 export function rentSays(flat) {
   const state = rentOf(flat), words = rentWords(flat), trial = trialLine(flat) ? [trialLine(flat)] : [];
-  if (!words) return [noResult(flat, state), ...(state.kind === "out" && listedSays(flat) ? [listedSays(flat)] : []), ...trial, LAST_LINE];
+  if (!words) return [noResult(flat, state), ...(["out", "late"].includes(state.kind) && listedSays(flat) ? [listedSays(flat)] : []), ...trial, LAST_LINE];
   const off = words.named.some((one) => one.off);
   // The first-use exception is part of the verdict: it stands right after where the rent stands, and only there.
   const first = words.check.first_use?.says;
@@ -208,15 +218,20 @@ export const trialLine = (flat) => (Object.entries(flat.got ?? {}).some(([fact, 
 
 /** The short state on the tile. */
 export function rentState(flat) {
-  const { kind, missing, check } = rentOf(flat);
+  const now = rentOf(flat), { kind, missing, check } = now;
   if (kind === "missing") return `needs the ${missing.join(" and the ")}`;
-  if (kind !== "ok") return { wait: "looking it up", address: "needs the address" }[kind] ?? "not for this flat";
-  if (listedBuilt(flat)?.late) return "needs the year built";
+  if (kind !== "ok") return { wait: "looking it up", address: "needs the address", late: noResult(flat, now) }[kind] ?? "not for this flat";
   const { position, over_high: over, under_low: under } = check.distance;
   if (position === "inside") return "inside the range";
   if (over.to) return `${over.from === over.to ? "" : "up to "}${eur(over.to)} above`;
   if (position === "below") return `${under.from === under.to ? "" : "up to "}${eur(under.to)} below`;
   return check.missing[0]?.what === "built" ? "needs the year built" : "depends on the address";
+}
+
+/** The one rent verdict of a flat: the headline, the tile, the panel, the card and the answers read it here, so they cannot disagree. */
+export function rentVerdict(flat) {
+  const now = rentOf(flat), words = rentWords(flat);
+  return { kind: now.kind, now, state: rentState(flat), words, none: words ? "" : noResult(flat, now) };
 }
 
 // ---- what is missing, and what an answer changed ----
@@ -248,7 +263,7 @@ const after = ({ position, over_high: over, under_low: under }) => (position ===
 function changeLine(what, was, flat) {
   if (!what) return "";
   const a = rentOf(was), b = rentOf(flat);
-  if (b.kind === "out") return `${what} ${noResult(flat, b)}`;
+  if (b.kind === "out" || b.kind === "late") return `${what} ${noResult(flat, b)}`;
   if (b.kind !== "ok") return "";
   const ends = ({ check: { range } }) => span({ from: range.low.eur_month, to: range.high.eur_month });
   const same = a.kind === "ok" && ends(a) === ends(b) ? "stays" : "is now";

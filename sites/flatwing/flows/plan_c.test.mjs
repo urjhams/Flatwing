@@ -114,10 +114,10 @@ test("what can change this: every exception with its official link, the four the
 
 test("a flat the table is not for shows only why, and no figure", LIMIT, () => {
   const state = at90(listing(1200, 60, "Baujahr: 2025"), { place: PLACE, ages: { value: null, source: "x", reason: "no answer" } }), said = words(panelOf(state));
-  assert.match(said, /The table is not for this flat, so there is no result\. The table is not for flats that were ready to move into from 1 January 2025 on\./);
+  assert.match(said, /Built 2025\. The official rent table does not cover it\./);
   assert.doesNotMatch(said, /What the 10 percent rule would allow|per m²|Official range/);
-  assert.equal(agent.rentState(flatOf(state)), "not for this flat");
-  assert.match(agent.rentSays(flatOf(state))[0], /^The table is not for this flat/);
+  assert.equal(agent.rentState(flatOf(state)), "Built 2025. The official rent table does not cover it.");
+  assert.equal(agent.rentSays(flatOf(state))[0], "Built 2025. The official rent table does not cover it.");
 });
 
 test("without a size or a cold rent the panel says what is missing and offers the listing text", LIMIT, () => {
@@ -652,7 +652,7 @@ test("a model that invents a figure: the visitor reads the code's sentence and t
 
 test("the card says it too where there is no result, and with GUTHMANN's answer where there is one", LIMIT, () => {
   const flat = flatOf(at90(listing(1200, 60, "Baujahr: 2025"), { place: PLACE, ages: { value: null, source: "x", reason: "no answer" } }));
-  assert.match(words(rentCard(flat)), /The table is not for this flat/);
+  assert.match(words(rentCard(flat)), /Built 2025\. The official rent table does not cover it\./);
   assert.match(words(rentCard(createState().flats[0], { rents: NEAR })), /Asking rents in Kreuzberg in 2026: about 20 €/);
 });
 
