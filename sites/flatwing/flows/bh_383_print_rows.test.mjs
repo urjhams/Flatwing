@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "../../../scripts/waiting.mjs";
-import { readInput } from "../js/read_input.js";
+import { readInput, readyDate } from "../js/read_input.js";
 import { createState } from "../js/ui/store.js";
 import { readFlatFile } from "../js/ui/read_file.js";
 import * as rows from "../js/ui/rows.js";
@@ -159,4 +159,11 @@ test('BH-389 a plan picture without an address, beside one flat, asks "Is this t
   // beside two flats the picture belongs to neither by itself
   const two = add(add(add(createState(), "a.pdf", { facts: { address: ADDRESS }, text: "x" }), "b.pdf", { facts: { address: "Wiener Straße 12, 10999 Berlin" }, text: "x" }), "plan.png", { plan: drawn });
   assert.equal(two.rows.filter((row) => /Is this the plan of/.test(said(row))).length, 0);
+});
+
+test("BH-392 a file's ready date goes along to its flat: the row's listing says it so that it is read back", () => {
+  for (const ready of ["2027-09-01", "2027-09", "2027"]) {
+    const [row] = add(createState(), "loft.pdf", { facts: { address: ADDRESS, ready }, text: "x" }).rows;
+    assert.equal(readyDate(row.listing), ready);
+  }
 });
