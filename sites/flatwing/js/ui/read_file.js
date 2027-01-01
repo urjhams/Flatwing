@@ -47,7 +47,7 @@ const READERS = {
   readPdf: async (bytes, options) => (await import("../../plan-reader/pdf/read_pdf.js")).readPdf(bytes, { ...READER_PATHS.pdf, ...options }),
   readListing: async (pages) => (await import("../listing_pdf.js")).readListing(pages),
   findWalls: (image, how) => inWorker({ image }, how),
-  readSheet: (image, how) => inWorker({ image, ocr: onOurHost(READER_PATHS.ocr) }, how),
+  readSheet: (image, how) => inWorker({ image, ocr: onOurHost(READER_PATHS.ocr), size: how?.size }, how),
   async decode(file) {
     const bitmap = await createImageBitmap(file);
     const f = Math.min(1, LONG_SIDE / Math.max(bitmap.width, bitmap.height));
@@ -56,6 +56,9 @@ const READERS = {
     return context.getImageData(0, 0, context.canvas.width, context.canvas.height);
   },
 };
+
+/** The plan step's own reading of a picture as a sales sheet (BH-394). `size`: the flat's listed size, if any. */
+export const readPlanSheet = (image, { size } = {}) => within(FILE_MS, undefined, (signal) => READERS.readSheet(image, { signal, size }));
 
 async function shrunk(image) {
   const f = CHECK_SIDE / Math.max(image.width, image.height);

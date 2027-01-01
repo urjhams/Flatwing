@@ -8,16 +8,16 @@ async function walls(image) {
   return !!flat && isPlan(flat);
 }
 
-async function sheet(image, paths) {
+async function sheet(image, paths, listedSize) {
   const [{ readSheet }, { loadOcr }] = await Promise.all([import(PLAN_READER + "sheet/read_sheet.js"), import(PLAN_READER + "sheet/ocr.js")]);
   const engine = await loadOcr({ paths });
   if (!engine.ok) throw new Error("no OCR");
-  return readSheet(image, { ocr: engine.ocr, onStep: (step) => self.postMessage({ step }) });
+  return readSheet(image, { ocr: engine.ocr, listedSize, onStep: (step) => self.postMessage({ step }) });
 }
 
-self.onmessage = async ({ data: { image, ocr } }) => {
+self.onmessage = async ({ data: { image, ocr, size } }) => {
   try {
-    self.postMessage({ done: await (ocr ? sheet(image, ocr) : walls(image)) });
+    self.postMessage({ done: await (ocr ? sheet(image, ocr, size) : walls(image)) });
   } catch {
     self.postMessage({ failed: true });
   }
