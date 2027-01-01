@@ -8,6 +8,9 @@
 //     overlapping exactly one label, with nothing else close above or below the two lines.
 // An address is never read as a fact: the registered streets with a house number are suggested (see placesIn).
 // Only this flat's block is read, on the first page: see firstBlock. Past its end no fact is read and no address suggested.
+// A portal's print (BH-380): a unit cut from its figure is joined to it and icon letters are left out; the text under a
+// heading of this flat and a box right of the facts are passed over; `end` is where the other flats begin. A house under
+// another town's postcode is no suggestion: `elsewhere` is { plz, town } (BH-383). `flat.ready` is readyDate's (BH-392).
 import { amount } from "./cost_lines.js";
 import { DISTRICTS } from "./berlin.js";
 import { OTHER_FLATS, readInput, readyDate } from "./read_input.js";

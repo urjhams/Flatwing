@@ -215,7 +215,8 @@ function addressesIn(lines) {
       const footer = !own && (OFFICE.test(line) || (company && (lines.slice(i + 1, i + (split ? 4 : 3)).some((x) => IMPRINT.test(x)) || above.some((x) => /^Impressum\b/i.test(x)))));
       found.push({ address, i, labelled: own, company, footer, figures, placed: stated });
     };
-    if (/^\S.{2,80}$/.test(l) && !/€|m²|qm/i.test(l) && !ROOMS.test(l) && !ABOUT_FLOOR.test(l)
+    // The 60 letters do not count a district between the number and the postcode: "Neu-Hohenschönhausen (Ortsteil)".
+    if (/^\S.{2,60}$/.test(l.replace(/(?<=\d\s?[a-z]?),[^,\d]{3,40}(?=,\s*(?:D-)?1[0-4]\d{3}\b)/i, "")) && !/€|m²|qm/i.test(l) && !ROOMS.test(l) && !ABOUT_FLOOR.test(l)
       && !/\b(?:cold|warm|base) rent\b|\brent \((?:cold|warm)\)/i.test(l)) { // "Cold rent 500" is a price
       const split = /^1[0-4]\d{3}\s/.test(next) && !/\b1[0-4]\d{3}\b/.test(l);
       const whole = split ? `${l.replace(/,\s*$/, "")}, ${next}` : l;
