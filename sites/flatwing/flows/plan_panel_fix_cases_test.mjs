@@ -673,7 +673,6 @@ describe("Escape keeps what it does today", () => {
   test("with no panel open: the page and the focus stay", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
-    await page.click("#pages .pan header .x"); // a flat opens on Cost (D-040): closed, for no panel
     const tile = `.nine ${act("panel", "night")}`;
     await focus(page, tile);
     const before = await page.run(() => document.querySelector("#pages").innerHTML);

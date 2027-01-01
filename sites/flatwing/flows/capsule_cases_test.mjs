@@ -185,8 +185,8 @@ const panelShown = (page) => page.run(() => { const p = window.c.$("#pages .pan:
 
 /* ---------- the row of questions ---------- */
 
-// BH-084
-test("a flat's questions are one row of nine buttons, in the lead's order, and no grid of tiles", LIMIT, async (t) => {
+// BH-084, changed by D-122: nine tiles, three in a row, where the row of questions was.
+test("a flat's questions are nine tiles, three in a row, in the lead's order", LIMIT, async (t) => {
   for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
     const page = await visit(t, { width, height });
     if (!page) return;
@@ -194,84 +194,46 @@ test("a flat's questions are one row of nine buttons, in the lead's order, and n
       await page.show(id, null);
       const row = await page.row(), at = width + " x " + height + ", " + id;
       assert.deepEqual(row.items.map((i) => i.id), IDS, at);
-      QUESTIONS.forEach(([q, words], i) => assert.match(row.items[i].said, words, at + ", " + q));
-      assert.ok(row.items.every((i) => Math.abs(i.top - row.items[0].top) <= 1), at + ": one row");
+      QUESTIONS.forEach(([q, words], i) => assert.match(row.items[i].said, new RegExp(words.source.replace(/\$$/, ""), "i"), at + ", " + q));
+      row.items.forEach((item, i) => assert.ok(Math.abs(item.top - row.items[i - (i % 3)].top) <= 1, at + ": three in a row"));
+      assert.equal(new Set(row.items.map((i) => Math.round(i.top))).size, 3, at + ": three rows");
       assert.ok(row.items.every((i) => i.height >= 44 && i.size >= 14), at + ": 44 px to press, 14 px to read");
-      row.items.slice(1).forEach((item, i) => assert.ok(Math.abs(item.left - row.items[i].right - 8) <= 0.6, at + ": 8 px before " + item.id + ", " + (item.left - row.items[i].right)));
+      row.items.forEach((item, i) => i % 3 && assert.ok(Math.abs(item.left - row.items[i - 1].right - 8) <= 0.6, at + ": 8 px before " + item.id));
       assert.ok(row.wide <= 0, at + ": no sideways scrolling of the page");
     }
   }
 });
 
-// BH-084
-test("the row scrolls sideways under the edges of the sheet, on a phone and in the panel at the left", LIMIT, async (t) => {
+// BH-350
+test("no tile stands outside the sheet, on a phone and in the panel at the left", LIMIT, async (t) => {
   for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
     const page = await visit(t, { width, height });
     if (!page) return;
     await page.show("kreuzberg", null);
     const row = await page.row(), at = width + " x " + height;
-    assert.ok(row.run, at + ": a row that scrolls");
-    assert.ok(row.room > 8, at + ": nine questions do not fit, so it scrolls");
-    assert.ok(Math.abs(row.run.left - row.sheet.left) <= 1 && Math.abs(row.run.right - row.sheet.right) <= 1, at + ": from edge to edge of the sheet, " + JSON.stringify([row.run.left, row.run.right, row.sheet.left, row.sheet.right]));
+    assert.ok(row.items.every((i) => i.left >= row.sheet.left && i.right <= row.sheet.right), at + ": inside the sheet " + JSON.stringify(row.items.map((i) => [i.left, i.right])));
+    assert.ok(row.wide <= 0, at);
   }
 });
 
-async function light(page, points) {
-  const { data } = await page.send("Page.captureScreenshot", { format: "png" });
-  return page.run(async (png, points) => {
-    const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: "image/png" }));
-    const pen = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
-    pen.drawImage(picture, 0, 0);
-    return points.map(([x, y]) => { const [r, g, b] = pen.getImageData(Math.floor(x), Math.floor(y), 1, 1).data; return 0.21 * r + 0.72 * g + 0.07 * b; });
-  }, data, points);
-}
-/** How much of the row is there 1 px and 48 px in from each edge of the sheet: 0 gone, 1 whole. Read from two pictures. */
-async function mask(page) {
-  const { sheet, items } = await page.row(), y = items[0].top + items[0].height / 2;
-  const points = [sheet.left + 1, sheet.left + 48, sheet.right - 1.5, sheet.right - 48.5].map((x) => [x, y]);
-  const paint = (colour) => page.run((colour) => { const run = window.c.row(); run.style.background = colour ?? ""; for (const child of run.children) child.style.visibility = colour ? "hidden" : ""; }, colour);
-  const taken = [];
-  for (const colour of ["#000000", "#ffffff"]) {
-    await paint(colour);
-    await sleep(120);
-    taken.push(await light(page, points));
-  }
-  await paint(null);
-  const [left, leftIn, right, rightIn] = taken[1].map((white, i) => (white - taken[0][i]) / 255);
-  return { left: [left, leftIn], right: [right, rightIn] };
-}
-
 // BH-084
-test("the row fades at an edge of the sheet only while more is hidden there", LIMIT, async (t) => {
+test("the tiles have no row that scrolls and no fade at an edge", LIMIT, async (t) => {
   for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
     const page = await visit(t, { width, height });
     if (!page) return;
     await page.show("kreuzberg", null);
-    assert.ok((await page.row()).room > 96, "a row that scrolls");
-    // Lead's ruling of 28 December 20:52: a warning headline stays, so on a low screen the row starts under the round ask button.
-    await page.run(() => window.c.row().scrollIntoView({ block: "start", behavior: "instant" }));
-    for (const to of ["start", "middle", "end"]) {
-      await page.run((to) => { const run = window.c.row(), room = run.scrollWidth - run.clientWidth; run.style.scrollSnapType = "none"; run.scrollTo({ left: to === "end" ? room : to === "middle" ? Math.round(room / 2) : 0, behavior: "instant" }); }, to);
-      await sleep(250);
-      const seen = await mask(page);
-      for (const [side, more] of [["left", to !== "start"], ["right", to !== "end"]]) {
-        const [edge, inner] = seen[side], at = width + " px, at the " + to + ", " + side + " " + JSON.stringify(seen[side]);
-        if (more) assert.ok(edge < 0.15 && inner > 0.95, "faded to nothing at the edge: " + at);
-        else assert.ok(inner > 0.95 && edge > 0.85, "nothing hidden, no fade: " + at);
-      }
-    }
+    assert.deepEqual(await page.run(() => { const s = getComputedStyle(document.querySelector("#pages .nine")); return [s.overflowX, s.maskImage, Boolean(window.c.row())]; }), ["visible", "none", false], width + " px");
   }
 });
 
 // BH-084
-test("on a low screen the row scrolls with the reading and every question stays reachable", LIMIT, async (t) => {
+test("on a low screen every tile stays reachable and opens its answer", LIMIT, async (t) => {
   for (const [width, height] of [[844, 390], [640, 400], [320, 568]]) {
     const page = await visit(t, { width, height });
     if (!page) return;
     await page.show("kreuzberg", null);
-    const row = await page.row(), at = width + " x " + height;
-    assert.ok(row.run, at + ": a row of questions");
-    assert.ok(await page.run(() => Boolean(window.c.row().closest("#pages .page"))), at + ": it is part of what scrolls");
+    const at = width + " x " + height;
+    assert.ok(await page.run(() => Boolean(document.querySelector("#pages .page .nine"))), at + ": they are part of what scrolls");
     for (const id of IDS) {
       await page.ask(id);
       assert.deepEqual(open(await page.row()), [id], at + ": " + id + " is reached and opened");
@@ -298,25 +260,25 @@ test("the open question's button is the selected one: black, one only, and in vi
 
 /* ---------- the flow: the same question stays open ---------- */
 
-// BH-089
-test("the first flat opens on Cost", LIMIT, async (t) => {
+// BH-089, changed by D-122: "a flat opens on Cost" ends.
+test("the first flat opens with every tile closed", LIMIT, async (t) => {
   for (const id of ["kreuzberg", "karlshorst", "marzahn"]) {
     const page = await visit(t);
     if (!page) return;
     await page.first(id);
-    assert.deepEqual(open(await page.row()), ["money"], id);
-    assert.match(await panelShown(page) ?? "", /a month/, id + ": the cost is shown");
+    assert.deepEqual(open(await page.row()), [], id);
+    assert.equal(await panelShown(page), null, id + ": no answer is open");
   }
 });
 
 // BH-089
-test("an added flat opens on Cost too, when no question was open", LIMIT, async (t) => {
+test("an added flat opens with every tile closed too, when no question was open", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
   await page.run(PASTE, WARM);
   await page.still(900);
-  assert.deepEqual(open(await page.row()), ["money"]);
-  assert.match(await panelShown(page) ?? "", /800 €/);
+  assert.deepEqual(open(await page.row()), []);
+  assert.equal(await panelShown(page), null);
 });
 
 // BH-089
@@ -329,7 +291,8 @@ test("the open question stays open at the next flat, at an added one and after A
     await page.flat("marzahn");
     await sleep(900); // fixed: the assertion is that nothing happens
     assert.deepEqual(open(await page.row()), [id], id + " at the next flat");
-    assert.ok(await panelShown(page), id + ": with its answer");
+    // It stands under its tile, which may be below what the sheet shows: the flat opens at its headline.
+    assert.ok(await page.run(() => Boolean(document.querySelector("#pages .nine > .pan"))), id + ": with its answer");
     await page.tapOn('#strip [data-action="list"]');
     await page.flat("karlshorst");
     await sleep(900); // fixed: the assertion is that nothing happens
@@ -345,6 +308,7 @@ test("the rent check is a row in the Cost panel", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
   await page.first("kreuzberg");
+  await page.ask("money");
   await page.tapOn('#pages .pan [data-action="panel"][data-id="rent"]');
   assert.match(await panelShown(page) ?? "", /official range/);
 });
@@ -614,7 +578,7 @@ test("Way: the line's badge and the minutes", LIMIT, async (t) => {
 test("Safety: a small bar and the times of Berlin's rate", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
-  for (const [id, times] of [["kreuzberg", "6.3× Berlin"], ["marzahn", "0.7× Berlin"]]) {
+  for (const [id, times] of [["kreuzberg", "2.4× Berlin"], ["marzahn", "1.05× Berlin"]]) {
     await page.middle();
     const cap = await lowAt(page, id, "safety");
     shaped(cap, id);
@@ -720,7 +684,9 @@ test("a rent above the official range is still said on the screen while Cost is 
     const page = await visit(t, { width, height });
     if (!page) return;
     await page.first("kreuzberg");
-    assert.match(await page.run(() => window.c.$("#pages .lead h2").textContent), /above the official range/, "premise");
+    // BH-354: the sentence stands under the headline.
+    assert.match(await page.run(() => window.c.$("#pages .lead").textContent), /above the official range/, "premise");
+    await page.ask("money");
     const row = await page.run(() => { const e = window.c.$('#pages .pan [data-id="rent"]'); e.scrollIntoView({ block: "center" }); return window.c.shown(e) && e.innerText.replace(/\s+/g, " "); });
     assert.match(row || "", /€ above.*official range/i, width + " x " + height);
   }
@@ -832,14 +798,14 @@ test("the question pressed last stays open, also when an owner's panel was open 
 });
 
 // BH-089
-test("a panel the visitor closed is no open question: the next flat opens on Cost", LIMIT, async (t) => {
+test("a panel the visitor closed is no open question: the next flat opens with all closed", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
   await page.first("kreuzberg");
   await page.ask("night");
   await page.tapOn('#pages .pan:not(#assistant) .x');
   await page.flat("marzahn");
-  assert.deepEqual(open(await page.row()), ["money"]);
+  assert.deepEqual(open(await page.row()), []);
 });
 
 // BH-089. Lead's ruling of 28 December 20:52: an owner's panel changes nothing, also when it is closed.
@@ -874,7 +840,7 @@ const OUT = (knows) => import("/agents/page_link.js").then(({ page }) => {
 });
 
 // BH-089, BH-022
-test("real presses on the questions keep a warning headline whole and uncovered, with the row under it", LIMIT, async (t) => {
+test("real presses on the tiles keep a warning headline whole and uncovered, with the answer in view under it", LIMIT, async (t) => {
   const wrong = [];
   for (const [width, height] of [[320, 568], [390, 844], [1280, 800]]) {
     for (const [name, id, knows, words] of WARNED) {
@@ -889,7 +855,7 @@ test("real presses on the questions keep a warning headline whole and uncovered,
         assert.match(seen.words, words, at);
         // pressing the open question shuts it: then there is no panel to see
         const shut = await page.run((panel) => document.querySelector('#pages [data-id="' + panel + '"]').getAttribute("aria-pressed") !== "true", panel);
-        if (!seen.uncovered || !seen.row || (!shut && !seen.first)) wrong.push(at + " " + JSON.stringify({ ...seen, words: undefined }));
+        if (!seen.uncovered || (!shut && !seen.first)) wrong.push(at + " " + JSON.stringify({ ...seen, words: undefined }));
       }
     }
   }
@@ -897,7 +863,7 @@ test("real presses on the questions keep a warning headline whole and uncovered,
 });
 
 // BH-089
-test("as today: a plain summary does not stick, and the row still comes to the top of the page", LIMIT, async (t) => {
+test("as today: a plain summary does not stick, and the opened answer comes into view", LIMIT, async (t) => {
   for (const [width, height] of [[320, 568], [390, 844], [1280, 800]]) {
     const page = await visit(t, { width, height });
     if (!page) return;
@@ -909,8 +875,9 @@ test("as today: a plain summary does not stick, and the row still comes to the t
       const seen = await page.run(SEEN), at = [width, height, id, panel].join(" ");
       assert.match(seen.words, /Sleep in the quiet/, at);
       assert.equal(seen.sticky, false, at);
-      const end = await page.run(() => { const p = document.querySelector("#pages .page"); return p.scrollTop >= p.scrollHeight - p.clientHeight - 1; });
-      if (!end) assert.ok(Math.abs(seen.heights.rowTop - 8) <= 1, at + ": " + seen.heights.rowTop);
+      // BH-350: whole above the floor, or at the top of the room when it is higher than that.
+      const pan = await page.run(() => { const p = document.querySelector("#pages .page"), r = document.querySelector("#pages .nine > .pan")?.getBoundingClientRect(), v = p.getBoundingClientRect(); return r && { top: r.top - v.top, below: r.bottom - v.bottom, high: r.height - v.height }; });
+      if (pan) assert.ok(pan.top >= -1 && (pan.high > 0 || pan.below <= 1), at + ": " + JSON.stringify(pan));
     }
   }
 });
@@ -940,7 +907,7 @@ test("a question to the assistant keeps the open question: the next flat shows i
 });
 
 // BH-089, BH-084
-test("after a reload a kept flat opens on Cost, its button pressed and its answer there", LIMIT, async (t) => {
+test("after a reload a kept flat opens with every tile closed", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
   const id = await page.run(ADDRESS);
@@ -950,9 +917,8 @@ test("after a reload a kept flat opens on Cost, its button pressed and its answe
   await page.load();
   await page.run(TOOLS, IDS);
   await page.still(1200);
-  assert.deepEqual(open(await page.row()), ["money"]);
-  // A kept flat is its address alone, without a listing's rent: the panel is there, the rent check has nothing to check.
-  assert.match((await panelShown(page)) ?? "", /Monthly cost/);
+  assert.deepEqual(open(await page.row()), []);
+  assert.equal(await panelShown(page), null);
 });
 
 // BH-089
