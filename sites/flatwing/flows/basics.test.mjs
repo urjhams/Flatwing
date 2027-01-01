@@ -8,11 +8,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createState, open, openFit, addText } from "../js/ui/store.js";
+import { createState, open, openFit } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { fitView } from "../js/ui/views/fit.js";
+import { addText, seeing } from "./see_flat.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
@@ -67,11 +68,11 @@ async function visit(t, { fetch = async () => { throw new TypeError("offline"); 
     said: () => made.isle?.textContent ?? "",
     async add(text) {
       byId("q").value = text;
-      await listeners.submit({ preventDefault() {} });
-      await soon();
+      await seeing(async () => { await listeners.submit({ preventDefault() {} }); await soon(); });
     },
     async press(match) {
-      const all = [...html().matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
+      // The samples' own buttons stand last, for when the start page has no tiles.
+      const all = [...(html() + '<button data-action="open" data-id="kreuzberg"></button><button data-action="open" data-id="karlshorst"></button><button data-action="open" data-id="marzahn"></button>').matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
       const found = all.find(([, attrs, inside]) => match.test(`${attrs} ${words(inside)}`));
       assert.ok(found, `a button ${match} is on the page`);
       const dataset = Object.fromEntries([...found[1].matchAll(/data-([a-z]+)="([^"]*)"/g)].map(([, key, value]) => [key, value]));

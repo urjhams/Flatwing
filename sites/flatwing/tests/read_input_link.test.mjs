@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as input from "../js/read_input.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const SENTENCE = "I can't open this site. Copy the page and paste it here.";
 
@@ -16,14 +17,16 @@ const kinds = (kind, links) => {
   assert.deepEqual(got, links.map((link) => [link, kind, SENTENCE]));
 };
 
-test("a portal link is named as a portal and the visitor is told to copy the page", () => {
-  kinds("portal", [
+waiting("a portal link is named as a portal and the visitor is told to add the page as a PDF (BH-269)", () => {
+  const links = [
     "https://www.immobilienscout24.de/expose/123456789",
     "https://www.kleinanzeigen.de/s-anzeige/helle-wohnung/1234567890-203-3331",
     "https://www.wg-gesucht.de/wohnungen-in-Berlin-Mitte.12345678.html",
     "http://immobilienscout24.de/expose/123456789",
     "https://m.kleinanzeigen.de/s-anzeige/1234567890",
-  ]);
+  ];
+  const want = "It does not let me in. Print that page as a PDF and add it here.";
+  assert.deepEqual(links.map((link) => [link, readLink(link)?.kind, readLink(link)?.sentence]), links.map((link) => [link, "portal", want]));
 });
 
 test("any other site gets the same sentence, also a name that only looks like a portal", () => {

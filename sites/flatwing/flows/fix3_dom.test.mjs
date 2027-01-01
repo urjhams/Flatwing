@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { createBridge } from "../js/ui/world_bridge.js";
+import { seeing } from "./see_flat.mjs";
 
 const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a5", str_name: "Turmstraße", hnr: 5, plz: "10559", ort_name: "Moabit", plr_nr: "01100101" } };
@@ -103,8 +104,7 @@ async function visit(t, { hold = false } = {}) {
     },
     async type(text) {
       get("q").value = text;
-      await listeners.submit({ target: {}, preventDefault() {} });
-      await soon();
+      await seeing(async () => { await listeners.submit({ target: {}, preventDefault() {} }); await soon(); });
     },
   };
   return page;

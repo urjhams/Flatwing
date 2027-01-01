@@ -13,6 +13,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 import { fileURLToPath } from "node:url";
 import { directory } from "../js/directory.js";
 import { FORGET, read, write } from "../js/keep.js";
@@ -78,11 +79,17 @@ test("the sentence about the listing's year has its source line under it, on the
   const listing = "(not checked). An owner: the listing you pasted, not checked", city = "The city of Berlin: Gebäudealter der Wohngebäude, as of 2015";
   const both = (flat) => [rentPanel({ panel: "rent" }, flat), rentCard(flat)].map((html) => words(html).replaceAll("&nbsp;", " "));
   for (const said of both(rented("Baujahr: 1955", OLD))) assert.ok(said.includes(`the listing says 1955 ${listing}`) && !said.includes(city), said);
-  for (const said of both(rented(LISTED, OLD))) assert.ok(said.includes(`So the range is for both. An owner: the listing you pasted, not checked ${city}`), said);
+  for (const said of both(rented(LISTED, OLD))) assert.ok(said.includes("the listing says 2020 (not checked)"), said);
   for (const said of both(rented("", OLD))) assert.ok(!said.includes("the listing says"), said);
-  for (const html of [rentPanel({ panel: "rent" }, rented(LISTED, OLD)), rentCard(rented(LISTED, OLD))]) assert.match(html, /So the range is for both\.<\/p><p class="src">[^]*?An owner:[^]*?<\/p><p class="src">[^]*?The city of Berlin:/, "each on a line of its own");
   const none = rented("Baujahr: 2025");
   for (const said of both(none)) assert.ok(said.includes(`the listing says 2025 ${listing}`), said);
+});
+
+waiting("BH-330 the sentence about the listing's year says the city's years are used, with its source lines under it", LIMIT, () => {
+  const city = "The city of Berlin: Gebäudealter der Wohngebäude, as of 2015";
+  const html = [rentPanel({ panel: "rent" }, rented(LISTED, OLD)), rentCard(rented(LISTED, OLD))];
+  for (const said of html.map((one) => words(one).replaceAll("&nbsp;", " "))) assert.ok(said.includes(`So the range uses the city's years. An owner: the listing you pasted, not checked ${city}`), said);
+  for (const one of html) assert.match(one, /So the range uses the city(?:'|&#39;)s years\.<\/p><p class="src">[^]*?An owner:[^]*?<\/p><p class="src">[^]*?The city of Berlin:/, "each on a line of its own");
 });
 
 // ---- who says that something is left out ----
@@ -96,31 +103,6 @@ test("the page says itself that part of an answer is left out, so nobody reads i
   const desk = { answer: "official", sentence: "It is.", sources: [], contact_pages: [] };
   assert.equal(deskAnswer({ ...desk, shortened: true }).lines.at(-1), OWN);
   assert.ok(!deskAnswer(desk).lines.join(" ").includes("too long"));
-});
-
-// ---- forgetting, and what the design branch added to the page ----
-// BH-064
-test("Forget everything in another tab, while the tour plays here: the flats the tour put aside are gone, and no answer stays", LIMIT, async (t) => {
-  Object.assign(El.prototype, { prepend(...nodes) { this.children.unshift(...nodes); }, contains(node) { return node === this; } }); // the tour's bar uses them
-  const page = await visit(t);
-  await page.add(KARL);
-  await page.press("keep-yes");
-  const { answers } = AssistantMount, one = answers.begin("A question");
-  answers.finish(one);
-  one.his = true; // the visitor scrolled in it
-  await page.press("home");
-  await page.press("tour");
-  const bar = () => globalThis.document.body.children.find((node) => node.id === "tour");
-  await until(() => bar() && !bar().hidden, "the tour");
-  page.on.device.clear(); // the other tab took the entry away first (js/keep.js forgetAll)
-  for (const listener of page.heard.storage) listener({ key: FORGET, newValue: "1" });
-  await soon();
-  assert.equal(bar()?.hidden ?? true, true, "the tour has stopped");
-  assert.deepEqual([page.own(), page.state().notice, page.state().at], [[], GONE, null]);
-  assert.deepEqual([answers.asked, answers.running], [[], null]);
-  await page.press("list");
-  assert.ok(!page.shown().includes(KARL), page.shown());
-  assert.equal(page.kept(), "");
 });
 
 // BH-062

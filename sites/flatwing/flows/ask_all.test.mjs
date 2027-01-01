@@ -14,8 +14,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { directory } from "../js/directory.js";
 import { partners } from "../js/ui/partners.js";
-import { write_message } from "../js/message.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing, noMessage } from "./viewing.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -109,16 +110,12 @@ async function visit(t, { ask = () => [], owners = OWNERS } = {}) {
       assert.ok(chip, `the page offers the question about ${fact}: ${page.shown()}`);
       await page.click(chip);
     },
-    /** The German message for a flat is there to read. */
-    async message(flat, ref, fact) {
-      const { german, meaning } = write_message({ ref }, fact);
-      if (!page.shown().includes(german)) {
-        const read = buttons(page.html()).find((b) => b.data.id === flat && /message/i.test(b.text));
-        assert.ok(read, `the message for ${flat}, or a button that shows it: ${page.shown()}`);
-        await page.click(read);
-      }
-      assert.ok(page.shown().includes(german), `the German message for ${ref}: ${page.shown()}`);
-      assert.ok(page.shown().includes(meaning), "and what it means");
+    /** No message for a flat that no site answers for: the question stands to check at the viewing on that flat. */
+    async toCheck(flat, about) {
+      noMessage(page.html());
+      await page.flat(flat);
+      atViewing(page.html(), about);
+      await page.list();
     },
   };
   await page.list();
@@ -139,7 +136,7 @@ const unit = (ref, more = {}) => ({ ref, known: true, pets: "yes", bedroom: "yar
 const lindenhof = () => [unit("WS-101"), unit("WS-102", { bedroom: "street" })];
 
 // BH-026, BH-031
-test("one question in the visitor's words: one consent card with the exact request, what stays here, and nothing is sent yet", async (t) => {
+waiting("one question in the visitor's words: one consent card with the exact request, what stays here, and nothing is sent yet (BH-026)", async (t) => {
   const page = await visit(t, { ask: lindenhof });
   await page.type(CAT);
   assert.ok(page.shown().includes(PETS.sentence), `the exact request: ${page.shown()}`);
@@ -147,7 +144,7 @@ test("one question in the visitor's words: one consent card with the exact reque
   assert.equal(page.all(AGREE).length, 1, "one card for the one partner");
   assert.equal(page.all(DECLINE).length, 1);
   staysHere(page);
-  await page.message("marzahn", "WS-103", "pets");
+  await page.toCheck("marzahn", /pets|cat|dog/i);
   assert.equal(page.calls.length, 0, "not a single request before the visitor agreed");
 });
 
@@ -160,14 +157,14 @@ test("what leaves holds the flat numbers and the question only, whatever was typ
 });
 
 // BH-026
-test("after consent: one call for both flats of the partner, the answers with label and date, a message for the flat without an agent", async (t) => {
+waiting("after consent: one call for both flats of the partner, the answers with label and date, no message for the flat without an agent (BH-026)", async (t) => {
   const page = await visit(t, { ask: lindenhof });
   await page.type(CAT);
   await page.press(AGREE);
   assert.deepEqual(page.calls, [PETS]);
   assert.ok(page.shown().includes(SITE), `the answers on the list screen: ${page.shown()}`);
   assert.match(page.shown(), /20 Dec|2026-12-20/, "with their date");
-  await page.message("marzahn", "WS-103", "pets");
+  await page.toCheck("marzahn", /pets|cat|dog/i);
   for (const id of ["kreuzberg", "karlshorst"]) {
     await page.flat(id);
     const tile = page.tile("pets");
@@ -175,7 +172,7 @@ test("after consent: one call for both flats of the partner, the answers with la
     assert.match(tile.text, /Lindenhof Homes/);
   }
   await page.flat("marzahn");
-  assert.ok(page.tile("pets").dashed, "nobody answered for Marzahn");
+  assert.match(page.html().match(/<section id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "", /Pets allowed\?/, "nobody answered for Marzahn");
 });
 
 // BH-026
@@ -257,7 +254,7 @@ test("demands changed while the card was open: nothing is sent and the card show
 });
 
 // BH-013
-test("a partner that stays silent is named within 10 seconds, asked only once, and its flats get the message", async (t) => {
+waiting("a partner that stays silent is named within 10 seconds, asked only once, and its flats have the question to check at the viewing (BH-013)", async (t) => {
   const page = await visit(t, { ask: () => new Promise(() => {}) });
   await page.type(CAT);
   const [agree] = page.all(AGREE);
@@ -269,16 +266,16 @@ test("a partner that stays silent is named within 10 seconds, asked only once, a
   t.mock.timers.tick(10_000);
   await soon();
   assert.match(page.shown(), /Lindenhof Homes did not answer\. Nothing changed\./);
-  await page.message("kreuzberg", "WS-101", "pets");
+  await page.toCheck("kreuzberg", /pets|cat|dog/i);
 });
 
 // BH-026
-test("a question of the visitor's own goes to no site: every flat gets it as a yes or no message, as plain text", async (t) => {
+waiting("a question of the visitor's own goes to no site: every flat has it to check at the viewing, as plain text (BH-026)", async (t) => {
   const page = await visit(t, { ask: lindenhof });
   const own = "Is there a lift <img src=x>?";
   await page.type(own);
   assert.equal(page.all(AGREE).length, 0, "no site can answer it");
-  await page.message("marzahn", "WS-103", own);
+  await page.toCheck("marzahn", /Is there a lift/);
   assert.doesNotMatch(page.html(), /<img/i, "the visitor's words stay text");
   assert.equal(page.calls.length, 0);
 });

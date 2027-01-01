@@ -4,13 +4,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createState, addText, found, open, openFit, openPanel, OFFLINE } from "../js/ui/store.js";
+import { createState, found, open, openFit, openPanel, OFFLINE } from "../js/ui/store.js";
 import { createSuggest } from "../js/ui/suggest.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { allView } from "../js/ui/views/all.js";
 import { DOCK_BOX, START_BOX } from "../js/ui/views/start.js";
 import { KARL, LEIPZIGER, soon, until, visit, words } from "./remembered_page.mjs";
+import { addText, seeing } from "./see_flat.mjs";
 
 const LIMIT = { timeout: 20_000 };
 const CSS = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
@@ -265,7 +266,7 @@ test("on the start screen it is said once, by the box", LIMIT, async (t) => {
 // BH-016
 test("a listing whose house cannot be looked up says it once, under its own flat", LIMIT, async (t) => {
   const page = lit(await visit(t, undefined, { city: { down: (url) => url.includes("adressen_berlin") } }));
-  await page.type("Oranienstraße 25, 10999 Berlin\nKaltmiete: 700 €\nWohnfläche: 58 m²\nZimmer: 2");
+  await seeing(() => page.type("Oranienstraße 25, 10999 Berlin\nKaltmiete: 700 €\nWohnfläche: 58 m²\nZimmer: 2"));
   await until(() => page.own()[0]?.offline, "the flat is marked");
   await soon();
   assert.equal(times(page), 1, page.pill() + " | " + page.shown());

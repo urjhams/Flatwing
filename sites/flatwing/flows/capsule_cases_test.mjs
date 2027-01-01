@@ -131,7 +131,7 @@ async function visit(t, { width = 390, height = 844 } = {}) {
   await page.run(TOOLS, IDS);
   await sleep(700);
   page.tapOn = (selector) => page.press(selector, { wait: 900 });
-  page.first = (id) => page.tapOn('#land [data-action="open"][data-id="' + id + '"]');
+  page.first = (id) => page.sample(id, 900);
   page.flat = (id) => page.tapOn('#strip [data-action="open"][data-id="' + id + '"]');
   page.ask = (id) => page.tapOn('#pages [data-action="panel"][data-id="' + id + '"]');
   page.capsule = () => page.run(() => window.c.capsule());
@@ -166,7 +166,7 @@ async function visit(t, { width = 390, height = 844 } = {}) {
 }
 
 /** The tour's address with its recorded figures and no listing: a flat whose bedroom side nobody has said. Its id. */
-const ADDRESS = () => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), fetch("/data/baked/tour.json").then((r) => r.json())]).then(([{ page }, store, record]) => {
+const ADDRESS = () => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), fetch("/recorded_address.json").then((r) => r.json())]).then(([{ page }, store, record]) => {
   let state = store.addText(page.get(), record.address.label.split(",")[0]);
   const id = state.waiting;
   state = store.learned(store.found(state, id, [record.address]), id, record.facts, false, new Date().toISOString().slice(0, 10));

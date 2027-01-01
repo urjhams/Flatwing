@@ -9,6 +9,11 @@ import { flatView, tabs } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { allView } from "../js/ui/views/all.js";
 import { createBridge } from "../js/ui/world_bridge.js";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing, noMessage } from "./viewing.mjs";
+
+/** The prepared message and its tool go (BH-274): what is asked of a message holds only while there is one. */
+const MESSAGES = (() => { const names = new Set(); registerActions({ register: (a) => names.add(a.name) }); return names.has("write_message"); })();
 
 const SAMPLES = ["kreuzberg", "karlshorst", "marzahn"];
 const NAMES = /Kreuzberg|Karlshorst|Marzahn|WS-10\d/;
@@ -63,17 +68,20 @@ test("a found address, a pasted listing and a map pin each take the samples out 
 });
 
 // BH-026
-test("BH-026: Ask all reaches no sample that left the list: no card, no flat number, no message", async () => {
+waiting("BH-026: Ask all reaches no sample that left the list: no card, no flat number, and his own flat has the question to check at the viewing", async () => {
   const before = await askAll(createState().flats, "pets", { owners: OWNERS, listings: listings(createState().flats) });
   assert.deepEqual(before.cards[0]?.refs, ["WS-101", "WS-102"], "the demo asks the company about its two, the third gets a message");
   // His flat with a listing gets the message. One with only an address needs the listing first (D-015).
-  for (const [mine, says] of [[addText(createState(), LISTING), /Message for Leipziger Straße 47/], [address(), /Oranienstraße 25.*needs the listing/]]) {
+  for (const [mine, says] of [[addText(createState(), LISTING), /Leipziger Straße 47/], [address(), /Oranienstraße 25.*needs the listing/]]) {
     const state = list(mine);
     const after = await askAll(state.flats, "pets", { owners: OWNERS, listings: listings(state.flats) });
     assert.deepEqual(after.cards, []);
     const shown = allView(onAll(state, { id: 1, fact: "pets", fixed: true, cards: after.cards, notes: [], declined: [] }));
     assert.doesNotMatch(shown, NAMES);
     assert.match(words(shown), says);
+    noMessage(shown);
+    const own = state.flats.find((f) => f.id === "added-1");
+    if (own.text) atViewing(flatView(open(state, "added-1")), /pets|cat|dog/i);
   }
 });
 
@@ -170,23 +178,31 @@ test("an agent reads and asks all of the listed flats only", async (t) => {
   assert.deepEqual(read.ranking.map((r) => r.id), ["added-1"]);
   assert.ok(read.questions.every((q) => q.flat === "added-1"));
   const bare = await run("ask_all", { fact: "pets" });
-  assert.deepEqual(bare.messages, [], "D-015: only an address, so no message");
+  assert.deepEqual(bare.messages ?? [], [], "D-015: only an address, so no message");
   assert.match(bare.sent, /^Nothing was sent\. Oranienstraße 25 has only an address/);
-  assert.deepEqual((await actions(addText(createState(), LISTING))("ask_all", { fact: "pets" })).messages.map((m) => m.flat), ["added-1"]);
+  const listed = await actions(addText(createState(), LISTING))("ask_all", { fact: "pets" });
+  if (MESSAGES) assert.deepEqual(listed.messages.map((m) => m.flat), ["added-1"]);
 });
 
 test("an agent that names a sample reaches it with its number, and showing it brings the samples back", async (t) => {
   t.after(() => connect(null));
   const run = actions(address());
-  assert.match((await run("write_message", { flat: "kreuzberg", question: "pets" })).german, /WS-101/);
+  const reached = await run("ask_owner", { flat: "kreuzberg", fact: "pets" });
+  assert.equal(reached.ok, true);
+  if (MESSAGES) assert.match(JSON.stringify(reached), /WS-101/); // its number stands in the message
   assert.equal((await run("show_on_map", { flat: "kreuzberg", property: "night" })).ok, true);
   assert.equal((await run("get_comparison")).ranking.length, 4);
 });
 
 test("when nothing is open about his one flat, the card sends him to see it, without talk of first place", () => {
   const state = list(answer(addText(createState(), LISTING), "added-1", { genuine: "yes" }, "test"));
-  assert.match(note(state), /^Go and see it: Leipziger Straße 47 What to check there:/);
+  assert.match(note(state), /^Go and see it: Leipziger Straße 47/);
   assert.doesNotMatch(note(state), /first place/);
+});
+
+waiting("BH-025 the note of the win names the list Check at the viewing", () => {
+  const state = list(answer(addText(createState(), LISTING), "added-1", { genuine: "yes" }, "test"));
+  assert.match(note(state), /^Go and see it: Leipziger Straße 47.*Check at the viewing/);
 });
 
 async function world(state) {

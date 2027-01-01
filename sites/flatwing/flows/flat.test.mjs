@@ -14,12 +14,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { bySide } from "../tests/noise_sun.mjs";
 import { readFileSync } from "node:fs";
-import { createState, addText, found, open, answer, dismiss } from "../js/ui/store.js";
+import { createState, found, open, answer, dismiss } from "../js/ui/store.js";
 import { settle } from "../js/settle.js";
 import { icon } from "../../../prototype/icons.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { tileWords } from "../js/ui/views/city.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { addText } from "./see_flat.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -101,21 +102,18 @@ test("the headline says what matters about the flat, and follows the answer abou
   assert.match(headline(answer(sample("kreuzberg"), "kreuzberg", { side: "street" }, "Lindenhof Homes")), /bedroom gets the street/i);
 });
 
-test("every fact is a button: solid when known, dashed when only the owner knows it", () => {
+test("every fact of the city is a solid button", () => {
   const html = flatView(sample("kreuzberg"));
   for (const [name, value] of [["Night noise", /39.*60/], ["Sun", /6\.8 h/], ["To Alex", /13 min/], ["Groceries", /151 m/], ["Kitas", /19/], ["Safety", /464|6\.3/]]) {
     const b = tile(html, name);
     assert.ok(!classes(b).includes("q"), `${name} is solid`);
     assert.match(figures(sample("kreuzberg"), name), value, name);
   }
-  assert.match(words(html), /What only the owner knows/);
-  for (const name of ["Really on offer?", "Bedroom side", "Pets allowed?", "See it", "Heating works?"]) assert.ok(classes(tile(html, name)).includes("q"), `${name} is dashed`);
   for (const b of tiles(html)) assert.ok(attr(b, "data-action") && attr(b, "data-id"), `"${b.text}" can be pressed`);
 });
 
 test("an answered question is no longer dashed", () => {
   const html = flatView(answer(sample("kreuzberg"), "kreuzberg", { side: "yard" }, "Lindenhof Homes"));
-  assert.ok(classes(tile(html, "Pets allowed?")).includes("q"));
   const side = tiles(html).find((b) => /yard|quiet side/i.test(b.text));
   assert.ok(side && !classes(side).includes("q"), "the bedroom side is a solid button that says which side");
   assert.match(side.text, /Lindenhof Homes/, "and who said it");
@@ -230,8 +228,7 @@ test("in the running page a press opens the panel and close shuts it", async (t)
 
   const click = (b) => listeners.click({ target: { closest: () => ({ dataset: Object.fromEntries([...b.attrs.matchAll(/data-([a-z]+)="([^"]*)"/g)].map(([, k, v]) => [k, v])) }) } });
   const shown = () => elements.pages.innerHTML;
-  const kreuzberg = buttons(elements.land.innerHTML).find((b) => attr(b, "data-id") === "kreuzberg");
-  click(kreuzberg);
+  click({ attrs: 'data-action="open" data-id="kreuzberg"' }); // the start page need not have a tile for it
   click(tile(shown(), "Night noise"));
   assert.match(words(panelOf(shown())), /39 ?dB/, "the night panel is on the flat's page");
   const close = buttons(panelOf(shown())).find((b) => /close/i.test(`${b.label} ${b.text}`));
@@ -318,36 +315,4 @@ test("a city question is its button, a short figure with its label, and the icon
     .filter(([, selector]) => /\.(tile|src)\b/.test(selector))
     .flatMap(([, , body]) => [...body.matchAll(/font(?:-size)?:[^;]*?([\d.]+)px/g)].map((m) => Number(m[1])));
   assert.ok(sizes.length && sizes.every((size) => size >= 14), `sizes: ${sizes}`);
-});
-
-const OWNER = ["Really on offer?", "Bedroom side", "Pets allowed?", "See it", "Heating works?"];
-
-test("under What only the owner knows stand the open questions of this flat, dashed, each with an icon", () => {
-  for (const state of [sample("kreuzberg"), added()]) {
-    const [city, owner, ...more] = flatView(state).split("What only the owner knows");
-    assert.ok(owner !== undefined && !more.length, "the section is there, once");
-    assert.ok(tiles(city).length && tiles(city).every((b) => !classes(b).includes("q")), "what the city knows comes first, solid");
-    for (const name of OWNER) assert.ok(classes(tile(owner, name)).includes("q"), `${name} is dashed, below the heading`);
-    for (const [, attrs, inside] of owner.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) if (/class="tile\b/.test(attrs)) assert.match(inside, /<svg\b/);
-  }
-});
-
-// BH-030
-test("an answered question is solid and says who answered and when; a claim stays dashed", () => {
-  const id = (name) => attr(tile(flatView(sample("marzahn")), name), "data-id");
-  const after = (state, name) => tiles(flatView(state)).find((b) => attr(b, "data-id") === id(name));
-  for (const [name, fact, value, source, by] of [
-    ["Bedroom side", "side", "yard", "message", "Ms Weber"],
-    ["Pets allowed?", "pets", "yes", "message", "Ms Weber"],
-    ["Heating works?", "heating", "yes", "site", "Sample Heat Company"],
-    ["Really on offer?", "genuine", "yes", "site", "Sample Property Manager"],
-  ]) {
-    const b = after(settled(sample("marzahn"), "marzahn", fact, value, source, by), name);
-    assert.ok(b && !classes(b).includes("q"), `${name} is solid`);
-    assert.match(b.text, new RegExp(by), `${name}: who`);
-    assert.match(b.text, /23 Dec|2026-12-23/, `${name}: when`);
-    if (fact === "pets") assert.match(b.text, /\byes\b/i, "and what the answer was");
-  }
-  const claim = after(settled(sample("marzahn"), "marzahn", "genuine", "yes", "message", "Ms Weber"), "Really on offer?");
-  assert.ok(classes(claim).includes("q"), "that is a claim, not proof");
 });

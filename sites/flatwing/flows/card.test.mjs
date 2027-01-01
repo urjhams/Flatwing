@@ -14,8 +14,9 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { partners } from "../js/ui/partners.js";
 import { CATALOG, MANIFEST, ownFile } from "./peer_stand_in.mjs";
-import { write_message } from "../js/message.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing } from "./viewing.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -138,14 +139,18 @@ async function open(page, code = CODE) {
   await page.press(AGREE);
 }
 
-function offersMessage(page) {
-  const { german } = write_message({ ref: "WS-103" }, "side");
-  assert.ok(page.shown().includes(german), `the message is offered: ${page.shown()}`);
+const listed = (html) => html.match(/<section id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "";
+const stillListed = (page, questions = [/Bedroom side/, /Pets allowed\?/, /Heating works\?/]) => {
+  for (const question of questions) assert.match(listed(page.html()), question);
+};
+
+function toCheck(page) {
+  atViewing(page.html(), /bedroom|side/i);
   assert.match(page.html(), /<textarea\b[^>]*id="reply"/, "with a place for the reply");
 }
 
 function nothingAnswered(page) {
-  for (const fact of ["side", "pets", "genuine", "heating"]) assert.ok(page.tile(fact).dashed, `${fact} stays open`);
+  assert.ok(page.tile("genuine").dashed, "genuine stays open");
   for (const answer of ["Yard side", "Street side", "Pets: yes", "Heating: yes"]) assert.ok(!page.shown().includes(answer), `no answer is shown: ${answer}`);
 }
 
@@ -185,8 +190,14 @@ test("the answers of the card show at once, by message, not checked, the ranking
   assert.notEqual(page.order()[0], "marzahn", "the ranking moved");
 
   await page.press(/^undo$/i);
-  for (const fact of ["side", "pets", "heating"]) assert.ok(page.tile(fact).dashed, `${fact} is open again`);
   assert.deepEqual(page.order(), before);
+});
+
+waiting("BH-326 the answers of the card show at once, by message, not checked, the ranking moves and Undo takes them back", async (t) => {
+  const page = await marzahn(t);
+  await open(page);
+  await page.press(/^undo$/i);
+  stillListed(page);
 });
 
 // BH-030
@@ -201,24 +212,26 @@ test("Still free: yes on a card stays a claim", async (t) => {
 });
 
 // BH-032
-test("the code of another listing: the sentence, no answers, and a sign at Really on offer?", async (t) => {
+waiting("the code of another listing: the sentence, no answers, and a sign at Really on offer? (BH-275)", async (t) => {
   const page = await marzahn(t, { ref: "WS-103", other_listing: true });
   await open(page);
   assert.ok(page.shown().includes(OTHER), page.shown());
   nothingAnswered(page);
-  offersMessage(page);
+  stillListed(page);
+  toCheck(page);
   await page.click({ data: { action: "offer", id: "genuine" } });
   assert.ok(page.shown().includes(OTHER), `the sign: ${page.shown()}`);
 });
 
 // BH-033
-test("a deleted or old card: no answers, the message is offered, no hint of old ones", async (t) => {
+waiting("a deleted or old card: no answers, the question stands to check at the viewing, no hint of old ones (BH-033)", async (t) => {
   const page = await marzahn(t, { ref: "WS-103", known: false });
   await open(page);
   assert.match(page.shown(), /\bno (answers?|card)\b/i, page.shown());
   assert.doesNotMatch(page.shown(), /deleted|expired|no longer|too old|used to|earlier answer/i);
   nothingAnswered(page);
-  offersMessage(page);
+  stillListed(page);
+  toCheck(page);
 });
 
 // BH-014
@@ -242,7 +255,7 @@ test("what is not a code is never sent", async (t) => {
 });
 
 // BH-013
-test("an answers site that stays silent: nothing changed within 10 seconds, the message is offered", async (t) => {
+waiting("an answers site that stays silent: nothing changed within 10 seconds, the question stands to check at the viewing (BH-013)", async (t) => {
   const page = await marzahn(t, () => new Promise(() => {}));
   await page.code(CODE);
   const agree = page.find(AGREE);
@@ -256,7 +269,8 @@ test("an answers site that stays silent: nothing changed within 10 seconds, the 
   // The stand-in never settles: the page keeps the time limit too, as climb() does for a site.
   assert.match(page.shown(), /did not answer\. Nothing changed\./);
   nothingAnswered(page);
-  offersMessage(page);
+  stillListed(page);
+  toCheck(page);
 });
 
 test("an answer the card cannot give is not taken and not shown", async (t) => {
@@ -264,7 +278,25 @@ test("an answer the card cannot give is not taken and not shown", async (t) => {
   await open(page);
   assert.equal(page.calls.length, 1);
   assert.doesNotMatch(page.html(), /<img/i);
-  assert.ok(page.tile("side").dashed);
+});
+
+waiting("BH-326 an answer the card cannot give is not taken and not shown", async (t) => {
+  const page = await marzahn(t, card({ side: "<img src=x>", price: "1" }));
+  await open(page);
+  stillListed(page, [/Bedroom side/]);
+});
+
+waiting("BH-326 declining sends nothing and says so", async (t) => {
+  const page = await marzahn(t);
+  await page.code(CODE);
+  await page.press(DECLINE);
+  stillListed(page);
+});
+
+waiting("BH-326 what is not a code is never sent", async (t) => {
+  const page = await marzahn(t);
+  await page.code("my budget is 1,200 €");
+  stillListed(page);
 });
 
 // BH-029, BH-031: the real call. The kit and the network are stand-ins.

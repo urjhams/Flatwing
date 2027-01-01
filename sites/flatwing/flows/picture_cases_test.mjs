@@ -438,7 +438,7 @@ test("the start page and All flats have no light button: they are always night",
 test("pressed by hand: the light button darkens the flat and lights it again, and night noise is night", IN_CHROME, async (t) => {
   const page = await tab(t);
   if (!page) return;
-  await page.press('#land [data-action="open"][data-id="kreuzberg"]', { wait: 900 });
+  await page.sample("kreuzberg", 900);
   assert.equal((await page.seen()).night, false, "as today: the first flat is day");
   await page.light();
   assert.equal((await page.seen()).night, true, "dark");

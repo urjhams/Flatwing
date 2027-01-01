@@ -5,6 +5,7 @@ import { flatLines } from "../js/ui/answer_first.js";
 import { addText as addListing, createState as freshState } from "../js/ui/store.js";
 import { createState } from "../js/ui/store.js";
 import { checkedReply } from "../js/ui/turn.js";
+import { seeing } from "./see_flat.mjs";
 
 const LIMIT = { timeout: 8_000 };
 
@@ -61,8 +62,7 @@ async function visit(t) {
 
 test("the page's lines about a flat are not told on another screen, and are told on that flat", LIMIT, async (t) => {
   const page = await visit(t);
-  await within(page.submit(LISTING));
-  for (let turn = 0; turn < 50; turn++) await soon();
+  await seeing(async () => { await within(page.submit(LISTING)); for (let turn = 0; turn < 50; turn++) await soon(); });
   assert.match(page.elements.pages.innerHTML, /Turmstr/, "the flat is open");
 
   const left = page.submit("Can I bring my cat?");

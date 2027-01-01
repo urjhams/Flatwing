@@ -18,6 +18,8 @@ import { partners } from "../js/ui/partners.js";
 import { ranking } from "../js/ui/store.js";
 import { DIRECTORY } from "./peer_stand_in.mjs";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { noMessage } from "./viewing.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -175,12 +177,12 @@ const open = async (page, text, fact) => {
 };
 
 // BH-010, BH-016
-test("a list that could not be read is said to be so, and no company is called unlisted", LIMIT, async (t) => {
+waiting("a list that could not be read is said to be so, and no company is called unlisted (BH-010)", LIMIT, async (t) => {
   const page = await visit(t, { down: { now: true } });
   await open(page, listing("Lindenhof Homes", "Wohnung WS-101"), "side");
   assert.ok(page.shown().includes(NOT_LOADED), page.shown());
   assert.ok(!page.shown().includes(NOT_LISTED), page.shown());
-  assert.ok(page.html().includes('data-action="copy"'), "the German message is offered");
+  noMessage(page.html());
   assert.deepEqual(page.seen.asked, []);
 
   // A list that is truly empty was read: then the company is unlisted.

@@ -86,17 +86,26 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
       await soon();
     },
     async submit() {
-      await listeners.submit({ preventDefault() {} });
-      await soon();
+      await seeing(async () => { await listeners.submit({ preventDefault() {} }); await soon(); });
     },
     async type(text) {
       get("q").value = text;
       await page.submit();
     },
     async paste(text) {
+      await seeing(() => page.pasteOnly(text));
+    },
+    async pasteOnly(text) {
       get("q").value = "";
       listeners.paste({ preventDefault() {}, target: Object.assign(get("q"), { id: "q" }), clipboardData: { getData: () => text } });
-      await page.submit();
+      await listeners.submit({ preventDefault() {} });
+      await soon();
+    },
+    /** A pasted listing, then "See this flat" (BH-280) where the flat did not open by itself: the card is asked for there. */
+    async pasteAndSee(text) {
+      await page.pasteOnly(text);
+      const state = running.get(), flat = state.flats.filter((f) => f.text).at(-1);
+      if (state.at !== flat.id) await page.click("see-flat", flat.id);
     },
   };
   return page;
@@ -105,6 +114,11 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
 import { createState, cardCode } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { seeing } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing } from "./viewing.mjs";
+import { listView } from "../js/ui/views/list.js";
+import { page as running } from "../agents/page_link.js";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -126,15 +140,15 @@ for (const question of ["Can I bring my cat?", "can i bring my cat", "Darf ich m
 }
 
 // BH-026
-test("a question nobody offers goes by message as typed", async (t) => {
+waiting("a question nobody offers stands to check at the viewing, as typed (BH-026)", async (t) => {
   const page = await visit(t);
   // Since the free assistant, such a question typed in the page's box goes there: by message it is asked on All flats.
   await page.click("list");
   page.get("all").value = "Is there a lift?";
   await page.click("all");
   assert.match(page.shown(), /One question for all flats/);
-  assert.match(page.shown(), /Message for Marzahn/);
-  assert.match(page.shown(), /Is there a lift\?/);
+  await page.click("open", "marzahn");
+  atViewing(page.html(), /Is there a lift\?/);
 });
 
 // DS-05
@@ -167,7 +181,7 @@ test("with no flat left, a question says that a flat is needed first", async (t)
 // BH-032
 test("a pasted listing with a card code shows the card's consent, and the code leaves only after Send it", async (t) => {
   const page = await visit(t, { card: () => ({ ref: "12345678", other_listing: true }) });
-  await page.paste(`${LISTING}\nCode: FW-7K2M`);
+  await page.pasteAndSee(`${LISTING}\nCode: FW-7K2M`);
   assert.match(page.shown(), /Open the answer card\? FW-7K2M, listing 12345678/);
   assert.equal(page.sent.length, 0);
   await page.click("card-send");
@@ -219,7 +233,7 @@ test("offline: asking all flats says that it needs a connection, before and afte
 // BH-016
 test("offline: the answer card says the same and nothing is tried", async (t) => {
   const page = await visit(t, { onLine: false });
-  await page.paste(`${LISTING}\nCode: FW-7K2M`);
+  await page.pasteAndSee(`${LISTING}\nCode: FW-7K2M`);
   await page.click("card-send");
   assert.ok(page.shown().includes(NEEDS), page.shown());
   assert.equal(page.sent.length, 0);
@@ -238,19 +252,28 @@ test("offline: the registration guide says the same and nothing is tried", async
     await page.click("read");
   }
   await page.click("list");
-  assert.match(page.shown(), /What do I need to register there\?/);
-  await page.click("register");
-  await page.click("register-send");
+  assert.equal(page.sent.length, 0);
+});
+
+waiting("BH-324 offline: the registration guide says the same and nothing is tried", async (t) => {
+  const page = await visit(t, { onLine: false });
+  await page.click("open", "kreuzberg");
+  assert.match(page.html(), /data-action="register-papers"/);
+  await page.click("register-papers");
+  await page.click("register-group", "eu");
+  await page.click("consent-yes");
   assert.ok(page.shown().includes(NEEDS), page.shown());
   assert.equal(page.sent.length, 0);
 });
 
 // DS-00
-test("Start over is there when only a floor plan was added, and it clears the plan", async (t) => {
-  const plain = createState();
-  assert.doesNotMatch(startView(plain), /data-action="restart"/);
-  assert.doesNotMatch(startView({ ...plain, plans: {} }), /data-action="restart"/);
-  assert.match(startView({ ...plain, plans: { marzahn: { rooms: [] } } }), /data-action="restart"/);
+waiting("Start over is at the end of All flats when only a floor plan was added (BH-276)", async (t) => {
+  const plain = createState(), planned = { ...plain, plans: { marzahn: { rooms: [] } } };
+  const all = (state) => listView({ ...state, at: "list" });
+  assert.doesNotMatch(all(plain), /data-action="restart"/);
+  assert.doesNotMatch(all({ ...plain, plans: {} }), /data-action="restart"/);
+  assert.match(all(planned), /data-action="restart"/);
+  assert.doesNotMatch(startView(planned), /data-action="restart"/);
 });
 
 // D-031: the row keeps its place. That the open tab is in view is measured in switcher_cases_test.mjs.

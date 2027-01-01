@@ -27,6 +27,7 @@ import { createStep, PLAN_CSS, PLAN_READER, planView, sleepIn, takePlan, turnPla
 import { createState, open, openPanel, ranking } from "../js/ui/store.js";
 import { createBridge } from "../js/ui/world_bridge.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
+import { seeing } from "./see_flat.mjs";
 
 const ID = "kreuzberg";
 const DASH = String.fromCharCode(0x2014);
@@ -216,8 +217,7 @@ test("in the running page the tile Add plan opens the plan inside the flat page"
   const press = async (dataset) => { listeners.click({ target: { closest: () => ({ dataset }) } }); await soon(); };
 
   elements.q.value = "Kaltmiete: 700 €\nWohnfläche: 50 m²"; // a flat without rooms: every sample comes with its rooms
-  await listeners.submit({ target: {}, preventDefault() {} });
-  await soon();
+  await seeing(async () => { await listeners.submit({ target: {}, preventDefault() {} }); await soon(); });
   const tile = [...elements.pages.innerHTML.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].find(([, , inside]) => words(inside) === "Rooms"); // the invitation is the Rooms question since D-040
   assert.ok(tile, "the flat page has a button Rooms");
   assert.match(tile[1], /data-action="panel"/);

@@ -3,12 +3,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { write_message } from "../js/message.js";
 import { directory } from "../js/directory.js";
 import { partners } from "../js/ui/partners.js";
 import { allView } from "../js/ui/views/all.js";
 import { signRow } from "../js/ui/views/signs.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { atViewing, noMessage } from "./viewing.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -45,6 +46,10 @@ const find = (html, selector) => {
 
 let visits = 0;
 async function visit(t, { ask = ({ domain }) => UNITS[domain], owners = OWNERS, buildings = [] } = {}) {
+  // A call that a failed test left open ends here, while the globals are still this page's: else its time limit
+  // fires inside a later test and that old page draws into the new one.
+  const open = [];
+  t.after(async () => { for (const end of open) end(new Error("the test is over")); await soon(); });
   const element = () => ({ innerHTML: "", textContent: "", value: "", classList: { add() {}, remove() {}, toggle() {} }, focus() {}, querySelector: () => null });
   const elements = {}, listeners = {}, revealed = [];
   const get = (id) => (elements[id] ||= element());
@@ -65,7 +70,7 @@ async function visit(t, { ask = ({ domain }) => UNITS[domain], owners = OWNERS, 
   }
   const real = { ...partners };
   t.after(() => Object.assign(partners, real));
-  partners.ask = async (request) => within(Promise.resolve(ask(request)));
+  partners.ask = async (request) => within(Promise.race([Promise.resolve(ask(request)), new Promise((_, reject) => open.push(reject))]));
   await import(`../js/ui/dom.js?weak6=${++visits}`);
 
   const page = {
@@ -90,7 +95,6 @@ const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8")
 const lanes = (html) => Object.fromEntries([...html.matchAll(/<section class="lane([^"]*)" data-flat="([^"]+)"([^>]*)>([\s\S]*?)<\/section>/g)]
   .map(([, classes, id, attrs, inside]) => [id, { classes: classes.split(" ").filter(Boolean), attrs, inside, text: words(inside) }]));
 const ms = (lane, name) => Number(new RegExp(`--${name}:(-?\\d+)ms`).exec(lane.attrs)?.[1] ?? NaN);
-const messagesFor = (html) => [...html.matchAll(/<span class="lab">Message for ([^<]*)<\/span>/g)].map((m) => m[1]);
 const asksPets = async (t, more) => {
   const page = await visit(t, more);
   await page.click("list");
@@ -101,24 +105,28 @@ const CARD = { domain: "lindenhof.example", name: "Lindenhof Homes", refs: ["WS-
 const gone = { knows: false, name: "Lindenhof Homes" };
 
 // BH-026
-test("a flat its company does not know gets no message: the first message below the rows is Marzahn's", LIMIT, async (t) => {
+waiting("a flat its company does not know is not listed to check, and Marzahn has the question to check at the viewing (BH-026)", LIMIT, async (t) => {
   const page = await asksPets(t);
   await page.click("all-send");
   assert.match(lanes(page.html()).karlshorst.text, /Not ours\./, "premise");
-  assert.deepEqual(messagesFor(page.html()), ["Marzahn"]);
-  assert.ok(!page.shown().includes(write_message({ ref: "WS-102" }, "pets").german));
+  noMessage(page.html());
+  await page.click("open", "karlshorst");
+  assert.doesNotMatch(page.shown(), /Check at the viewing[\s\S]*(pets|cat|dog)/i, "nothing to ask of a flat its company does not know");
+  await page.click("open", "marzahn");
+  atViewing(page.html(), /pets|cat|dog/i);
 });
 
 // BH-026
-test("the button does not count a flat its company does not know and no card names", () => {
+waiting("the button does not count a flat its company does not know and no card names (BH-026)", () => {
   const flats = [{ id: "a", name: "A", ref: "WS-101" }, { id: "b", name: "B", ref: "WS-102", company: gone }, { id: "c", name: "C", ref: "WS-103" }];
   const html = allView({ flats, all: { fact: "side", fixed: true, cards: [CARD], notes: [], sending: null, flight: null } });
   assert.match(html, />Ask all two<\/button>/);
-  assert.match(words(html), /1 flat is asked at Lindenhof Homes\. 1 flat gets a message to copy\./);
+  assert.match(words(html), /1 flat is asked at Lindenhof Homes\./);
+  assert.doesNotMatch(words(html), /message to copy/i);
 });
 
 // BH-026
-test("the bird of a flat that gets a message leaves and comes straight back, and its row says the message is ready", LIMIT, async (t) => {
+waiting("the bird of a flat no site answers for leaves and comes straight back, and its row offers no message (BH-026)", LIMIT, async (t) => {
   const reply = held();
   const page = await asksPets(t, { ask: ({ domain }) => reply.reply.then(() => UNITS[domain]) });
   await page.click("all-send");
@@ -126,7 +134,7 @@ test("the bird of a flat that gets a message leaves and comes straight back, and
   assert.deepEqual(row.classes, ["flies", "lands"], "it leaves and returns, while the site has not answered");
   assert.equal(ms(row, "back") - ms(row, "out"), 1150, "it turns as it reaches the end");
   assert.ok(ms(row, "home") > ms(row, "back"));
-  assert.match(row.text, /By message you send it .*A message to copy is ready below\./);
+  assert.doesNotMatch(row.text, /By message|message to copy|gets a message/i);
   reply.release();
   await soon();
 });
@@ -143,13 +151,14 @@ test("a flat left out, one with no flat number and one its company already does 
 });
 
 // BH-026, BH-013
-test("a site that does not answer: its flats' birds come home to the message", LIMIT, async (t) => {
+waiting("a site that does not answer: its flats' birds come home with no message (BH-026)", LIMIT, async (t) => {
   const page = await asksPets(t, { ask: () => { throw new Error("down"); } });
   await page.click("all-send");
   const rows = lanes(page.html());
   for (const id of ["kreuzberg", "karlshorst"]) {
     assert.deepEqual(rows[id].classes, ["flies", "lands"], id);
-    assert.match(rows[id].text, /No answer from a site\. A message to copy is ready below\./);
+    assert.match(rows[id].text, /No answer from a site\./);
+    assert.doesNotMatch(rows[id].text, /By message|message to copy|gets a message/i);
   }
 });
 

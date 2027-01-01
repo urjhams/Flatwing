@@ -86,8 +86,7 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
       await soon();
     },
     async submit() {
-      await listeners.submit({ preventDefault() {} });
-      await soon();
+      await seeing(async () => { await listeners.submit({ preventDefault() {} }); await soon(); });
     },
     async type(text) {
       get("q").value = text;
@@ -95,8 +94,7 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
     },
     async paste(text) {
       get("q").value = "";
-      listeners.paste({ preventDefault() {}, target: Object.assign(get("q"), { id: "q" }), clipboardData: { getData: () => text } });
-      await page.submit();
+      await seeing(async () => { listeners.paste({ preventDefault() {}, target: Object.assign(get("q"), { id: "q" }), clipboardData: { getData: () => text } }); await page.submit(); });
     },
   };
   return page;
@@ -104,6 +102,7 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
 
 import { createState, partnerSaid, openPanel, open, setWeight, removeFlat, undo } from "../js/ui/store.js";
 import { ladderView } from "../js/ui/views/ladder.js";
+import { seeing } from "./see_flat.mjs";
 
 const square = (bezgfk, aog, x = 389000) => ({ geometry: { type: "Polygon", coordinates: [[[x, 5820000], [x + 10, 5820000], [x + 10, 5820010], [x, 5820010], [x, 5820000]]] }, properties: { bezgfk, aog } });
 const FIFTH_FLOOR = readFileSync(new URL("../tests/fixtures/listings/ws-102.txt", import.meta.url), "utf8")

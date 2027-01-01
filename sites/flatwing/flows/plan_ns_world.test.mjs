@@ -9,7 +9,6 @@ import { ADDRESS_FACTS } from "../agents/address_facts.js";
 import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { rank } from "../js/decide.js";
-import { write_message } from "../js/message.js";
 import { hintsNear, nightHints, streetIn, tramInFront } from "../js/night_hints.js";
 import { createState } from "../js/ui/store.js";
 import { heardFrom } from "../js/world/camera.js";
@@ -262,20 +261,6 @@ test("address_facts names the figure as outside the wall, and an unknown street 
 test("the guide has one short sentence about a street that is not calculated", () => {
   const said = "If a street is not calculated, say so and offer the next step; never call it quiet.";
   for (const file of ["flatwing.hocon", "flatwing.network.json"]) assert.ok(readFileSync(new URL(`../${file}`, import.meta.url), "utf8").includes(said), file);
-});
-
-// BH-010, D-020
-test("the message can ask about the night noise and the bedroom side, in German with its meaning, without a figure", async () => {
-  const { german, meaning } = write_message({ ref: "WS-103" }, "night");
-  assert.match(german, /nachts/); assert.match(german, /Schlafzimmer zum Hof oder zur Straße/); assert.match(german, /WS-103/);
-  assert.match(meaning, /at night/); assert.match(meaning, /bedroom/);
-  assert.doesNotMatch(`${german} ${meaning}`.replaceAll("WS-103", ""), /dB|Dezibel|decibel|\d\d/);
-  const wrote = [], actions = new Map(), state = createState();
-  registerActions({ register: (a) => actions.set(a.name, a) });
-  connect({ get: () => state, update: () => {}, wrote: (list) => wrote.push(...list) });
-  try { assert.match((await inTime(actions.get("write_message").execute({ flat: "marzahn", question: "night" }))).german, /nachts/); } finally { connect(null); }
-  assert.equal(wrote[0].written, false, "one of the fixed questions, not the assistant's own words");
-  assert.match(JSON.stringify(actions.get("write_message").inputSchema), /night/);
 });
 
 /* Hints from OpenStreetMap */

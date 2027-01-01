@@ -9,12 +9,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { addText, answer, createState, open, openPanel } from "../js/ui/store.js";
+import { answer, createState, open, openPanel } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { tileWords } from "../js/ui/views/city.js";
 import { takePlan, withPlan } from "../js/ui/plan.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { addText } from "./see_flat.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -87,7 +88,7 @@ test("a question's panel keeps the source and date in full", () => {
     const html = page(openPanel(kreuzberg(), id));
     const start = html.indexOf('class="pan"');
     assert.ok(start >= 0, `the question "${id}" opens a panel`);
-    return words(html.slice(start).split("What only the owner knows")[0]);
+    return words(html.slice(start).split(/(?:What o|O)nly the owner knows/)[0]);
   };
   const parks = panel("green");
   assert.match(parks, /Çetin-Mert-Park[^.]*233 m/);

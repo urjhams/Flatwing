@@ -14,6 +14,7 @@ import { climb } from "../js/ladder.js";
 import { askAll } from "../js/ask_all.js";
 import { readPlan } from "./plan_fixtures.mjs";
 import { capsuleView } from "../js/ui/views/capsule.js";
+import { addText } from "./see_flat.mjs";
 
 const DAY = "2026-12-23";
 const ID = "added-1";
@@ -23,7 +24,7 @@ const OWNERS = [{ name: "Lindenhof Homes", domain: "lindenhof.example", agent: t
 const LISTING = "Schöne Wohnung\nAnbieter: Lindenhof Homes, Wohnung WS-107\nTurmstraße 21\n10559 Berlin\nKaltmiete: 800 €\nZimmer: 2";
 const flatOf = (state, id = ID) => state.flats.find((f) => f.id === id);
 const soon = () => new Promise((done) => setImmediate(done));
-const added = (text = LISTING) => store.found(store.addText(store.createState(), text), ID, [HOUSE]);
+const added = (text = LISTING) => store.found(addText(store.createState(), text), ID, [HOUSE]);
 
 const actions = new Map();
 registerActions({ register: (a) => actions.set(a.name, a) });
@@ -59,14 +60,14 @@ test("an added flat with a flat number and no size has the field for its size un
 
 // BH-006
 test("Add plan stands once on a flat's page, before what only the owner knows", () => {
-  const two = store.addText(added(), LISTING); // every sample comes with its rooms, so both are added flats
+  const two = addText(added(), LISTING); // every sample comes with its rooms, so both are added flats
   for (const id of [ID, "added-2"]) {
     const state = store.open(two, id);
     const html = withPlan(flatView(state), state);
     // Since the order of 27 December 2026 (D-040) the invitation is the Rooms question; the capsule says "Add plan".
     const rooms = 'data-action="panel" data-id="rooms"';
     assert.equal(html.split(rooms).length, 2, id);
-    assert.ok(html.indexOf(rooms) < html.indexOf("What the city knows") && html.indexOf("What the city knows") < html.indexOf("What only the owner knows"), id);
+    assert.ok(html.indexOf(rooms) < html.indexOf("What the city knows") && html.indexOf("What the city knows") < html.search(/(?:What o|O)nly the owner knows/), id);
     assert.equal(capsuleView(state.flats.find((f) => f.id === id), "rooms").split("Add plan").length, 2, id);
     const opened = store.openPanel(state, "rooms");
     assert.equal(withPlan(flatView(opened), opened).split(">Floor plan<").length, 2, `${id}: its panel, once`);
@@ -139,12 +140,6 @@ test("note_reply does not claim that a message replaced the company's own answer
   assert.match(out.reason, /already has an answer/);
   assert.equal(flatOf(state(), "kreuzberg").got.side.value, "yard");
   assert.equal(flatOf(state(), "kreuzberg").apart.length, 1, "the page shows it beside the answer");
-});
-
-test("the messages of the actions name a flat by the number of its ad, as the page does", async (t) => {
-  const { run } = page(t, store.listingNumber(added("Schöne Wohnung\nTurmstraße 21\n10559 Berlin\nKaltmiete: 800 €"), ID, "123456789"));
-  assert.match((await run("write_message", { flat: ID, question: "side" })).german, /123456789/);
-  assert.match((await run("ask_owner", { flat: ID, fact: "side" })).messages[0].german, /123456789/);
 });
 
 // BH-025

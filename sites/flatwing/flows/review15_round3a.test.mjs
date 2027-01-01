@@ -2,9 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { commute } from "../js/berlin.js";
-import { answerTwin, addText, createState, found, open, openAdd, undo } from "../js/ui/store.js";
+import { answerTwin, createState, found, open, openAdd, undo } from "../js/ui/store.js";
 import { cityPanel, tileWords } from "../js/ui/views/city.js";
 import { capsuleView } from "../js/ui/views/capsule.js";
+import { addText } from "./see_flat.mjs";
 
 const LIMIT = { timeout: 5000 };
 const MATCH = { id: "a1", label: "Oranienstraße 25, 10999 Berlin", district: "Kreuzberg", area: "020101", at: [392000, 5818000] };

@@ -1,7 +1,7 @@
 // Quân's order of 31 December 2026 on the flight between two buildings (D-078, D-120), on the real page in headless Chrome: a
 // picture every 0.1 s of the whole movement, at most four in a row with no house (the house changes inside the haze), and no still picture. The same promises on the fake stage:
 // ../js/world/tests/flight.test.mjs. No port is opened and nothing leaves the machine: the city's data of the added
-// address is the recorded one of the tour (data/baked/tour.json). Run it outside a sandbox: without Chrome every test
+// address is the recorded one of the tour (flows/fixtures/recorded_address.json). Run it outside a sandbox: without Chrome every test
 // is skipped and says why. SHOTS=<folder> keeps the pictures.
 import { after, before } from "node:test";
 import test from "./browser_part_test.mjs";
@@ -34,7 +34,7 @@ const CLOCK = String.raw`(() => {
 
 /** The tour's recorded address as a flat of the visitor's own. go: it is opened in the same moment, before it can be built. */
 const ADD = async (go) => {
-  const [{ page }, store, record] = await Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), fetch("/data/baked/tour.json").then((r) => r.json())]);
+  const [{ page }, store, record] = await Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), fetch("/recorded_address.json").then((r) => r.json())]);
   const was = page.get();
   let state = store.addText(was, record.address.label.split(",")[0]);
   const id = state.waiting;
@@ -138,7 +138,7 @@ async function visit(size, { search = "", less = false } = {}) {
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
   await page.send("Page.navigate", { url: "https://flatwing.test/" + search });
   await page.until(() => Boolean(document.querySelector("#q") && window.view && !document.querySelector("#c").hidden));
-  await page.press('#land [data-action="open"][data-id="kreuzberg"]', { wait: 500 });
+  await page.sample("kreuzberg", 500);
   await sleep(9000); // the first flight, and the houses of the other flats
   return page;
 }

@@ -2,15 +2,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bedroomSide, quoteOf, quotesOf, readInput, sentencesOf } from "../js/read_input.js";
-import { addText, checkFlat, createState, listedSide, NOT_AN_ADDRESS, openAsk, openFit, openPanel, placeAt, found, learned, open } from "../js/ui/store.js";
+import { checkFlat, createState, listedSide, NOT_AN_ADDRESS, openAsk, openFit, openPanel, placeAt, found, learned, open } from "../js/ui/store.js";
 import { takePlan } from "../js/ui/plan.js";
 import { flatView, NO_ADDRESS_FOUND } from "../js/ui/views/flat.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { ladderView } from "../js/ui/views/ladder.js";
-import { ownerView } from "../js/ui/views/owner.js";
 import { rentPanel } from "../js/ui/views/rent.js";
 import { listedYear, NO_HOUSE, rentOf, rentState } from "../js/rent_agent.js";
 import { LIMIT, soon, visit, words } from "./remembered_page.mjs";
+import { addText, seeing } from "./see_flat.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
+import { noMessage } from "./viewing.mjs";
 
 const HOUSE = { id: "f172", label: "Frankfurter Allee 172, 10365 Lichtenberg", district: "Lichtenberg", at: [396000, 5819000], lonLat: [13.48, 52.51] };
 const add = (text) => addText(createState(), text);
@@ -69,7 +71,7 @@ test("a listing without an address says so at the top and takes one in a field",
 
 test("on the running page the typed address is sent by the button under the field", LIMIT, async (t) => {
   const page = await visit(t);
-  await page.type("2 Zimmer\n" + COSTS);
+  await seeing(() => page.type("2 Zimmer\n" + COSTS));
   page.get("place").value = "Karl-Marx-Allee 90";
   await page.press("place");
   await soon();
@@ -102,16 +104,16 @@ test("the bedroom's side in the listing is read, said as the listing's word and 
   for (const not of ["Wohnzimmer zum Hof, Schlafzimmer groß", "Schlafzimmer nicht zum Hof", "Schlafzimmer zum Hof. Zweites Schlafzimmer zur Straße"]) assert.equal(bedroomSide(not), undefined, not);
 });
 
-test("the listing's side sets the night figure of that wall, and the owner can still be asked", LIMIT, () => {
+waiting("the listing's side sets the night figure of that wall, and the owner can still be asked (BH-274)", LIMIT, () => {
   const listing = `Adresse: Frankfurter Allee 172, 10365 Berlin\n${COSTS}\nSchlafzimmer zum Hof`;
   const noise = { value: { walls: [], street: { db_night: 62 }, yard: { db_night: 44 } }, source: "City of Berlin noise map", date: "2022" };
   const state = learned(found(add(listing), "added-1", [HOUSE]), "added-1", { noise }, false), flat = own(state);
   assert.deepEqual(flat.got.side, listedSide(flat));
   assert.equal(flat.got.side.value, "yard");
-  assert.match(text(ownerView(flat)), /Bedroom side The listing says yard side/);
+  assert.ok(text(flatView(state).match(/<section id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "").includes("Bedroom side (the listing says yard side, not checked)"));
   const panel = ladderView(openAsk(state, { fact: "side" }), flat);
   assert.match(text(panel), /“Schlafzimmer zum Hof”/);
-  assert.match(panel, /data-action="copy"/);
+  noMessage(panel);
 });
 
 test("a floor plan that shows the bedroom's window replaces what the listing says about its side", LIMIT, () => {

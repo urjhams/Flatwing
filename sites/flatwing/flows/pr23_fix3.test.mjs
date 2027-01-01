@@ -9,6 +9,7 @@ import { putTo } from "../js/ui/remember.js";
 import { setWeight, startOver, undo } from "../js/ui/store.js";
 import { GONE } from "../js/ui/views/keep.js";
 import { browser, device, ENTRY, LIMIT, soon, today, visit } from "./remembered_page.mjs";
+import { test as waiting } from "../../../scripts/waiting.mjs";
 
 const KARL = "Karl-Marx-Allee 90", LEIPZIGER = "Leipziger Straße 47";
 const CLEARS = "It clears your flats, wishes and answers in this comparison; Undo brings them back until you reload or close the page.";
@@ -58,32 +59,33 @@ test("Start over pressed again with nothing new keeps the one step that brings t
   assert.deepEqual(holds(a), ALL);
 });
 
-test("the button says what Start over clears, in 17 px; after the press Undo stands there and brings the flats back", LIMIT, async (t) => {
+waiting("Start over is at the end of All flats, with its Undo, which brings the flats back (BH-276)", LIMIT, async (t) => {
   const page = await visit(t);
   await page.add(KARL);
   await page.press("keep-yes");
-  await page.press("home");
-  assert.ok(page.start().includes(`<p class="clears">${CLEARS}</p>`), page.shown());
-  assert.match(readFileSync(new URL("../styles/page.css", import.meta.url), "utf8"), /#land p\.clears\{[^}]*font-size:17px/);
+  await page.press("list");
+  assert.match(page.html(), /data-action="restart"/, "at the end of All flats");
+  assert.doesNotMatch(page.start(), /data-action="restart"|class="clears"/, "nothing of it on the start page");
   await page.press("restart");
-  assert.ok(page.shown().includes(CLEARED), page.shown());
-  assert.match(page.start(), /data-action="undo">Undo</);
-  assert.doesNotMatch(page.start(), /data-action="restart"/);
+  await page.press("list");
+  assert.match(page.html(), /data-action="undo"/);
   await page.press("undo");
   assert.deepEqual([page.own().map((f) => f.name), ENTRY(page).flats.map((f) => f.name)], [[KARL], [KARL]]);
-  assert.ok(page.shown().includes(CLEARS));
 });
 
-test("after a reload the cleared flats stay cleared, and the yes to remembering stays", LIMIT, async (t) => {
+waiting("Start over at the end of All flats: after a reload the cleared flats stay cleared, and the yes to remembering stays (BH-276)", LIMIT, async (t) => {
   const page = await visit(t);
   await page.add(KARL);
   await page.press("keep-yes");
-  await page.press("home");
+  await page.press("list");
   await page.press("restart");
-  assert.match(page.start(), /data-action="undo"/, "until the reload");
+  await page.press("list");
+  assert.match(page.html(), /data-action="undo"/, "until the reload");
+  assert.doesNotMatch(page.start(), /data-action="(undo|restart)"/);
   const back = await page.reload();
   assert.deepEqual([back.own().length, back.state().keep.since, ENTRY(back).flats], [0, today(), []]);
-  assert.doesNotMatch(back.start(), /data-action="undo"/);
+  await back.press("list");
+  assert.doesNotMatch(back.html(), /data-action="undo"/);
 });
 
 test("a visitor who did not say yes gets the same Undo", LIMIT, async (t) => {
@@ -96,17 +98,19 @@ test("a visitor who did not say yes gets the same Undo", LIMIT, async (t) => {
   assert.deepEqual([page.own().map((f) => f.name), ENTRY(page).flats.map((f) => f.name), page.on.device.size], [[KARL], [KARL], 0]);
 });
 
-test("Forget everything after Start over is for good: no Undo is left", LIMIT, async (t) => {
+waiting("Clear my data after Start over, at the end of All flats, is for good: no Undo is left (BH-276)", LIMIT, async (t) => {
   const page = await visit(t);
   await page.add(KARL);
-  await page.press("home");
+  await page.press("list");
   await page.press("restart");
-  assert.match(page.start(), /data-action="undo"/);
+  await page.press("list");
+  assert.match(page.html(), /data-action="undo"/);
+  assert.doesNotMatch(page.start(), /data-action="(undo|restart)"/);
   await page.press("keep-forget");
   await page.press("keep-forget-yes");
   await soon();
   assert.deepEqual([page.own().length, page.state().history, page.kept().includes(KARL)], [0, [], false]);
-  assert.doesNotMatch(page.start(), /data-action="undo"/);
+  assert.doesNotMatch(page.start() + page.html(), /data-action="undo"/);
 });
 
 // ---- a tab that missed "Forget everything" ----

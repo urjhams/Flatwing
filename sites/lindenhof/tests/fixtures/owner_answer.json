@@ -1,0 +1,60 @@
+{
+  "about": "Examples of the contract \"Owner agent's answer\". Invented data. Used by both sides.",
+  "cases": {
+    "yes_if": {
+      "ref": "WS-101",
+      "known": true,
+      "answer": "yes if",
+      "condition": "if you ask us before you bring the dog",
+      "rule": "A dog is allowed if you ask us before you bring the dog.",
+      "by": "Lindenhof Homes",
+      "as_of": "2026-12-31"
+    },
+    "question_back": {
+      "ref": "WS-101",
+      "known": true,
+      "answer": "a person must answer",
+      "rule": "A person of our team answers every question that no other rule covers.",
+      "question": "How big is your dog?",
+      "by": "Lindenhof Homes",
+      "as_of": "2026-12-31"
+    },
+    "statement": {
+      "ref": "WS-101",
+      "known": true,
+      "statement": "Spree Heat says on 2026-12-30 that building LH-1 has gas heating.",
+      "kind": "heating",
+      "onward": {
+        "by": "Spree Heat",
+        "as_of": "2026-12-30"
+      },
+      "by": "Lindenhof Homes",
+      "as_of": "2026-12-31"
+    },
+    "heating_question": {
+      "ref": "WS-101",
+      "known": true,
+      "answer": "yes",
+      "rule": "Spree Heat answers every question about the heating.",
+      "statement": "Spree Heat says on 2026-12-30 that building LH-1 has gas heating and that it is running.",
+      "onward": {
+        "by": "Spree Heat",
+        "as_of": "2026-12-30"
+      },
+      "by": "Lindenhof Homes",
+      "as_of": "2026-12-31"
+    },
+    "signs": {
+      "ref": "WS-101",
+      "known": true,
+      "answer": "yes",
+      "rule": "You get the signed Wohnungsgeberbestätigung on the day you move in.",
+      "by": "Lindenhof Homes",
+      "as_of": "2026-12-31"
+    },
+    "unknown": {
+      "ref": "WS-102",
+      "known": false
+    }
+  }
+}
