@@ -113,7 +113,7 @@ const SHEET = WORDS.sales_sheet;
 const printed = (german) => SHEET.areas.find(([, name]) => name === german)[3];
 const readSales = () => readSheet(picture("sales_sheet"), { ocr: ocrOf("sales_sheet") });
 
-test("BH-395 a sales sheet gives its flat: four rooms, named through the numbers of the table", LIMIT, async () => {
+test("BH-394 a sales sheet gives its flat: four rooms, named through the numbers of the table", LIMIT, async () => {
   assert.equal(SHEET.total, 52.62, "the fixture prints 52,62 m²");
   const out = await readSales();
   assert.equal(out.no, null, "the small house plan is no second level, and the sheet is a plan");
@@ -122,7 +122,7 @@ test("BH-395 a sales sheet gives its flat: four rooms, named through the numbers
   assert.ok(!out.rooms.some((room) => room.names.includes("Balkon")), "the balcony stands outside the walls");
 });
 
-test("BH-395 the balcony's half is taken off before the size sets the scale, and the printed areas are the witness", LIMIT, async () => {
+test("BH-394 the balcony's half is taken off before the size sets the scale, and the printed areas are the witness", LIMIT, async () => {
   const out = await readSales();
   assert.equal(out.no, null);
   assert.ok(Math.abs(total(out.rooms) - (SHEET.total - printed("Balkon"))) <= 1, "the rooms make " + total(out.rooms) + " m², the sheet prints " + SHEET.total + " with " + printed("Balkon") + " of balcony");
@@ -133,7 +133,7 @@ test("BH-395 the balcony's half is taken off before the size sets the scale, and
   }
 });
 
-test('BH-395 the last line of the sheet gives floor, rooms and size: "3. OG | 2 Zimmer | 52,62 m² | Balkon"', LIMIT, async () => {
+test('BH-394 the last line of the sheet gives floor, rooms and size: "3. OG | 2 Zimmer | 52,62 m² | Balkon"', LIMIT, async () => {
   const { facts } = await readSales();
   assert.deepEqual([facts.floor?.value, facts.rooms?.value, facts.size?.value], [3, 2, 52.62]);
 });

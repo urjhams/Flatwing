@@ -71,6 +71,13 @@ test("real print: Weitere Einheiten and Weiteres vom Anbietenden end this flat's
   }
 });
 
+test("BH-380 in pasted text too, Weitere Einheiten and Weiteres vom Anbietenden end this flat's part", () => {
+  for (const heading of ["Weitere Einheiten", "Weiteres vom Anbietenden"]) {
+    const got = readInput(["Helle Wohnung", "Wiener Straße 12, 10999 Berlin", "Kaltmiete: 700 €", heading, "Reichenberger Straße 80, 10999 Berlin", "Kaltmiete: 1.450 €", "Wohnfläche: 95 m²"].join("\n"));
+    assert.deepEqual([got.place.address?.street, got.place.choices, got.flat.rent, got.flat.size], ["Wiener Straße", undefined, 700, undefined], heading);
+  }
+});
+
 // ---------------------------------------------------------------- the portal's address forms (addition 2, B; addition 3, H)
 
 const place = (text) => readInput(text).place.address;
@@ -108,7 +115,7 @@ test("BH-386 two pairs of one printed line are two pairs: Etage 3 von 4 and Zimm
   assert.deepEqual(only(readInput(listing("Wiener Straße 12, 10999 Berlin") + "\nEtage: 3 von 4 Zimmer: 2").flat, ["floor", "floors", "rooms"]), { floor: 3, floors: 4, rooms: 2 });
 });
 
-test("BH-394 (Ortsteil) and (Bezirk) may stand after every district name", () => {
+test("BH-393 (Ortsteil) and (Bezirk) may stand after every district name", () => {
   for (const mark of ["(Ortsteil)", "(Bezirk)"]) {
     assert.deepEqual(unread((d) => "Wiener Straße 12, " + d + " " + mark + ", 10999 Berlin"), [], mark + " in one pasted line");
     assert.deepEqual(unread((d) => listing("Wiener Straße 12, " + d + " " + mark + ", 10999 Berlin")), [], mark + " in a pasted listing");
@@ -134,7 +141,7 @@ test("BH-383 whether a postcode is Berlin's is read from the register's postcode
 
 // ---------------------------------------------------------------- new buildings (addition 3, G) and the fact sheet (addition 2, E)
 
-test("BH-393 the date a new building is ready is read: Bezugsfrei ab, Fertigstellung, Erstbezug, Neubau", () => {
+test("BH-392 the date a new building is ready is read: Bezugsfrei ab, Fertigstellung, Erstbezug, Neubau", () => {
   for (const [line, ready] of [
     ["Bezugsfrei ab: 01.03.2027", "2027-03-01"], ["Bezugsfrei ab 1.9.2027", "2027-09-01"], ["Fertigstellung: 2027", "2027"], ["Fertigstellung: 09/2027", "2027-09"],
     ["Erstbezug: Oktober 2027", "2027-10"], ["Neubau, Fertigstellung 2028", "2028"], ["Bezugsfrei ab: sofort", undefined], ["Erstbezug nach Sanierung", undefined],
