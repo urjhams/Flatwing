@@ -6,6 +6,7 @@ import { rowView } from "./rows.js";
 import { PICTURES } from "../read_file.js";
 import { addressOf, lineOf } from "../../directory.js";
 import { askingLine, LOOKING_UP } from "../asking.js";
+import { MODEL_READS } from "../../listing/read/read_listing.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
 const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<textarea id="q" name="q" rows="1" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>${go}</form>`;
@@ -69,8 +70,7 @@ export function trialForm() {
 export const BUILDERS = { url: "https://github.com/urjhams/Flatwing/blob/main/docs/TOOLS.md", words: "For builders: four tools you can reuse" };
 const BUILDERS_LINK = `<a class="builders" href="${BUILDERS.url}" target="_blank" rel="noopener noreferrer">${BUILDERS.words}</a>`;
 
-// ponytail: the switch is MODEL_READS of js/listing/read/read_listing.js, which is not built. Until it is, nothing is sent.
-export function startView(state, { modelReads = false } = {}) {
+export function startView(state, { modelReads = MODEL_READS } = {}) {
   // Kept flats of the visitor: samples do not count, nor one that is still waited for.
   const mine = state.flats.filter((f) => !f.sample && f.id !== state.waiting).length;
   const back = mine ? `<button type="button" class="lnk on-night" data-action="list">Continue with your ${mine} ${mine === 1 ? "flat" : "flats"}</button>` : "";

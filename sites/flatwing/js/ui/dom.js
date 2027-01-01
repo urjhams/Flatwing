@@ -34,6 +34,9 @@ import { bring, fadeEdges } from "./fade_row.js";
 import { questionOf } from "./views/questions.js";
 import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
+import { readListing } from "../listing/read/read_listing.js";
+import { modelOf } from "../listing/read/model.js";
+import { send as askModel } from "./read_send.js";
 import { addSamples, askOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, stepRow, stopRow } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
@@ -1600,6 +1603,7 @@ function add(text, field) {
   const now = opened ? openFlat().text ?? "" : "";
   const code = opened && now !== kept.flats.find((f) => f.id === state.at)?.text && cardCode(now);
   if (opened) (state.panel === "offer" ? showOpened : showHeadline)();
+  if (now && now !== kept.flats.find((f) => f.id === state.at)?.text) readFlat(state.at);
   if (code || said) openLadder("genuine", code || said);
 }
 
@@ -1864,13 +1868,23 @@ async function answerRow(id, yes) {
   const { reply, said } = await reach(row.owner.name, () => partners.ask({ domain: row.owner.domain, refs: row.ask }));
   return fly(() => ({ units: reply, said }));
 }
+// F1 (BH-264): the listing's text goes to the model; what is cleaned away first and what stands in for a failed call is
+// read_listing.js's. A visitor with an own key is told that their facts go to that company, so the relay gets nothing.
+async function readFlat(flatId) {
+  const { text } = state.flats.find((f) => f.id === flatId);
+  const { claims, by } = await readListing(text, { model: AssistantMount.keyed ? undefined : modelOf(askModel) });
+  // ponytail: kept on the flat and not drawn; BH-281 shows them
+  state = { ...state, flats: state.flats.map((f) => (f.id === flatId && f.text === text ? { ...f, claims, claimsBy: by } : f)) };
+}
 async function fly(checkUnit) {
   const next = await search(state, { streets: streetList(), checkUnit });
   if (!next.flying) return update(next); // the row's line says what to do
   // A bare address opens when the register has answered; a listing opens now. "See this flat" comes with F1 (BH-280).
   awaited = next.waiting;
+  const fresh = next.flats.filter((f) => f.text && (f.id === next.flying || !state.flats.some((g) => g.id === f.id)));
   const had = state.flats.find((f) => f.id === next.flying)?.text;
   update(next.waiting ? next : open(next, next.flying));
+  fresh.forEach((f) => readFlat(f.id));
   if (next.waiting) return;
   showHeadline();
   // BH-032: as in add(), the code of the listing that opens brings its card.
