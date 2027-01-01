@@ -1323,3 +1323,31 @@ test("All flats at the low stop says how many flats there are", LIMIT, async (t)
   const cap = await page.low();
   assert.match(cap.said, /^3 flats all flats$/);
 });
+
+// BH-350
+const NINE_TILES = () => {
+  const page = document.querySelector("#pages .page"), sheet = document.querySelector("#sheet"), pan = page.querySelector(".nine > .pan");
+  const box = (e) => e.getBoundingClientRect(), tops = [...page.querySelectorAll(".nine > button")].map((b) => Math.round(box(b).top));
+  const stuck = page.querySelector("[data-says]~.lead>h2"), round = document.querySelector("#askround");
+  const top = box(page).top + (stuck ? stuck.offsetHeight : 0);
+  const floor = Math.min(box(page).bottom, innerHeight, getComputedStyle(round).display === "none" ? Infinity : box(round).top);
+  return { rows: [...new Set(tops)].map((y) => tops.filter((one) => one === y).length), wide: [page, sheet].map((e) => e.scrollWidth - e.clientWidth),
+    seen: pan && { top: Math.round(box(pan).top - top), below: Math.round(box(pan).bottom - floor), room: Math.round(floor - top), high: Math.round(box(pan).height) } };
+};
+test("BH-350 three tiles in a row, and the opened answer in view", LIMIT, async (t) => {
+  const wrong = [];
+  for (const [width, height] of [[320, 568], [390, 844], [1280, 800]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await page.show("kreuzberg", null);
+    for (const id of ["money", "safety", "green"]) { // one of each row
+      await page.tapOn(`#pages [data-action="panel"][data-id="${id}"]`);
+      await page.still(900);
+      const { rows, wide, seen } = await page.run(NINE_TILES), at = `${width} x ${height}, ${id}`;
+      if (rows.join() !== "3,3,3" || wide.some((px) => px > 0)) wrong.push(`${at}: rows ${rows}, sideways ${wide}`);
+      // whole in view; a panel higher than the room stands with its top at the top of the room
+      if (!seen || seen.top < -1 || (seen.high <= seen.room ? seen.below > 1 : seen.top > 16)) wrong.push(`${at}: ${JSON.stringify(seen)}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
