@@ -323,6 +323,20 @@ export function eyeOf(s, house) {
   };
 }
 
+/** Where the camera is, as createClaimStops() counts: [east, north, up] in the house's metres. */
+export function standsAt(s, house) {
+  const { position, target } = eyeOf(s, house), turned = ([x, y, z]) => [x, -z, y];
+  return { position: turned(position), target: turned(target) };
+}
+/** The other way round: the part of the state that puts the camera there. */
+export function stateAt({ position, target }, s, house) {
+  const [east, north, up] = position.map((v, i) => v - target[i]), level = Math.hypot(east, north);
+  return {
+    yaw: turnTo(s.yaw, Math.atan2(east, -north)), pitch: Math.atan2(up, level), dist: Math.hypot(level, up),
+    lx: target[0] - house.at[0], lz: house.at[1] - target[1], up: (s.up ?? 0) + target[2] - eyeOf(s, house).target[1],
+  };
+}
+
 /**
  * Moves the state. It has its own clock, which a tap makes faster during a flight, so the turn from night to day
  * stays with the flight. Call tick() on every frame with the time; it says if the picture is a new one.
