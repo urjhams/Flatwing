@@ -127,7 +127,7 @@ function result(flat, words, now, extra) {
   const short = `${words.fresh && line(`<b>${esc(words.fresh)}</b>`, "say")}${line(`<b>${esc(words.standing)}</b>`, "say")}${rentNews(flat)}${trial(flat)}${band(check)}${named}${why}${ask ? yearField : ""}`;
   return `${short}${more(`${why ? "" : reasonLines(words, flat)}${ask ? year.replace(yearField, "") : year}
 ${figures(check.range, "Official range, cold, a month")}${line(esc(words.middle))}${line(official, "src")}${words.fresh ? "" : `${figures(check.ten_percent, `What the 10 percent rule would allow${off ? ", without that exception" : ""}`)}${line(esc(words.above))}${small("Every value inside the range can be the comparison rent, so this is a range too (brochure, page 9).")}`}${words.fresh ? "" : line(`${esc(rule.says)} ${link(rule.link, rule.paragraph)}, ${link(rule.regulation.link, `Berlin's regulation of ${longDay(rule.regulation.date)}`)}`, "src")}
-${words.notes.map(small).join("")}${used(flat)}`)}`;
+${words.notes.map(small).join("")}${used(flat)}${extra}`)}`;
 }
 
 /** Why there is no result, and the one thing to do. */
