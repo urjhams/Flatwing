@@ -46,6 +46,7 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;b
 /* a status under the box lifts the start's text onto the lit house: on a phone the night comes up behind it, from above the
    heading down. A border image takes no room and adds no scroll */
 @media(max-width:859px){#land:has([role=status]) h1{border-image:linear-gradient(#050a1f00,#050a1fcc 72px) fill 0//88px 100vw 100vh}}
+@media(max-width:859px){#land:has(.drop .row) h1{border-image:linear-gradient(#050a1f00,#050a1fcc 72px) fill 0//88px 100vw 100vh}}
 @media(min-width:860px) and (max-width:1100px){.bar{width:480px}}@media(max-width:350px){.seg button{min-width:0;padding:0 12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
 @media(prefers-reduced-motion:reduce){*{transition-delay:0s!important}}

@@ -105,10 +105,12 @@ const count = (text, part) => text.split(part).length - 1;
 // BH-005
 test("the trip panel says the minutes and each line once, with one source line", () => {
   for (const [id, minutes, lines] of [["kreuzberg", 13, ["U8"]], ["karlshorst", 23, ["S3", "S9"]], ["marzahn", 28, ["S7"]]]) {
-    const [html] = panel(id, "work").split("<h4>Stops nearby</h4>"); // the stops around the house stand below the trip
+    const [panelHtml] = panel(id, "work").split("<h4>Stops nearby</h4>"); // the stops around the house stand below the trip
+    // BH-367: one line for each leg stands above the fold; the line of stops, with its stations, is in it.
+    const html = panelHtml.slice(panelHtml.indexOf("<details"));
     const text = words(html);
-    // The heading holds the figure of the tile (BH-351); under it the trip says it once.
-    assert.equal(count(words(html.split("</header>")[1]), `${minutes} min`), 1, text);
+    // The heading holds the figure of the tile (BH-351); in the fold the trip says it once.
+    assert.equal(count(text, `${minutes} min`), 1, text);
     for (const line of lines) assert.equal(count(text, line), 1, text);
     assert.equal(count(html, 'class="src"'), 1);
     assert.equal(count(html, "<p>"), 0);
@@ -119,8 +121,9 @@ test("the trip panel says the minutes and each line once, with one source line",
 // BH-003
 test("the trip of an added address says the minutes once, and when the timetable was asked for", () => {
   const html = cityPanel(added({ commute: { value: { minutes: 17, lines: ["M10", "U2"] }, source: "VBB timetable", date: "2027-01-12" } }), "work");
-  assert.equal(count(words(html.split("</header>")[1]), "17 min"), 1);
-  assert.equal(count(words(html), "M10"), 1);
+  const fold = words(html.slice(html.indexOf("<details")));
+  assert.equal(count(fold, "17 min"), 1);
+  assert.equal(count(fold, "M10"), 1);
   assert.match(words(html), /Tuesday, 8:30\. A public source: VBB timetable, 12 Jan 2027/);
   assert.match(words(cityPanel(added({ commute: { value: null, source: "VBB timetable", reason: "the source could not be read" } }), "work")), /No figure: the source could not be read\./);
 });

@@ -71,7 +71,9 @@ test("the trip panel is a line of stops with their minutes", () => {
   assert.match(words(html), /6 min walk 408 m U8 Kottbusser Tor 6 min Moritzplatz 8 min .* Alexanderplatz city centre 13 min/);
   assert.match(words(html), /Stops: BVG timetable, Tuesday 12 Jan 2027, 8:30/);
   // A change of line: the stop where it changes is named once.
-  assert.equal(words(panel("work", "karlshorst")).match(/Warschauer Str\./g).length, 1);
+  // BH-367: the legs stand above the fold; the line of stops with every station is in it.
+  const line = panel("work", "karlshorst").split('class="trip"')[1];
+  assert.equal(words(`<b${line}`).match(/Warschauer Str\./g).length, 1);
 });
 
 test("a trip without known stops shows its lines and the end, and no invented stop", () => {

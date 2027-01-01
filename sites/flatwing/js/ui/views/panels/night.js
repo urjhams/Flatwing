@@ -6,7 +6,7 @@ import { picksWall } from "../../store.js";
 import { esc } from "../html.js";
 import { icon } from "../icons.js";
 import { whoTag } from "../who.js";
-import { line, ownSide, src, wallSide, yours } from "./common.js";
+import { line, more, ownSide, src, wallSide, yours } from "./common.js";
 
 // Only an answer about the bedroom gives the flat one night figure of its own.
 export const bedroom = (flat) => flat.facts.night_db?.value;
@@ -28,7 +28,8 @@ function walls(flat, night, names) {
       : `<b class="none">${state}</b> <em>${db === null ? "no figure for this wall" : `${esc(db)} dB from further away`}</em>`;
     return `<div class="wall${own ? " on" : ""}${known ? "" : " far"}"><span>${name}</span>${hint && `<small class="at">${hint}</small>`}${figure}</div>`;
   };
-  return `<div class="side">${card("yard")}${card("street")}</div>`;
+  const row = (...sides) => `<div class="side">${sides.map(card).join("")}</div>`;
+  return { row };
 }
 
 /** The night in the room, for a wall with a figure (D-020). */
@@ -41,7 +42,8 @@ export function roomLine(name, db) {
 const [STUDY, STUDY_AT] = WINDOW_SOURCE.source.split(", ");
 const ESTIMATE = line(`${whoTag("page")} our own calculation from the city of Berlin's night figure. An estimate: old windows let in more.`) + line(`<small class="src">${whoTag("public")} what a window keeps out, <a href="${STUDY_AT}" target="_blank" rel="noopener">${STUDY}</a></small>`);
 const HEAR = `<p class="lab">Listen from</p><div class="sw through" role="group" aria-label="Where you listen from">${WINDOW_CHOICES.map(([id, name]) => `<button data-action="through" data-id="${id}" aria-pressed="${id === "outside"}">${name}</button>`).join("")}</div>`
-  + line(`<small class="src">${VOLUME_NOTE} The sound is generated, the difference in loudness is true.</small>`);
+;
+const VOLUME = line(`<small class="src">${VOLUME_NOTE} The sound is generated, the difference in loudness is true.</small>`);
 
 /** Where the walls go by compass word, the visitor says which one is his. */
 function wallChoice(flat, names) {
@@ -53,15 +55,35 @@ function wallChoice(flat, names) {
 /** Reasons to ask or to visit at night (night_hints.js). Never a figure of loudness, and nothing when there are none. */
 const hintRows = (hints) => (hints?.length ? `<h4>Worth a look at night</h4><div class="hints">${hints.map(({ text, why, source, date }) => `<p><b>${esc(text[0].toUpperCase() + text.slice(1))}</b>, ${esc(why)}.${src({ source, date })}</p>`).join("")}</div>` : "");
 
+/** The picture: one scale of loudness with the two walls on it. */
+function scale(at, names) {
+  const mark = (side) => (at[side].known ? `<span style="left:${Math.min(100, Math.max(0, ((at[side].db - 25) / 50) * 100))}%">${names[side].replace(/ (?:wall|side)$/i, "")} <b>${esc(at[side].db)}</b></span>` : "");
+  return `<div class="dbscale">${mark("yard")}${mark("street")}</div>`;
+}
+
+/** The figure in the room for the window the visitor picked (styles/parts.css shows one of them). */
+function heard(at, side) {
+  const { db } = at[side], room = inRoom(db);
+  const said = [["outside", `${db} dB outside`], ["tilted", `${room.tilted} inside`], ["closed", `${room.closed} inside`]];
+  return `<p class="inroom">${said.map(([id, words]) => `<span data-room="${id}">${esc(words)}</span>`).join("")}</p>`;
+}
+
 export function night(city, flat, figure, value) {
   // Without a figure for the bedroom's wall: what is known near the house, each with what it is the source of (D-037).
   const near = knownNear(city, flat);
   const names = wallNames(flat), at = nightWalls(value, names, flat.sample), known = ["yard", "street"].filter((side) => at[side].known);
   // Where the other wall has a figure, the sentence names the wall it is about.
   const about = known.length ? `<b>${names.street}.</b> ` : "";
-  const why = at.street.known ? "" : line(about + whyUnknown(value, figure.mapped)) + line("Ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00.");
-  return (value.next ? nextDoor(value.next) : "") + walls(flat, at, names) + why + line(`Traffic only, the average from 22:00 to 6:00.${known.length ? " Calculated by the city." : ""}`) + line(src(figure)) + wallChoice(flat, names)
-    + (known.length ? `<div class="room">${known.map((side) => roomLine(names[side], at[side].db)).join("")}${ESTIMATE}</div>${HEAR}` : "") + hintRows(flat.city?.hints) + (near ? line(`<small class="src">${esc(near.from)}</small>`) : "") + unreadHints(flat.city);
+  const why = at.street.known ? "" : line(about + whyUnknown(value, figure.mapped));
+  const ask = at.street.known ? "" : line("Ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00.");
+  const side = known.includes(ownSide(flat)) ? ownSide(flat) : known[0];
+  const { row } = walls(flat, at, names);
+  // The yard's card always comes before the street's (scripts/check_night.mjs reads them in that order), folded or not.
+  const cards = side === "street" ? more(row("yard")) + row("street") : row("yard");
+  // One card with its figure and its button is in sight, the other wall is in the fold.
+  const short = (value.next ? nextDoor(value.next) : "") + (side ? scale(at, names) + cards + HEAR + heard(at, side) : row("yard", "street") + why) + line("Traffic only, 22:00 to 6:00.");
+  return short + more(line(src(figure)) + (side === "yard" ? row("street") : "") + (side ? why : "") + ask + line(`Traffic only, the average from 22:00 to 6:00.${known.length ? " Calculated by the city." : ""}`) + wallChoice(flat, names)
+    + (known.length ? `<div class="room">${known.map((s) => roomLine(names[s], at[s].db)).join("")}${ESTIMATE}</div>${VOLUME}` : "") + hintRows(flat.city?.hints) + (near ? line(`<small class="src">${esc(near.from)}</small>`) : "") + unreadHints(flat.city));
 }
 
 /** What could not be read of them: the page asks again when the panel opens the next time. */

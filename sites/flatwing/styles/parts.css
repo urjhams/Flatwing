@@ -21,3 +21,14 @@ button.lnk{min-height:var(--h-tap);height:auto;border-radius:var(--r-pill);paddi
 /* one fact: a picture, a bold line, a small line, and at the right a tick, a grey label or an arrow */
 .fact{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:var(--s3);min-height:var(--h-field);padding:var(--s2) 0}
 .fact>:first-child{grid-row:span 2}.fact>b{font-size:17px}.fact>small{grid-column:2;font-size:14px;color:var(--ink2)}.fact>:last-child:not(small){grid-column:3;grid-row:1/span 2;color:var(--ink2);font-size:14px}
+/* The short panels (BH-366): the cost donut, the fold's inside, the one scale of the night. */
+.pan header small{color:var(--ink2);font-size:14px;white-space:nowrap}
+.donut{display:block;width:112px;height:112px;margin:4px auto 12px;border-radius:50%;-webkit-mask:radial-gradient(closest-side,#0000 62%,#000 63%);mask:radial-gradient(closest-side,#0000 62%,#000 63%)}
+.key-dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px}
+.dbscale{position:relative;height:56px;margin:8px 12px;border-bottom:4px solid var(--line)}
+.dbscale span{position:absolute;bottom:-9px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;font-size:14px;white-space:nowrap}
+.dbscale span::after{content:"";width:14px;height:14px;border-radius:50%;background:var(--ink)}
+.dbscale b{font-size:22px}
+.inroom{font-weight:600}
+.inroom span{display:none}
+.pan:not(:has([data-action=through][aria-pressed=true])) [data-room=outside],.pan:has([data-id=outside][aria-pressed=true]) [data-room=outside],.pan:has([data-id=tilted][aria-pressed=true]) [data-room=tilted],.pan:has([data-id=closed][aria-pressed=true]) [data-room=closed]{display:inline}

@@ -4,7 +4,7 @@ import { ADDED, notUsed, span, sumOf, UNSORTED } from "../../../cost.js";
 import { rawFields, unclearMonth } from "../../store.js";
 import { costOf } from "../../world_bridge.js";
 import { eur } from "../html.js";
-import { line } from "./common.js";
+import { line, missing, more, src } from "./common.js";
 
 // The warm rent the listing or the visitor gives, and the sum of the listing's three parts (cost.js).
 const warmOf = (flat) => (!flat.sample && flat.text ? rawFields(flat).warm : undefined);
@@ -38,13 +38,30 @@ function partsOf(flat) {
   return added ? { about: false, parts: added.parts.map(([, part]) => part) } : { about: true, parts: costOf(flat).map(({ value }) => value) };
 }
 
-export function money(flat, value) {
-  const added = addedOf(flat), sums = added?.range ?? [added?.total], differs = added && warmOf(flat) !== undefined && !sums.includes(value);
+// The slices keep neutral colours: amber and red mean something else (BH-353).
+const SLICES = ["#3f4a66", "#8f9ab5", "#c6ccda"];
+/** The picture: a donut of the parts, and one row for each with where it is from. */
+function donut(rows) {
+  const total = rows.reduce((sum, [, amount]) => sum + amount, 0);
+  let at = 0;
+  const stops = rows.map(([, amount], i) => `${SLICES[i % 3]} ${Math.round((at / total) * 360)}deg ${Math.round(((at += amount) / total) * 360)}deg`);
+  const row = ([title, amount, from], i) => `<div><span><i class="key-dot" style="background:${SLICES[i % 3]}"></i>${title}<small>${from}</small></span><b>${eur(amount)}</b></div>`;
+  return `<i class="donut" aria-hidden="true" style="background:conic-gradient(${stops.join(",")})"></i><div class="near">${rows.map(row).join("")}</div>`;
+}
+
+export function money(flat, figure) {
+  if (figure?.value == null) return missing(figure, "it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.");
+  const { value } = figure, warm = warmOf(flat) !== undefined;
+  const added = addedOf(flat), sums = added?.range ?? [added?.total], differs = added && warm && !sums.includes(value);
   const said = () => added.parts.map(([title, part]) => line(`${title}: ${eur(part)}.`)).join("");
-  if (Array.isArray(value)) return line(`<b>${span(value)} a month</b>`) + said() + line(added.unclear);
-  const parts = warmOf(flat) !== undefined ? line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "")
+  const source = line(src(figure));
+  if (Array.isArray(value)) return line(`<b>${span(value)} a month</b>`) + line(added.unclear) + more(said() + source);
+  const rows = warm ? [["Warm rent", value, "from the listing"]]
+    : added ? added.parts.map(([title, part]) => [title, part, "from the listing"])
+      : costOf(flat).map(({ title, value: part }) => [title, part, title === "Rent" ? "from the listing" : "average"]);
+  const parts = warm ? line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "")
       + (differs ? line(`${added.unclear ? `${added.unclear} ` : ""}Its cold rent${added.unclear === UNSORTED ? " and the costs it names" : ", service charges and heating"} add up to ${added.range ? span(added.range) : eur(added.total)}.`) : "")
     : added ? said() + (added.inside ? line(`Heating: ${eur(added.inside)}, already in the service charges.`) : "")
       : costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("");
-  return line(`<b>${eur(value)} a month, all in</b>`) + parts;
+  return donut(rows) + more(line(`<b>${eur(value)} a month, all in</b>`) + parts + source);
 }

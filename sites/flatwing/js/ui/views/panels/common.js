@@ -13,7 +13,9 @@ export const line = (text) => `<p>${text}</p>`;
 export const missing = (figure, why) => (figure
   ? line(`No figure: ${esc(figure.reason ?? "the source has none")}.`) + line(src({ ...figure, reason: undefined }))
   : line(why ? `No figure: ${why}` : "No figure yet. Nothing here is guessed."));
-export const shown = (figure, text, why) => (figure?.value == null ? missing(figure, why) : text(figure.value) + line(src(figure)));
+/** What a short panel does not show: kept whole behind one closed row (BH-366). */
+export const more = (inner) => (inner ? `<details><summary class="lnk">Details and source</summary><div>${inner}</div></details>` : "");
+export const shown = (figure, text, why) => (figure?.value == null ? missing(figure, why) : text(figure.value) + more(line(src(figure))));
 
 /** The side the bedroom is on, from an answer, a plan or the visitor's own choice. */
 export const ownSide = (flat) => ["street", "yard"].find((side) => side === flat.got?.side?.value);

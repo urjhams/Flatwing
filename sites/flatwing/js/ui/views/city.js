@@ -12,12 +12,12 @@ import { rentVerdict } from "../../rent_agent.js";
 import { esc, eur } from "./html.js";
 import { icon } from "./icons.js";
 import { rentTile } from "./rent.js";
-import { line, missing, shown, wallSide, yours } from "./panels/common.js";
+import { line, missing, more, shown, src, wallSide, yours } from "./panels/common.js";
 import { KINDS, safety, timesOf } from "./panels/safety.js";
-import { money, moneyOf, refusedOf } from "./panels/money.js";
+import { costParts, money, moneyOf, refusedOf } from "./panels/money.js";
 import { bedroom, frontWall, knownNear, night, nightTile, nextSaid, roomLine, tileWall } from "./panels/night.js";
 import { hours, marchOf, sameEverywhere, sunPanel, sunSide } from "./panels/sun.js";
-import { badge, legsOf, stopsList, tripLine } from "./panels/way.js";
+import { badge, legRows, legsOf, stopsList, tripLine } from "./panels/way.js";
 import { kids, parkRows, shopRows } from "./panels/near.js";
 export { costParts } from "./panels/money.js";
 export { badge, bedroom, hours, legsOf, roomLine };
@@ -77,9 +77,9 @@ const TILES = [
     (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : city.sun?.value == null ? missing(city.sun) : sunPanel(flat, city.sun))],
   ["rooms"], // the plan step, not a figure of the city (plan.js)
   ["work", "To Alex", "commute", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),
-    (city, flat) => (city.commute?.value == null ? missing(city.commute) : tripLine(flat, city)) + stopsList(flat, city)],
+    (city, flat) => (city.commute?.value == null ? missing(city.commute) + stopsList(flat, city) : legRows(flat, city) + more(tripLine(flat, city) + stopsList(flat, city)))],
   ["food", "Groceries", "shops", "cart", (v) => v[0] && `${v[0].metres} m`, (city) => city.shops?.value?.[0]?.name ?? "next shop",
-    (city) => shown(city.shops, (v) => shopRows(v) + line("In a straight line."))],
+    (city) => (city.shops?.value == null ? missing(city.shops) : shopRows(city.shops.value) + more(line("In a straight line.") + line(src(city.shops))))],
   ["kids", "Kitas", "kitas", "child", (v) => `${v} ${v === 1 ? "Kita" : "Kitas"}`, () => "within 500 m",
     (city, flat) => kids(flat, city)],
   ["safety", "Safety", "crime", "shield", (v, city) => timesOf(city).text, () => "Berlin's rate",
@@ -87,7 +87,7 @@ const TILES = [
   ["green", "Park", "parks", "tree", (v) => v[0] && `${v[0].metres} m`, (city) => city.parks?.value?.[0]?.name ?? "to a park",
     parkRows],
   ["money", "Monthly cost", "money", "coins", (v) => (Array.isArray(v) ? span(v) : eur(v)), (city) => (Array.isArray(city.money?.value) ? "a month" : "a month, all in"),
-    (city, flat) => shown(city.money, (v) => money(flat, v), "it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.") + refusedOf(flat)],
+    (city, flat) => money(flat, city.money) + refusedOf(flat)],
 ];
 
 const next = (action, words, id) => `<button class="big a" data-action="${action}"${id ? ` data-id="${id}"` : ""}>${words}</button>`;
@@ -148,6 +148,20 @@ export function isOver(flat, id) {
 }
 export const overMark = (flat, id) => (isOver(flat, id) ? " data-over" : "");
 
+// "About" while a part of the month is an average (BH-367).
+const aboutWord = (flat, id) => (id === "money" && city_isAbout(flat) ? "About " : "");
+const city_isAbout = (flat) => { const value = moneyOf(flat)?.value; return value !== undefined && !Array.isArray(value) && costParts(flat).about; };
+/** Beside the heading's figure: the street's night figure where the bedroom's is another, and how often the way changes. */
+function besides(flat, id, city) {
+  if (id === "night" && bedroom(flat) !== undefined && city.noise?.value) {
+    const { known, db } = frontWall(city.noise.value, flat);
+    return known && db !== bedroom(flat) ? `<small>street ${esc(db)} dB</small>` : "";
+  }
+  if (id !== "work" || city.commute?.value == null) return "";
+  const changes = Math.max(0, (city.commute.value.lines?.length ?? 1) - 1);
+  return `<small>${changes ? `${changes} ${changes === 1 ? "change" : "changes"}` : "direct"}</small>`;
+}
+
 // A panel's title where the tile's name is too short for it.
 const TITLES = { kids: "Kitas and school", work: "To Alexanderplatz, the city centre" };
 
@@ -162,5 +176,5 @@ export function cityPanel(flat, open) {
   const retry = open === "work" && down ? next("commute-again", "Try again: the timetable did not answer") : "";
   // The rent check is a row of the Cost panel.
   const rent = open === "money" && !addressOnly(flat) ? rentTile(flat, open) : ""; // an address alone has no rent to check
-  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><em${overMark(flat, open)}>${figureText(flat, open)}</em><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${flat.nextDoor && figureOf(city, key)?.value != null && key !== "money" ? line(`These figures are from number ${esc(doorNumber(flat.nextDoor))} next door.`) : ""}${waits ? askingLine(askingFigure(open)) : failed + body(city, flat) + retry + step(flat, city, key)}${rent}</div>`;
+  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><em${overMark(flat, open)}>${aboutWord(flat, open)}${figureText(flat, open)}</em>${besides(flat, open, city)}<button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${flat.nextDoor && figureOf(city, key)?.value != null && key !== "money" ? line(`These figures are from number ${esc(doorNumber(flat.nextDoor))} next door.`) : ""}${waits ? askingLine(askingFigure(open)) : failed + body(city, flat) + retry + step(flat, city, key)}${rent}</div>`;
 }

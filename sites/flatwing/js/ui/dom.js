@@ -1802,6 +1802,7 @@ function add(text, field) {
   if (opened && !flying) (state.panel === "offer" ? showOpened : showHeadline)();
   if (flying) readFlat(flying);
   if (now && now !== kept.flats.find((f) => f.id === state.at)?.text) readFlat(state.at);
+  if (code) carded.add(state.at);
   if (code || said) openLadder("genuine", code || said);
 }
 
@@ -2114,8 +2115,16 @@ async function fly(checkUnit) {
 function see(id) {
   update(seeFlat(state, id));
   showHeadline();
-  const code = cardCode(openFlat()?.text ?? "");
-  if (code) openLadder("genuine", code);
+  askCode();
+}
+// BH-363: the card code of a listing is asked about when its flat opens, once for each flat while the page is open.
+const carded = new Set();
+function askCode() {
+  const flat = openFlat();
+  const code = cardCode(flat?.text ?? "");
+  if (!code || carded.has(flat.id) || flat.otherListing) return;
+  carded.add(flat.id);
+  openLadder("genuine", code);
 }
 // An owner's link is known only with the checked list, which is read when a link with a flat number asks for it.
 const OWNER_LINK = /[?&]flat=/;
@@ -2200,6 +2209,7 @@ const keeping = createKeeping({
     leaveAll();
     rentDesk.forget();
     for (const id of ["ai-key", "free-key"]) if ($(id)) $(id).value = ""; // one that was typed and not saved
+    carded.clear();
     spent = pasted = null;
     sent = lost = ""; // the addresses that "Try again" would send
     update({ ...createState(), next: state.next, keep: { can: state.keep.can, since: null, later: false }, notice });
@@ -2213,8 +2223,10 @@ function clicked(event) {
   if (!button || AI.some((id) => button.closest?.(`#${id}`)?.id === id)) return; // as fromAssistant(), for presses
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
-  if (action === "open") update(open(state, id));
-  else if (action === "commute-again") askCommute(openFlat());
+  if (action === "open") {
+    update(open(state, id));
+    askCode();
+  } else if (action === "commute-again") askCommute(openFlat());
   else if (action === "trial") openTrial();
   else if (action === "remove-row") {
     stopReading(id);

@@ -86,7 +86,7 @@ export function startView(state, { modelReads = MODEL_READS } = {}) {
 <h1>Drop in the flats you saved.</h1><p>I fly to each building, check what the listing says, and ask what only the owner knows.</p>
 ${startBox(state.rows)}
 ${status(state)}${flight(state)}${back}<p class="enough">${reading}</p>
-<p class="enough"><span class="wide">No listing at hand? </span><button type="button" class="lnk on-night" data-action="samples">Try three samples</button></p>
+${state.rows?.length ? "" : `<p class="enough"><span class="wide">No listing at hand? </span><button type="button" class="lnk on-night" data-action="samples">Try three samples</button></p>`}
 <details id="more"><summary>More<span class="vh">, settings</span></summary>
 <p><b>Use your own AI key</b></p>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>

@@ -116,12 +116,13 @@ test("with only Quiet nights on, a flat without a calculated street stands below
 test("Karl-Marx-Allee 90: the figure outside, what it is, and the estimate for the room with its source", LIMIT, async () => {
   const state = await at("karl_marx_allee_90"), said = panel(state, "night");
   assert.equal(tile(state, "night"), "40 or 62 dB at night");
-  assert.match(said, /Yard wall 40 dB outside the wall Street wall 62 dB outside the wall Traffic only, the average from 22:00 to 6:00\./);
+  assert.match(said, /Yard wall 40 dB outside the wall .*Street wall 62 dB outside the wall Traffic only, the average from 22:00 to 6:00\./);
   assert.match(said, /Street wall\. In the room about 34 dB with the window closed, 46 dB tilted, 52 dB open\./);
   assert.match(said, /Yard wall\. In the room under 25 dB with the window closed, under 25 dB tilted, about 30 dB open\./);
   assert.match(said, /An estimate: old windows let in more\. A public source: what a window keeps out, Locher et al\. 2018/);
   assert.match(panelHtml(state, "night"), /href="https:\/\/pmc\.ncbi\.nlm\.nih\.gov\/articles\/PMC5800248"/);
-  assert.match(said, /Listen from Outside Window tilted Window closed How loud it really sounds depends on the volume of your device\./);
+  assert.match(said, /Listen from Outside Window tilted Window closed/);
+  assert.match(said, /How loud it really sounds depends on the volume of your device\./); // BH-367: in the fold
   assert.deepEqual(listens(panelHtml(state, "night")), ["yard", "street"]);
   assert.doesNotMatch(panelHtml(state, "night"), /data-action="wall"/, "street and yard are clear here");
   const loud = put(createState(), "Turmstraße 21", { noise: { value: bySide(40, 57), source: "Sample map", date: "2022" } });
@@ -131,7 +132,7 @@ test("Karl-Marx-Allee 90: the figure outside, what it is, and the estimate for t
 // BH-003, D-019
 test("Rathenaustraße 47: the walls go by compass word, the visitor picks his, and Undo or a second press takes it back", LIMIT, async () => {
   const state = await at("rathenaustrasse_47"), said = panel(state, "night");
-  assert.match(said, /North-east wall 57 dB outside the wall South-west wall towards the entrance not calculated 39 dB from further away/);
+  assert.match(said, /North-east wall 57 dB outside the wall .*South-west wall towards the entrance not calculated 39 dB from further away/);
   assert.deepEqual(listens(panelHtml(state, "night")), ["yard"], "the back has a calculated road, the entrance side has none");
   assert.match(panelHtml(state, "night"), /aria-label="Listen to the north-east wall, 57 dB"/);
   assert.match(said, /Which wall is your bedroom on\? North-east wall South-west wall/);
@@ -175,7 +176,9 @@ test("the visitor's wall counts for the noise and the sun with their sources, an
 test("two walls with the same figure mark one bedroom, on the cards and on the owner's button", () => {
   const same = put(createState(), "Turmstraße 21", { noise: { value: bySide(50, 50), source: "Sample map", date: "2022" } });
   const told = siteSaid(same, same.at, "side", { answer: { value: "street", source: "site", by: "Sample Homes", date: "2026-12-25" } });
-  assert.match(panel(told, "night"), /Yard wall 50 dB outside the wall Street wall bedroom 50 dB/);
+  // BH-367: the bedroom's card stands first, the other wall's is in the fold.
+  assert.match(panel(told, "night"), /Yard wall 50 dB outside the wall/);
+  assert.match(panel(told, "night"), /Street wall bedroom 50 dB/);
   assert.match(lead(told), /bedroom gets the street/);
   const plain = createState(), sample = { ...plain.flats[0], got: {}, info: { ...plain.flats[0].info, night: [50, 50] } };
   sample.open = [{ id: "side", owner: "manager", options: ["yard", "street"].map((id) => ({ id, says: "", sets: { night_db: 50 } })) }];
