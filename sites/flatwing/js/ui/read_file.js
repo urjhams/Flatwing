@@ -3,7 +3,7 @@
 export const PICTURE_MS = 5000; // the walls check of one picture
 export const FILE_MS = 60000; // the whole file
 // Printed words are read from a picture only with licences/readers/libtiff.txt, as copy-readers.mjs publishes (BH-257).
-export const PICTURES = false;
+export const PICTURES = true;
 export const READER_PATHS = {
   pdf: { lib: "./js/vendor/pdf/pdf.min.mjs", worker: "./js/vendor/pdf/pdf.worker.min.mjs", wasm: "./js/vendor/pdf/wasm/" },
   ocr: { lib: "./js/vendor/ocr/tesseract.esm.min.js", worker: "./js/vendor/ocr/worker.min.js", core: "./js/vendor/ocr", lang: "./js/vendor/ocr" },
