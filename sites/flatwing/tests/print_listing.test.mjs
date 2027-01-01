@@ -32,7 +32,10 @@ test("BH-380 a portal print gives this flat's address and its nine facts, exactl
 // BH-380
 test("real print: nothing of the other flats, not the office address, no chip and never the Nutzfläche", () => {
   const got = readListing(pages("portal_print"));
-  const values = [...Object.values(got.flat), ...Object.values(got.both).flat()];
+  // the house's four floors are this flat's (see the test above): every other 4 is the other flat's rooms
+  const { floors, ...own } = got.flat;
+  assert.equal(floors, 4);
+  const values = [...Object.values(own), ...Object.values(got.both).flat()];
   for (const foreign of [1450, 95, 640, 33, 1780, 88, 1998, 2004, 4, 5, 9, 3000]) assert.ok(!values.includes(foreign), foreign + " is another flat's, the deposit or the Nutzfläche");
   for (const street of got.suggestedAddresses.map((a) => a.text)) assert.doesNotMatch(street, /Reichenberger|Lindenstraße|Hauptstraße|Wiener Straße 14/);
 });
@@ -76,6 +79,12 @@ test("BH-380 in pasted text too, Weitere Einheiten and Weiteres vom Anbietenden 
     const got = readInput(["Helle Wohnung", "Wiener Straße 12, 10999 Berlin", "Kaltmiete: 700 €", heading, "Reichenberger Straße 80, 10999 Berlin", "Kaltmiete: 1.450 €", "Wohnfläche: 95 m²"].join("\n"));
     assert.deepEqual([got.place.address?.street, got.place.choices, got.flat.rent, got.flat.size], ["Wiener Straße", undefined, 700, undefined], heading);
   }
+});
+
+// Section 1: the end of this flat's part is handed on, for the step that picks the plan picture.
+test("real print: the place where the other flats begin is given, and nothing where none begin", () => {
+  assert.equal(readListing(pages("portal_print")).end, 3502, "the top of Weitere Einheiten, in the page's units");
+  assert.equal("end" in readListing(pages("loft_factsheet")), false);
 });
 
 // ---------------------------------------------------------------- the portal's address forms (addition 2, B; addition 3, H)
@@ -172,4 +181,12 @@ test("BH-387 for a lettered house the register lacks, the house of the same numb
   assert.equal(next?.label, "Gartenstraße 9, 10115 Mitte");
   assert.equal(await berlin.nextDoor("Gartenstraße 77 A, 10115 Berlin", register), null, "no number 77 either");
   assert.equal(await berlin.nextDoor("Gartenstraße 9, 10115 Berlin", register), null, "a house the register has needs no neighbour");
+});
+
+// Addition 2, C: "with the nearest number of that street".
+test("real print: for a number the register lacks, the nearest house of the street within two numbers is the one next door", async () => {
+  assert.equal((await berlin.nextDoor("Gartenstraße 11, 10115 Berlin", register))?.label, "Gartenstraße 10, 10115 Mitte");
+  assert.equal((await berlin.nextDoor("Gartenstraße 12 B, 10115 Berlin", register))?.label, "Gartenstraße 10, 10115 Mitte");
+  assert.equal(await berlin.nextDoor("Gartenstraße 13, 10115 Berlin", register), null);
+  assert.equal(await berlin.nextDoor("Hauptstraße 12, 14467 Potsdam", register), null, "another town");
 });
