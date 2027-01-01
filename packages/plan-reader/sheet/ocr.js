@@ -18,7 +18,8 @@ export async function loadOcr({ paths, engine } = {}) {
   const open = reader && { read: async (image) => (closed ? Promise.reject(new Error("closed")) : reader.read(image)) };
   return {
     ok: !!reader,
-    ocr: async (image, rect) => (reader && !closed ? Promise.race([sheetWords(open, image, rect).catch(() => []), noWords]) : []),
+    // k: how many times as large a small picture is read, its boxes stay in pixels of the image
+    ocr: async (image, rect, k = 1) => (reader && !closed ? Promise.race([largeWords(open, image, rect, k).catch(() => []), noWords]) : []),
     close: async () => {
       closed = true;
       give([]);
@@ -70,6 +71,14 @@ function pgm({ data, width, height }) {
   for (let i = 0; i < head.length; i++) out[i] = head.charCodeAt(i);
   for (let i = 0; i < width * height; i++) out[head.length + i] = 0.3 * data[i * 4] + 0.59 * data[i * 4 + 1] + 0.11 * data[i * 4 + 2];
   return typeof Buffer === "undefined" ? out : Buffer.from(out.buffer);
+}
+
+async function largeWords(reader, image, rect, k) {
+  if (k === 1) return sheetWords(reader, image, rect);
+  const [x0, y0, x1, y1] = rect ?? [0, 0, image.width, image.height], x = Math.max(0, Math.floor(x0)), y = Math.max(0, Math.floor(y0));
+  const part = crop(image, [x, y, Math.min(image.width, Math.ceil(x1)), Math.min(image.height, Math.ceil(y1))]);
+  const words = await sheetWords(reader, enlarge(part, k));
+  return words.map((w) => ({ ...w, box: w.box.map((v, i) => Math.round(v / k) + (i % 2 ? y : x)) }));
 }
 
 async function sheetWords(reader, image, [left, top, right, bottom] = [0, 0, image.width, image.height]) {

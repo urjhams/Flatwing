@@ -1,10 +1,26 @@
 import { readPlan, openings, rooms } from "./read_plan.js";
-import { SECONDS, degrained, plain, resized } from "./sheet/find_flat.js";
+import { SECONDS, darkWalls, degrained, plain, resized } from "./sheet/find_flat.js";
+import { isPlan, isShaded } from "./ui/plan_math.js";
 /**
  * From a picture to a flat in metres. x runs right, y runs down, both from the middle of the drawing. A flat that comes out as
- * one room is read once more for very thin inner walls, and that reading stands where it finds more than one.
+ * one room is read once more for very thin inner walls, and that reading stands where it finds more than one. Where a
+ * coloured picture gives no plan, its dark grey lines are looked at alone (darkWalls()).
  */
 export function toFlat(image, size, names = []) {
+  const flat = closer(image, size, names);
+  return flat && isPlan(flat) ? flat : greyWalls(image, size, names) ?? flat;
+}
+
+/** The flat that the dark grey lines of a coloured picture give, read twice, or null. */
+function greyWalls(image, size, names) {
+  const walls = darkWalls(image), dark = walls && !isShaded(image) ? agreedFlat(walls, size, names) : null;
+  // every room of a flat has a way in, window frames in a photo have none
+  if (!dark || !isPlan(dark) || dark.open.length < Math.max(1, dark.rooms.length - 1)) return null;
+  const f = walls.width / image.width, { ppm, cx, cy } = dark.px;
+  return { ...dark, px: { ppm: ppm / f, cx: cx / f, cy: cy / f, w: image.width, h: image.height } };
+}
+
+function closer(image, size, names) {
   const flat = reading(image, size, names);
   const fine = flat?.rooms.length === 1 && reading(image, size, names, true);
   return fine && fine.rooms.length > 1 ? fine : flat;
@@ -51,6 +67,11 @@ function reading(image, size, names, fine) {
  * nothing, the plan as it came is read the same way.
  */
 export function toFlatTwice(picture, size, names = []) {
+  const flat = twice(picture, size, names);
+  return flat && isPlan(flat) ? flat : greyWalls(picture, size, names) ?? flat;
+}
+
+function twice(picture, size, names) {
   const image = degrained(picture);
   if (image === picture || plain(picture) === picture) return agreedFlat(image, size, names);
   const smoothed = agreedFlat(image, size, names, true);
@@ -61,13 +82,13 @@ export function toFlatTwice(picture, size, names = []) {
 
 /** With `least`, only a flat of more rooms than that counts: the first reading tells, and no other is made where it has not. */
 function agreedFlat(image, size, names, all, least = 0) {
-  const flat = toFlat(image, size, names);
+  const flat = closer(image, size, names);
   if (!flat || flat.rooms.length <= least) return null;
   // two readings are two witnesses: the first, and any one of the others that gives the same, or with `all` every one
   let agreed = 0;
   for (const f of SECONDS) {
     if (flat.levels) break; // that is the answer, whatever a further reading gives
-    const second = toFlat(resized(image, f), size, names);
+    const second = closer(resized(image, f), size, names);
     if (second) {
       flat.ms += second.ms;
       if (second.levels) flat.levels = true;
@@ -80,7 +101,7 @@ function agreedFlat(image, size, names, all, least = 0) {
   // more rooms, the one room is not to be trusted and there is no flat.
   const larger = Math.min(2, 2400 / Math.max(image.width, image.height));
   if (flat.rooms.length === 1 && larger > 1.4) {
-    const third = toFlat(resized(image, larger), size, names);
+    const third = closer(resized(image, larger), size, names);
     if (third) flat.ms += third.ms;
     if (third?.rooms.length > 1) return null;
   }

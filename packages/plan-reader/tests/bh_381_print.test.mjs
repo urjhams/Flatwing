@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "../../../scripts/waiting.mjs";
 import { readPdf } from "../pdf/read_pdf.js";
+import { resized } from "../sheet/find_flat.js";
 import { readSheet } from "../sheet/read_sheet.js";
 import { toFlat } from "../to_flat.js";
 import { readPicture, total } from "../ui/plan_math.js";
@@ -21,14 +22,15 @@ const LIMIT = { timeout: 60_000 };
 
 const ratio = ({ width, height }) => width / height;
 const near = (a, b, by = 0.01) => Math.abs(a / b - 1) <= by;
-/** The share of dark, colourless pixels (a wall) in the rows from top to bottom, as shares of the height. */
+/** The share of dark, colourless pixels (a wall) in the darkest row from top to bottom, both as shares of the height. */
 function wallIn({ data, width, height }, top, bottom) {
-  let dark = 0, all = 0;
-  for (let y = Math.round(top * height); y < Math.round(bottom * height); y++) for (let x = 0; x < width; x++, all++) {
-    const o = (y * width + x) * 4;
-    dark += data[o] < 120 && Math.abs(data[o] - data[o + 2]) < 16;
+  let most = 0;
+  for (let y = Math.round(top * height); y < Math.round(bottom * height); y++) {
+    let dark = 0;
+    for (let x = 0; x < width; x++) { const o = (y * width + x) * 4; dark += data[o] < 120 && Math.abs(data[o] - data[o + 2]) < 16; }
+    most = Math.max(most, dark / width);
   }
-  return dark / all;
+  return most;
 }
 const magentaCorner = ({ data }) => data[0] > 200 && data[1] < 80 && data[2] > 200;
 
@@ -41,14 +43,21 @@ test("BH-381 a long portal print hands on its floor plan: the whole embedded pic
   const plans = handed.filter((image) => near(ratio(image), 500 / 760));
   assert.equal(plans.length, 1, "pictures handed on: " + handed.map((i) => i.width + "x" + i.height).join(", "));
   assert.ok(plans[0].width >= 500, "by its own pixels, not smaller");
-  assert.ok(wallIn(plans[0], 0.04, 0.06) > 0.5, "the top wall is in the picture");
-  assert.ok(wallIn(plans[0], 0.94, 0.96) > 0.5, "the bottom wall is in the picture: the part the page cuts off is handed on too");
+  assert.ok(wallIn(plans[0], 0.04, 0.06) > 0.45, // a window takes the middle of this wall
+    "the top wall is in the picture");
+  assert.ok(wallIn(plans[0], 0.94, 0.96) > 0.45, "the bottom wall is in the picture: the part the page cuts off is handed on too");
   for (const image of handed) {
     assert.ok(!near(ratio(image), 1), "the agent's portrait");
     assert.ok(!near(ratio(image), 200 / 60), "the company's logo");
     assert.ok(!(near(ratio(image), 400 / 300) && magentaCorner(image)), "a plan of another flat, below Weitere Einheiten");
   }
   assert.ok(handed.length <= 16, "the number of pictures keeps its limit");
+});
+
+test("BH-381 the line that ends this flat's part is an argument: no picture under it is handed on", LIMIT, async () => {
+  let handed = 0;
+  const { no } = await readPdf(new Uint8Array(readFileSync(at("portal_print.pdf"))), { ends: /^Grundriss und Bilder$/, onPicture: async () => { handed++; return false; } });
+  assert.deepEqual([no, handed], [null, 0]);
 });
 
 // ---------------------------------------------------------------- section 3: coloured plans
@@ -130,6 +139,24 @@ test("BH-394 the balcony's half is taken off before the size sets the scale, and
     const print = room.names.reduce((sum, name) => sum + (SHEET.areas.find(([, german]) => german === name)?.[3] ?? 0), 0);
     assert.ok(print > 0, "a room without a printed area: " + room.names);
     assert.ok(Math.abs(room.m2 - print) <= 0.5 || room.sure !== true, room.names + ": measured " + room.m2 + ", printed " + print);
+  }
+});
+
+test("real print: a room is sure only where its own row in the table fits what was measured", LIMIT, async () => {
+  // the same sheet with a table that prints what the drawing holds between its walls, and one row that does not fit
+  const rows = { "21,62": "22,10", "12,60": "12,70", "4,42": "4,10", "4,68": "4,50", "6,90": "6,90", "52,62": "52,70" };
+  const ocr = async (image, box) => (await ocrOf("sales_sheet")(image, box)).map((w) => ({ ...w, text: rows[w.text] ?? w.text }));
+  const sure = async (ocr) => Object.fromEntries((await readSheet(picture("sales_sheet"), { ocr })).rooms.map((r) => [r.names.join("+"), r.sure]));
+  assert.deepEqual(await sure(ocr), { Wohnen: true, Schlafen: true, Bad: true, "Küche+Flur": false });
+  const wrong = async (image, box) => (await ocr(image, box)).map((w) => ({ ...w, text: { "4,10": "5,10", "6,90": "5,90" }[w.text] ?? w.text }));
+  assert.ok(Object.values(await sure(wrong)).every((s) => !s), "two rooms that fit are no witness");
+});
+
+test("real print: a sales sheet reads the same smaller and larger, its small house plan is no second level", LIMIT, async () => {
+  for (const f of [0.9, 2]) {
+    const ocr = async (image, box) => (await ocrOf("sales_sheet")()).map((w) => ({ ...w, box: w.box.map((v) => v * f) })).filter((w) => !box || (w.box[0] >= box[0] && w.box[1] >= box[1] && w.box[2] <= box[2] && w.box[3] <= box[3]));
+    const out = await readSheet(resized(picture("sales_sheet"), f), { ocr });
+    assert.deepEqual([out.no, out.rooms.length, out.facts.size?.value], [null, 4, 52.62], "at " + f);
   }
 });
 

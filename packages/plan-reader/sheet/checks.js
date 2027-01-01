@@ -53,6 +53,8 @@ function outdoorRoom(r) {
   if (!kinds?.has("outdoor")) return kinds && false;
   return kinds.size === 1 || null;
 }
+/** A balcony, a terrace or a garden, by its printed name alone. */
+export const isOutdoor = (name) => outdoorRoom({ names: [name] }) === true;
 const sum = (list, f) => list.reduce((a, v) => a + f(v), 0);
 const middle = ([x0, y0, x1, y1]) => [(x0 + x1) / 2, (y0 + y1) / 2];
 const holds = ([x0, y0, x1, y1], [x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;

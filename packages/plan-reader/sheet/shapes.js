@@ -3,7 +3,7 @@
 // readSheet(image, { ocr, listedSize, signal, onStep }) resolves to
 //   { no, flat | null,
 //     frames: { flat, table, map, north },
-//     rooms: [{ id, names: [], m2, sure }],
+//     rooms: [{ id, names: [], m2, sure, printed? }],
 //     roomsComplete: false,   never true: a small room can be missing or merged; sure is for the one room alone
 //     facts: { address, floor, size, rooms, heating },  each { value, reading, join, sure, box }
 //     map: { along, side, houseAxis } | null,
@@ -12,13 +12,14 @@
 // image is { data, width, height } (RGBA). listedSize is m², or absent. signal is an AbortSignal; an aborted reading rejects.
 // onStep(reading) is called with a reading of the shape above, filled as far as it is by then.
 // ocr(image, rect) resolves to [{ text, box, confidence }], confidence from 0 to 100. rect is a box; left out, the whole
-// image is read. A box is [x0, y0, x1, y1] in pixels of the image, x to the right and y down, also for a read of a rect.
+// image is read. A third argument k asks for a reading at k times the size, for small print; the boxes stay the same. A box is [x0, y0, x1, y1] in pixels of the image, x to the right and y down, also for a read of a rect.
 //
 // no: null with a flat. Without one the reason, in the words of ui/plan_math.js: "corners", "plan", "slanted", "photo",
 //   "size" or "levels".
 // flat: what toFlat() in to_flat.js gives: metres from the middle of the drawing, x right, y down. scale is "bar",
 //   "dimensions" (printed room sides) or "size". It has no text.
 // rooms: the id is that of the room in flat.rooms. names are the printed names, [] with none. m2 is a number.
+//   printed: the area that the sheet's table gives for these names, only where it has a row for each. m2 stays the measured one.
 // frames: a box each, or null.
 // facts: address is a string, "Street 1, 10999 Berlin". floor is a whole number, 0 for the ground floor. size is m² and
 //   rooms is a count, both numbers (57.81, 1.5). heating is "included" (in the service charges) or "apart". box is where
