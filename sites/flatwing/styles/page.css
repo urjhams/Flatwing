@@ -336,7 +336,10 @@ body.night #sheet:has(#pages .page:not(.l,.r) [data-d=allow]:not([hidden] *)) .p
 .drop{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3);border-radius:var(--r-panel)}#land .drop label.ask{margin:0 var(--s1);line-height:1.3}
 .drop .acts{display:flex;justify-content:space-between;gap:var(--s2)}.drop .acts .lnk,#land>.lnk,#land p .lnk{margin:0}#land>.lnk{align-self:flex-start;margin-top:var(--s3)}
 .row{display:flex;align-items:center;gap:var(--s2);min-height:var(--h-field)}.row p{flex:1;min-width:0}#land .row p{margin:0;max-width:none;font-size:15px;line-height:1.3}.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .found{display:block;color:var(--ink2);overflow-wrap:anywhere}
-.row .picks{display:flex;flex-wrap:wrap;gap:var(--s2)}#land .row .picks .lnk{margin:var(--s1) 0 0}.picks canvas{display:block;width:96px;max-height:96px;object-fit:contain}.picks [data-n]{border-radius:var(--r-field)}
+.row .picks{display:flex;flex-wrap:wrap;gap:var(--s2)}#land .row .picks .lnk{margin:var(--s1) 0 0}.picks canvas{display:block;width:96px;max-height:96px;object-fit:contain}
+/* the row on a phone (BH-385): plain buttons of 44 px beside the pictures, the X at the top right, the row's own address box */
+.row .picks{align-items:center}#land .row{align-items:flex-start}#land .row .picks .lnk:not([aria-label]){height:var(--h-tap);border-radius:var(--r-label)}
+#land .row input{display:block;box-sizing:border-box;width:100%;height:var(--h-tap);margin-top:var(--s2);padding:0 12px;border:1px solid var(--field-line);border-radius:var(--r-label);background:var(--card);font-size:16px}.picks [data-n]{border-radius:var(--r-field)}
 .drop .go.q{background:var(--fill);color:var(--ink)}
 .row .ib{flex:none;width:44px;height:var(--h-tap);display:grid;place-items:center;border-radius:var(--r-pill);background:var(--fill)}.row .ib svg{width:18px;height:18px}
 .narrow{display:none}@media(max-width:859px){#land .wide{display:none}#land .narrow{display:inline}}

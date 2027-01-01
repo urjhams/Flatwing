@@ -51,7 +51,7 @@ import { send as askModel } from "./read_send.js";
 import { checkClaims } from "../listing/check/check_claims.js";
 import { earlyOf, joined } from "./early.js";
 import { claimData } from "./claim_data.js";
-import { addSamples, askOwner as askRowOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, seeFlat, stepRow, stopRow } from "./rows.js";
+import { addSamples, askOwner as askRowOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, seeButton, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -2030,7 +2030,12 @@ async function readFlat(flatId) {
 }
 async function fly(checkUnit) {
   const next = await search(state, { streets: streetList(), checkUnit });
-  if (!next.flying) return update(next); // the row's line says what to do
+  if (!next.flying) { // the row's line says what to do, and Search never does nothing (BH-384)
+    update(next);
+    const field = next.focus ? $("land").querySelector?.(`input[data-id="${next.focus}"]`) : $("q");
+    field?.focus();
+    return field?.scrollIntoView?.({ block: "nearest" });
+  }
   // A bare address opens when the register has answered; there is nothing to read at it (BH-280).
   awaited = next.waiting;
   // A sample that stood in the box is read too, also where another flat is flown to (BH-323).
@@ -2061,6 +2066,8 @@ document.addEventListener("paste", (event) => {
 });
 document.addEventListener("input", (event) => {
   suggest.input(event.target);
+  // no redraw: the cursor stays where it is
+  if (event.target.dataset?.address !== undefined) return void (state = typeAddress(state, event.target.dataset.id, event.target.value));
   if (event.target.id !== "q") return;
   consider(event.target.value);
 });

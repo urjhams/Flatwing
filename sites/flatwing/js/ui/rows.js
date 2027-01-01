@@ -36,7 +36,7 @@ export function putInBox(state, text, { ask, directory = checked.lines } = {}) {
   }
   const { bare, ...said } = read(words, directory);
   // A typed address answers the one file row that asks for it (BH-254). With none, or several, it is its own row.
-  const [asking, more] = bare ? (state.rows ?? []).filter((r) => r.facts && !r.address) : [];
+  const [asking, more] = bare ? (state.rows ?? []).filter(needsAddress) : [];
   if (asking && !more) return change(state, asking.id, (row) => told({ ...row, address: words, streets: [] }));
   return push(state, { text: words, label: words.split("\n")[0], ...said });
 }
@@ -45,11 +45,16 @@ const NO_PICTURE = "No floor plan picture found. A plan drawn as lines cannot be
 // The `why` of read_file.js in words. Any other code of a reader counts only when nothing at all was read.
 const WHY = { password: "This PDF has a password. Add a copy without one.", "pictures cannot be read yet": "Pictures cannot be read yet.", "not a PDF": "This is not a PDF.", "too large": "This file is too large.", "took too long": "Reading took too long.", "could not be read": "This file could not be read." };
 
-/** What one line says about a file that was read (BH-267, BH-254). */
-function lineOf({ facts, unsure, streets, address, plan, pictures, why, read }) {
+const NO_WALLS = "I can see the picture, but not its walls.";
+
+/** What one line says about a file that was read (BH-267, BH-254, BH-383). */
+function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, elsewhere, kept }) {
+  if (elsewhere) return `This flat is in ${elsewhere.town}. I only know Berlin.`;
   const asks = pictures?.length > 0 && !plan;
   const nothing = !Object.keys(facts).length && !Object.keys(unsure).length && !streets.length && !address;
-  const said = [WHY[why] ?? (why && nothing && !plan ? WHY["could not be read"] : "")];
+  // A picture that opened is never "could not be read": what is missing is its walls.
+  const opened = (plan || asks) && (!WHY[why] || why === "could not be read");
+  const said = [opened ? (why && asks ? NO_WALLS : "") : WHY[why] ?? (why && nothing ? WHY["could not be read"] : "")];
   for (const [name, values] of Object.entries(unsure)) said.push(`${name[0].toUpperCase()}${name.slice(1)} not sure: ${values.join(" or ")}${name === "size" ? " m²" : ""}.`);
   if (address && plan) said.push("Address and floor plan found");
   else {
@@ -59,9 +64,11 @@ function lineOf({ facts, unsure, streets, address, plan, pictures, why, read }) 
     // A picture or a scan on which nothing sure was read: `read`: the file is a PDF with a text layer.
     if (nothing && !why && !read && (plan || asks)) said.push("The floor plan needs a look.");
     else if (plan && !address && !streets.length) said.push("Floor plan found.");
-    if (asks) said.push("Which picture is the floor plan?");
+    if (asks) said.push(pictures.length > 1 ? "Which picture is the floor plan?" : "Is this the floor plan?");
     else if (!plan && !why) said.push(NO_PICTURE);
   }
+  // A picture he picked is one whose walls were not found.
+  if (kept && plan) said.push("I keep this plan as a picture. I cannot build it in 3D.");
   return said.filter(Boolean).join(" ");
 }
 
@@ -76,22 +83,38 @@ function listingOf(address, facts) {
 }
 
 const told = (row) => ({ ...row, line: lineOf(row), opens: Boolean(row.address), listing: row.address && listingOf(row.address, row.facts) });
+/** A file's row that an address would open. */
+const needsAddress = (row) => Boolean(row.facts) && !row.address && !row.elsewhere;
+// A name that is only an id says nothing to anybody (BH-385).
+const shown = (name) => (/^(?=.*\d)[0-9a-f_-]{8,}\.\w+$/i.test(name) ? (/\.pdf$/i.test(name) ? "PDF" : "Picture") : name);
 const change = (state, rowId, next) => (state.rows?.some((r) => r.id === rowId) ? { ...state, rows: state.rows.map((r) => (r.id === rowId ? next(r) : r)) } : state);
 
 /** A file that is being read: its row says the step and offers "Stop" (BH-252). */
-export const readingRow = (state, name, step) => push(state, { label: name, line: step, reading: true, opens: false });
+export const readingRow = (state, name, step) => push(state, { label: shown(name), line: step, reading: true, opens: false });
 export const stepRow = (state, rowId, step) => change(state, rowId, (row) => ({ ...row, line: step }));
 export const stopRow = (state, rowId) => change(state, rowId, ({ id, label }) => ({ id, label, line: "Stopped. Nothing was read.", opens: false }));
 
 /** A file that was read (ui/read_file.js), in place of its reading row `rowId`, or as a new row. */
-export function fileRow(state, name, { facts, unsure = {}, streets, plan, pictures, why, text }, rowId) {
-  const row = told({ label: name, facts, unsure, streets, plan, pictures, why, address: facts.address, read: Boolean(text) });
+export function fileRow(state, name, { facts, unsure = {}, streets, plan, pictures, why, text, elsewhere }, rowId) {
+  // A flat of another town gets no picture question: nothing here will open.
+  const row = told({ label: shown(name), facts, unsure, streets, plan, pictures: elsewhere ? undefined : pictures, why, address: facts.address, read: Boolean(text), elsewhere });
   return rowId ? change(state, rowId, () => ({ id: rowId, ...row })) : push(state, row);
 }
 
 export const pickStreet = (state, rowId, street) => change(state, rowId, (row) => told({ ...row, address: street, streets: [] }));
 /** index: the picture among the row's pictures, or null for "None of these" (BH-267). */
-export const pickPlan = (state, rowId, index) => change(state, rowId, (row) => told({ ...row, plan: index === null ? null : row.pictures[index], pictures: undefined }));
+export const pickPlan = (state, rowId, index) => change(state, rowId, (row) => told({ ...row, plan: index === null ? null : row.pictures[index], kept: index !== null, pictures: undefined }));
+
+/** What is typed in a row's own address box (BH-384). Search reads it. */
+export const typeAddress = (state, rowId, typed) => change(state, rowId, (row) => ({ ...row, typed }));
+const NEEDS = "Add a Berlin address here.";
+// The row's typed address, read as one typed into the main box; what is no address keeps its reason.
+function answered(row, directory) {
+  const words = row.needs && !row.address && row.typed?.trim();
+  if (!words) return row;
+  const said = read(words, directory);
+  return said.bare ? told({ ...row, address: words, streets: [] }) : { ...row, line: said.line };
+}
 
 /** Try three samples (BH-272): one row for each sample flat that is not in the box yet. */
 export const addSamples = (state) => state.flats.filter((f) => f.sample && !state.rows?.some((r) => r.sample === f.id))
@@ -121,10 +144,11 @@ export const removeRow = (state, rowId) => ({ ...state, rows: state.rows.filter(
  * Every row that can be opened becomes a flat. `flying` is the first of them and no flat page is open. The rows that
  * cannot be opened stay in the box. A bare address is waited for: it opens when the city's register has answered.
  */
-export async function search(state, { streets, checkUnit, read } = {}) {
+export async function search(state, { streets, checkUnit, read, directory = checked.lines } = {}) {
   let next = state, flying = null, sample = false;
   const kept = [];
-  for (const { ask, about, ...row } of state.rows ?? []) {
+  const rows = (state.rows ?? []).map((row) => answered(row, directory));
+  for (const { ask, about, ...row } of rows) {
     if (row.sample || row.owner) { // an existing sample flat: no new flat
       const { id = row.sample, line } = row.owner ? await confirmed(state, row, checkUnit) : {};
       if (!id) {
@@ -145,14 +169,21 @@ export async function search(state, { streets, checkUnit, read } = {}) {
     // the floor plan picture of its file, for the Rooms step of this flat (BH-256)
     next = row.plan ? { ...after, filePlans: { ...after.filePlans, [id]: row.plan } } : after;
   }
-  if (!flying) return { ...state, rows: kept };
+  if (!flying) {
+    // Search is never silent (BH-384): it points at the first row an address would open.
+    const at = kept.findIndex(needsAddress);
+    if (at < 0) return { ...state, rows: kept };
+    const row = kept[at], why = row.typed?.trim() ? row.line : `${lineOf(row).replace(" Add it in the box.", "")} ${NEEDS}`;
+    kept[at] = { ...row, needs: true, line: why };
+    return { ...state, rows: kept, focus: row.id };
+  }
   // Samples that were set aside are listed again (D-014).
   if (sample && next.flats.some((f) => f.aside)) next = open(next, "samples");
   const { text } = next.flats.find((f) => f.id === flying);
   const bare = !text;
   // F1 starts by itself while the camera flies. Nothing is waited for: gotClaims puts the answer on the flat.
   if (text) read?.(text, flying);
-  return { ...next, rows: kept, flying, at: null, panel: null, notice: null, waiting: bare ? flying : null };
+  return { ...next, rows: kept, focus: undefined, flying, at: null, panel: null, notice: null, waiting: bare ? flying : null };
 }
 
 /** The reader's answer on the flat: the claims, who read them, and why it was not the model (BH-281, BH-282). */
