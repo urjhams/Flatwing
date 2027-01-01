@@ -1022,7 +1022,7 @@ function holding(button, { action, id }) {
 /** The heading of the consent card on the screen: its bold question, or the title of the question for all flats. */
 function cardHeading() {
   const owners = $("pages").querySelector?.("#ask-card h3"); // BH-325's card, whose buttons are "consent-yes" and "consent-no"
-  if (owners) return owners;
+  if (owners?.closest && owners.parentElement) return owners;
   const send = $("pages").querySelector?.('[data-action$="send"]');
   if (!send?.dataset) return null;
   if (send.dataset.action === "all-send") return send.closest(".pan")?.querySelector("header") ?? null;
