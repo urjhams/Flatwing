@@ -36,6 +36,7 @@ export async function realLanes(calls, used = models()) {
   const fits = await real("listing/check/which_fits");
   const early = await real("tasks/too_early");
   const rent = await real("tasks/rent_marks");
+  const register = await real("tasks/register");
   const claims = Object.values(EXPECTED.samples).flatMap((s) => s.F1.map(({ expect: e }) => ({ quote: e.quote, kind: e.kind, place: e.place })));
   const readModel = async function* (text) {
     used.read++;
@@ -60,6 +61,8 @@ export async function realLanes(calls, used = models()) {
     whichFits: fits.whichFits,
     tooEarly: (text, options) => early.tooEarly(text, { ...options, ...(options?.model ? { model: earlyModel } : {}) }),
     rentMarks: rent.rentMarks,
+    papersFor: register.papersFor,
+    signsState: register.signsState,
     askPeer: async (line, name, args) => {
       calls.push({ kind: line.kind, domain: line.domain, page: line.page, args: structuredClone(args) });
       return line.kind === "guide" ? structuredClone(EXPECTED.ankommen_tool_recorded.answer) : lindenhof({ ...args });
