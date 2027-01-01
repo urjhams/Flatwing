@@ -6,6 +6,7 @@ import { AGES_SOURCE, blockAges, builtOf, PLACES_SOURCE, TOO_SLOW, UNREACHED, wo
 import { LABELS } from "./ladder.js";
 import { isBuiltYear, isRentFact } from "./rent_questions.js";
 import { thisFlat } from "./read_input.js";
+import { day } from "./ui/views/html.js";
 import { MIETSPIEGEL } from "../data/baked/mietspiegel2026.js";
 import { SAMPLE_RENT } from "../data/baked/sample_rent.js";
 
@@ -136,7 +137,7 @@ export function officialRent(flat) {
 const n = (euros) => Math.round(euros).toLocaleString("en-US");
 const eur = (euros) => `${n(euros)} €`;
 export const span = ({ from, to }) => (from === to ? eur(from) : `${n(from)} to ${eur(to)}`);
-export const longDay = (date) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export const longDay = day; // BH-375: one date style, short with the year. ponytail: the old name stays for its callers
 export const sourceOf = () => `${MIETSPIEGEL.edition}, data of ${longDay(MIETSPIEGEL.data_date)}`;
 /** "row 9, page 15" for a figure of the check. */
 export const rowOf = ({ rows, pages }) => `${rows.length > 1 ? "rows" : "row"} ${rows.join(", ")}, ${pages.length > 1 ? "pages" : "page"} ${pages.join(", ")}`;

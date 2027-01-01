@@ -356,7 +356,7 @@ test("BH-324 the card shows exactly the group and Job: other, and the checklist 
 
   const html = checklistView(result);
   const text = words(html);
-  const order = ["From the owner", "From you", ...result.fromYou.map((p) => p.en), TOOL.deadline.text, "Last day to register: 15 February 2027", "service.berlin.de", day(TOOL.checked)].map((part) => text.indexOf(part));
+  const order = ["From the owner", "From you", ...result.fromYou.map((p) => p.en), TOOL.deadline.text, "Last day to register: 15 Feb 2027", "service.berlin.de", day(TOOL.checked)].map((part) => text.indexOf(part));
   assert.ok(result.fromYou.length, "papers");
   assert.ok(order.every((at, i) => at >= 0 && at > (order[i - 1] ?? -1)), `in this order: ${text}`);
   assert.doesNotMatch(words(checklistView({ ...result, deadline: { ...result.deadline, last_day: null } })), /Last day/);

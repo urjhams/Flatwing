@@ -65,7 +65,7 @@ function fromFacts(flat, fact) {
   return { value, by: known.by };
 }
 
-const day = (date) => (date ? new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "");
+const day = (date) => (date ? fullDay(date) : "");
 
 /**
  * How an open question would be asked. A private person the listing names is asked by name. A company is asked by

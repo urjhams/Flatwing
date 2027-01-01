@@ -651,3 +651,9 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Affected lanes: check,tasks,integration
 - Commit: 0bc53170
 - Status: active
+
+## D-130 · 2027-01-01 · One date style everywhere on the page: short with the year, "31 Dec 2026". Never a day and a month without the year, never a long month, never a date in figures. Every date that is shown goes through one formatter, day() of sites/flatwing/js/ui/views/html.js, with its own month names, because browsers do not agree on them ("Sep" or "Sept"). A day inside the words of a source is said the same way. This replaces the long style of D-045 ("22 December 2026") and of the design pictures. The three days the sun is worked out for (21 March, 21 June, 21 December) are days of every year and keep their words. Behaviour BH-375.
+- Why: Quân's answer 4 to pull request 98, 1 January 2027, about 14:50 (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-10.md): One date style everywhere: short with the year, 31 Dec 2026. Never 30 Dec without a year. Make it a behaviour.
+- Affected lanes: integration
+- Commit: fb0b89d0
+- Status: active

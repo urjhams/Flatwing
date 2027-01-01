@@ -76,7 +76,7 @@ test("an added address gets the floors of its house, so a floor that is not ther
   await page.add(FIFTH_FLOOR);
   await page.offer();
   assert.match(page.shown(), /floor 5, the city counts 3 floors for the house\. Floors are sometimes added\. Ask when\./);
-  assert.match(page.shown(), /ALKIS, field aog\), (20\d\d|date not known)/, "with the source and its date");
+  assert.match(page.shown(), /ALKIS, field aog\), (\d{1,2} [A-Z][a-z]{2} 20\d\d|date not known)/, "with the source and its date");
   assert.equal(colourOfFloor(page.html()), "hm", "amber: a floor alone is never red");
   assert.ok(!page.shown().includes(HARD));
 });

@@ -36,7 +36,7 @@ test("the Kitas panel of a sample lists the school, then the three nearest Kitas
 // BH-003
 test("the Kitas panel gives the count, the source and the date once", () => {
   const text = words(panel("kreuzberg", "kids"));
-  assert.match(text, /19 Kitas within 500 m\. Places are all places, not free ones\. This page: computed from Berlin Kita register, read 2026-12-22\./);
+  assert.match(text, /19 Kitas within 500 m\. Places are all places, not free ones\. This page: computed from Berlin Kita register, read 22 Dec 2026\./);
   for (const once of [/Kita register/g, /school catchment/g, /within 500 m/g]) assert.equal(text.match(once).length, 1, String(once));
   assert.match(words(panel("marzahn", "kids")), /1 Kita within 500 m\./);
 });
@@ -44,7 +44,7 @@ test("the Kitas panel gives the count, the source and the date once", () => {
 // BH-003
 test("an added address whose data gives no Kita names keeps the count", () => {
   const html = cityPanel(added({ kitas: { value: 7, source: "Kita register", date: "2026-12-01" }, school: { value: { name: "A School", metres: 433 }, source: "Catchments", date: "2026/27" } }), "kids");
-  assert.match(words(html), /7 Kitas within 500 m A public source: Kita register, 2026-12-01 Primary school of the catchment: A School, 433 m/);
+  assert.match(words(html), /7 Kitas within 500 m A public source: Kita register, 1 Dec 2026 Primary school of the catchment: A School, 433 m/);
   assert.equal(rows(html).length, 0);
 });
 
@@ -111,7 +111,7 @@ test("the trip panel says the minutes and each line once, with one source line",
     for (const line of lines) assert.equal(count(text, line), 1, text);
     assert.equal(count(html, 'class="src"'), 1);
     assert.equal(count(html, "<p>"), 0);
-    assert.match(text, /Stops: BVG timetable, Tuesday 12 January 2027, 8:30\. A public source: VBB timetable.*2026-12-22/);
+    assert.match(text, /Stops: BVG timetable, Tuesday 12 Jan 2027, 8:30\. A public source: VBB timetable.*22 Dec 2026/);
   }
 });
 
@@ -120,7 +120,7 @@ test("the trip of an added address says the minutes once, and when the timetable
   const html = cityPanel(added({ commute: { value: { minutes: 17, lines: ["M10", "U2"] }, source: "VBB timetable", date: "2027-01-12" } }), "work");
   assert.equal(count(words(html), "17 min"), 1);
   assert.equal(count(words(html), "M10"), 1);
-  assert.match(words(html), /Tuesday, 8:30\. A public source: VBB timetable, 2027-01-12/);
+  assert.match(words(html), /Tuesday, 8:30\. A public source: VBB timetable, 12 Jan 2027/);
   assert.match(words(cityPanel(added({ commute: { value: null, source: "VBB timetable", reason: "the source could not be read" } }), "work")), /No figure: the source could not be read\./);
 });
 

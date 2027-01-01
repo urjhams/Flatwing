@@ -159,8 +159,8 @@ test("the ground is drawn from the baked points, with OpenStreetMap's credit and
   assert.match(html, /<svg\b/);
   assert.ok(html.length - cityMap(THREE, opts(DESK, { ground: undefined })).length > 5000, "some 3,400 points are drawn");
   assert.match(text(html), /© OpenStreetMap contributors/);
-  assert.match(text(html), /\b24( to| and)? (December 2026|25 December 2026)/, "the shops' date");
-  assert.match(text(html), /\b25 December 2026/, "the bars' date");
+  assert.match(text(html), /\b24 Dec 2026\b/, "the shops' date");
+  assert.match(text(html), /\b25 Dec 2026\b/, "the bars' date");
   assert.doesNotMatch(html.replace(/xmlns(:\w+)?="[^"]*"/g, ""), /<image\b|<img\b|<iframe\b|https?:\/\/(?!www\.openstreetmap\.org\/copyright)/, "no tiles and no outside service");
 });
 

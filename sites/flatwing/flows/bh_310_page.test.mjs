@@ -297,7 +297,7 @@ test("BH-324 What papers do I need? shows three buttons and an optional date, an
 
   const dated = [];
   const second = await walk(t, { date: "2027-02-01", calls: dated });
-  assert.ok(words(second.byId("pages").innerHTML).includes("Last day to register: 15 February 2027"));
+  assert.ok(words(second.byId("pages").innerHTML).includes("Last day to register: 15 Feb 2027"));
   assert.deepEqual(sent(dated), [TOOL_CALL], "the date is not sent");
 });
 

@@ -137,7 +137,7 @@ test("what is missing comes in the order in which it narrows the result, each wi
 test("a flat finished from 2025 on, and the other flats the table is not for, get no range", () => {
   const r = check({ ...OLD, built: 2025 });
   assert.deepEqual([r.ok, r.out_of_scope.map((o) => [o.id, o.page]), r.range], [false, [["new_2025", 7]], undefined]);
-  assert.match(r.reason, /1 January 2025/);
+  assert.match(r.reason, /1 Jan 2025/);
   const ids = (input) => outOfScope(input).reasons.map((o) => `${o.id} ${o.page}`);
   assert.deepEqual(ids({ built: 2024 }), []);
   assert.deepEqual(ids({ built: { from: 2025, to: null } }), ["new_2025 7"]);
@@ -220,8 +220,8 @@ test("an exception that the answers point to stands next to the 10 percent figur
 
 // BH-057
 test("a flat of 1991 to 2001 in the east is told about the late GDR flats", () => {
-  assert.match(check({ ...OLD, built: 1992, part: "Ost" }).notes.join(" "), /3 October 1990.*page 7/);
-  assert.doesNotMatch(check({ ...OLD, built: 1992, part: "West" }).notes.join(" "), /3 October 1990/);
+  assert.match(check({ ...OLD, built: 1992, part: "Ost" }).notes.join(" "), /3 Oct 1990.*page 7/);
+  assert.doesNotMatch(check({ ...OLD, built: 1992, part: "West" }).notes.join(" "), /3 Oct 1990/);
   assert.match(check(OLD).notes.join(" "), /every value inside the range.*page 9/i);
 });
 

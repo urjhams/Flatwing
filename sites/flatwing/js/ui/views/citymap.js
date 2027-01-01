@@ -4,7 +4,7 @@
 // The behaviour is in ../../../flows/citymap.test.mjs.
 import { HOMES } from "../../world/houses.js";
 import { PLACES } from "../sample_places.js";
-import { esc } from "./html.js";
+import { day, esc } from "./html.js";
 
 /** Where a flat's house is, metres in EPSG:25833: known for a sample, the address register's for an added flat. */
 export const placeOf = (flat) => HOMES[flat.id]?.km.map((km) => Math.round(km * 1000)) ?? flat.address?.at ?? null;
@@ -42,7 +42,7 @@ function parts(flats, { width, height, free = { x: 0, y: 0, w: width, h: height 
   const off = flats.filter((f) => !f.place);
   // The strip's text has 8 px at each side, a label's has CHIP + SPARE: the same wrapping, at this width.
   const tall = (text) => sizeOf(text, free.w - 16 + CHIP + SPARE).h - 4;
-  const heightOf = (note) => 8 + tall("© OpenStreetMap contributors. Shops: 24 December 2026. Bars: 25 December 2026.") + (note ? tall(note) : 0);
+  const heightOf = (note) => 8 + tall("© OpenStreetMap contributors. Shops: 24 Dec 2026. Bars: 25 Dec 2026.") + (note ? tall(note) : 0);
   let note = off.length ? `Not on the map: ${off.map((f) => f.name).join("; ")}` : "";
   if (heightOf(note) > free.h / 3 && off.length) note = off.length === 1 ? "1 flat is not on the map" : `${off.length} flats are not on the map`;
   const strip = heightOf(note);
@@ -297,7 +297,7 @@ export const pinLayout = (flats, options) => place(flats, options).layout;
 
 const px = (n) => Math.round(n * 10) / 10;
 const box = ({ x, y, w, h }) => `left:${px(x)}px;top:${px(y)}px;width:${px(w)}px${h ? `;height:${px(h)}px` : ""}`;
-const date = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const date = day;
 const spoken = (flat) => (flat.hard ? `Warning signs of a scam, ${flat.name}, not ranked` : `${flat.name}, ${flat.rank == null ? "not ranked" : `rank ${flat.rank}`}`);
 const SIGN = `<svg class="sign" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1.5 17 16H1z"/><path class="mark" d="M9 7v4M9 13.6v.1"/></svg>`;
 

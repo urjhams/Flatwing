@@ -199,7 +199,7 @@ test("the lines of the rent check: none without an answer it uses, none for a ch
   assert.match(rentReread(flat, good), /^The location class changed from mittel to gut\. The range /);
   assert.equal(rentReread(flat, flat), "");
   assert.equal(rentReread({ ...flat, size: undefined }, { ...good, size: undefined }), "");
-  assert.match(whatIsNew(state(flat), state(got({ exception: { ...year, value: "first_use" } })), "added-1")[0], /^A: An exception to the rent cap\? First used after 1 October 2014\. Another site: B, 25 Dec 2026\.$/);
+  assert.match(whatIsNew(state(flat), state(got({ exception: { ...year, value: "first_use" } })), "added-1")[0], /^A: An exception to the rent cap\? First used after 1 Oct 2014\. Another site: B, 25 Dec 2026\.$/);
   assert.deepEqual([wayOf("built"), wayOf("exception")], ["Year built", "An exception to the rent cap?"]);
   const put = (fact, source, value) => stillOpen({ ...state(got({ [fact]: { value, source, quote: value } })), put: [{ flat: "added-1", fact, to: { kind: "message" }, date: "2026-12-25" }] }).length;
   assert.deepEqual([put("exception", "message", "first_use"), put("built", "message", 1955), put("exception", "message", "perhaps")], [0, 0, 1]);

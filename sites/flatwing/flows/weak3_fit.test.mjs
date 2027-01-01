@@ -45,8 +45,8 @@ test("the headline is larger than the quoted line and the rest", LIMIT, () => {
 test("the rent sign shows the figures it compares, each with its source and date", LIMIT, () => {
   const rent = words(rows(fit("karlshorst")).find((r) => /per m²/.test(r)));
   assert.match(rent, /This flat: 9\.58 € per m² \(690 € cold, 72 m²\)\. A demo: The sample listing, invented, date not known\./);
-  assert.match(rent, /Others nearby ask: 16\.39 € per m²\. A public source: miet-check\.de, average for the postcode, 2026-12-22\./);
-  assert.match(rent, /Rent index range: 6\.37 to 11\.93 € per m²\. Official table: Berlin rent index, 2026-12-22\./);
+  assert.match(rent, /Others nearby ask: 16\.39 € per m²\. A public source: miet-check\.de, average for the postcode, 22 Dec 2026\./);
+  assert.match(rent, /Rent index range: 6\.37 to 11\.93 € per m²\. Official table: Berlin rent index, 22 Dec 2026\./);
 });
 
 // BH-036

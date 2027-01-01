@@ -72,7 +72,7 @@ test("the year missing: the widest range over the rows that could apply, with th
   assert.match(said, /It is 191 to 347 € above the middle\./);
   assert.match(said, /What the 10 percent rule would allow Low 350 € .* Middle 389 to 560 € .* High 831 €/);
   assert.match(said, /inside that, or up to 350 € above it\. Every value inside the range can be the comparison rent/);
-  assert.match(said, /This page: our own calculation from the official table, Berliner Mietspiegel 2026, data of 1 September 2025\. In force since 28 May 2026/);
+  assert.match(said, /This page: our own calculation from the official table, Berliner Mietspiegel 2026, data of 1 Sep 2025\. In force since 28 May 2026/);
   assert.match(said, /A reason to ask, never legal advice or a verdict\.$/);
   assert.match(words(rentTile(flatOf(state), "rent")), /^up to 302 € above Rent, official range$/);
   assert.match(rentTile(flatOf(state), "rent"), /aria-pressed="true"/);
@@ -154,7 +154,7 @@ test("the listing's own year counts, one from another offer or a span does not",
 
 test("the note on east and west stands where a row of 1973 to 1990 applies, the one on 1991 to 2001 where that row does", LIMIT, () => {
   const state = at90(), said = (built) => words(rentPanel({ ...state, panel: "rent" }, answered(flatOf(state), { built })));
-  assert.match(said(1980), /Wendewohnungen\)\. West-Staaken counts as east\. East and west follow the districts as they were on 31 December 2000/);
+  assert.match(said(1980), /Wendewohnungen\)\. West-Staaken counts as east\. East and west follow the districts as they were on 31 Dec 2000/);
   assert.doesNotMatch(said(1955), /Wendewohnungen/);
   assert.match(said(1995), /The rows for 1991 to 2001 are without flats/);
   assert.doesNotMatch(said(1995), /West-Staaken/);
@@ -463,7 +463,7 @@ test("asking rents in words: the district, the offers, the flat's size, the open
   assert.deepEqual(agent.nearSays(NEAR, "Kreuzberg", 72), [
     "Asking rents in Kreuzberg in 2026: about 20 € per m² for existing flats (987 offers), 27 € for new buildings (130 offers).",
     "For 72 m² that is about 1,440 € a month for existing flats, 1,944 € a month for new buildings.",
-    "What is asked on the market, not what the law allows.", "The year 2026 is not complete yet.", "Source: GUTHMANN®, data of 30 November 2026.",
+    "What is asked on the market, not what the law allows.", "The year 2026 is not complete yet.", "Source: GUTHMANN®, data of 30 Nov 2026.",
   ]);
   assert.deepEqual(agent.nearSays({ reason: "GUTHMANN could not be reached." }, "Kreuzberg", 72), ["GUTHMANN did not answer. The check above does not need it."]);
   assert.doesNotMatch(agent.nearSays({ ...NEAR, new_building: null, year_complete: true }, "Kreuzberg").join(" "), /new buildings|complete|null/);
@@ -557,7 +557,7 @@ test("rent_check gives the result as data and as sentences of code, with what is
   assert.deepEqual([out.result.stands, out.result.above_top, out.result.ten_percent_rule.high, out.result.settled], ["above", { from: 241, to: 504 }, 923, false]);
   assert.deepEqual(out.missing, [{ what: "year built", who: ["the listing", "the owner", "the visitor"], why: "The year decides the row of the table, and the city knows it only for the whole block." }]);
   assert.equal(out.exceptions.length, 9);
-  assert.match(out.sources[0], /Berliner Mietspiegel 2026, data of 1 September 2025/);
+  assert.match(out.sources[0], /Berliner Mietspiegel 2026, data of 1 Sep 2025/);
   assert.ok(JSON.stringify(out).length < 5000, "small enough for the free model");
   for (const name of ["rent_check", "rent_ask", "rent_asking_rents", "rent_note"]) assert.equal((await run(page, name, { flat: "nobody", what: "built", value: "1955" })).ok, false, name);
   assert.equal((await run(page, "rent_ask", { flat: "kreuzberg", what: "pets" })).ok, false);
@@ -727,7 +727,7 @@ test("another site gets the rent check of an address as data with sources, what 
   assert.deepEqual([known.result.settled, known.result.over_high, known.missing], [true, { from: 145, to: 145 }, []]);
   const late = (await fromAnotherSite(t, { ...QUESTION, built: 2025 })).out;
   assert.equal(late.result, null);
-  assert.match(late.reason, /from 1 January 2025 on/);
+  assert.match(late.reason, /from 1 Jan 2025 on/);
 });
 
 // BH-020

@@ -40,5 +40,5 @@ export function tripLine(flat, city) {
   // Where the line changes, the stop is shown once: with the line that leaves it.
   const stops = trip.legs.map(([name, color, halts], i) => halts.slice(0, i < trip.legs.length - 1 ? -1 : undefined)
     .map(([at, after], j) => stop(`${j === 0 ? `${badge(name, color)} ` : ""}${esc(at)}`, at === "Alexanderplatz" ? goal(after) : `${after} min`, color)).join("")).join("");
-  return `<div class="trip">${stop(`${trip.legs[0][2][0][1]} min walk`, `${trip.walk} m`, "transparent", ' class="walk"')}${stops}</div>` + source("Stops: BVG timetable, Tuesday 12 January 2027, 8:30.");
+  return `<div class="trip">${stop(`${trip.legs[0][2][0][1]} min walk`, `${trip.walk} m`, "transparent", ' class="walk"')}${stops}</div>` + source("Stops: BVG timetable, Tuesday 12 Jan 2027, 8:30.");
 }

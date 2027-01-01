@@ -162,10 +162,10 @@ test("sun, the trip, groceries, Kitas and school of a sample stand with source a
 // BH-003
 test("every city figure of an added flat stands with its own source and date", () => {
   const panel = (name) => press(added(), name).text;
-  nextTo(panel("To Alex"), /17 ?min/, /Sample VBB timetable/, /2027-01-12|12 January 2027/);
-  nextTo(panel("Groceries"), /321 ?m\b/, /Sample OpenStreetMap extract/, /2026-11-30|30 November 2026/);
+  nextTo(panel("To Alex"), /17 ?min/, /Sample VBB timetable/, /12 Jan 2027/);
+  nextTo(panel("Groceries"), /321 ?m\b/, /Sample OpenStreetMap extract/, /30 Nov 2026/);
   const kids = panel("Kitas");
-  nextTo(kids, /\b7\b Kitas|Kitas[^.]{0,40}\b7\b/, /Sample Kita register/, /2026-12-01|1 December 2026/);
+  nextTo(kids, /\b7\b Kitas|Kitas[^.]{0,40}\b7\b/, /Sample Kita register/, /1 Dec 2026/);
   nextTo(kids, /433 ?m\b/, /Sample school catchments/, /2026\/27/);
   assert.match(kids, /Sample Primary School/);
 });
@@ -294,17 +294,17 @@ test("a city question is its button, a short figure with its label, and the icon
   };
   check(sample("kreuzberg"), [
     ["Night noise", "moon", /noise map 2022.*2022/],
-    ["Sun", "sun", /calculation.*2026-12-22/i],
-    ["To Alex", "train", /timetable.*2026-12-22/i],
-    ["Groceries", "cart", /OpenStreetMap.*2026-12-22/],
-    ["Kitas", "child", /Kita register.*2026-12-22/],
+    ["Sun", "sun", /calculation.*22 Dec 2026/i],
+    ["To Alex", "train", /timetable.*22 Dec 2026/i],
+    ["Groceries", "cart", /OpenStreetMap.*22 Dec 2026/],
+    ["Kitas", "child", /Kita register.*22 Dec 2026/],
     ["Safety", "shield", /Police Berlin.*2025/],
   ]);
   check(added(), [
     ["Night noise", "moon", /noise map of the city, 2022/],
-    ["To Alex", "train", /timetable, 2027-01-12/i],
-    ["Groceries", "cart", /OpenStreetMap extract, 2026-11-30/],
-    ["Kitas", "child", /Kita register, 2026-12-01/],
+    ["To Alex", "train", /timetable, 12 Jan 2027/i],
+    ["Groceries", "cart", /OpenStreetMap extract, 30 Nov 2026/],
+    ["Kitas", "child", /Kita register, 1 Dec 2026/],
     ["Safety", "shield", /Police Berlin.*2025/],
   ]);
   assert.match(press(sample("kreuzberg"), "Night noise").text, /Berlin noise map 2022, calculated for each wall, night/, "the panel keeps the full source");

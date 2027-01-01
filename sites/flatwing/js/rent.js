@@ -82,7 +82,7 @@ export function outOfScope({ built, building, price_fixed, wc_outside, central_h
   const years = unknown(built) ? [] : spansOf(built), bare = central_heating === false || bath === false;
   const old = unknown(built) || years.some((s) => (s.from ?? 0) <= 1949);
   const reasons = [
-    years.length && years.every((s) => s.from >= 2025) && { id: "new_2025", says: "The table is not for flats that were ready to move into from 1 January 2025 on.", page: 7 },
+    years.length && years.every((s) => s.from >= 2025) && { id: "new_2025", says: "The table is not for flats that were ready to move into from 1 Jan 2025 on.", page: 7 },
     ["one_or_two_flats", "terraced"].includes(building) && { id: "small_house", says: "The table is not for houses with one or two flats or for terraced houses.", page: 7 },
     price_fixed === true && { id: "price_fixed", says: "The table is not for subsidised flats or flats whose rent is fixed by law.", page: 7 },
     wc_outside === true && { id: "wc_outside", says: "The table is not for flats with the WC outside the flat.", page: 7 },
@@ -112,7 +112,7 @@ const NOT = "does not apply", MORE = "allows more";
 // Read on the linked official pages on 25 December 2026.
 const EXCEPTIONS = [
   { id: "first_use", effect: NOT, paragraph: "§ 556f Satz 1 BGB", links: [LAW("556f"), SENATE], owner_must_say: true,
-    says: "The rule does not apply to a flat that was first used and let after 1 October 2014." },
+    says: "The rule does not apply to a flat that was first used and let after 1 Oct 2014." },
   { id: "full_modernisation", effect: NOT, paragraph: "§ 556f Satz 2 BGB", links: [LAW("556f"), SENATE], owner_must_say: true,
     says: "The rule does not apply to the first letting after a comprehensive modernisation, which means so much work that the flat can be treated like a new one." },
   { id: "previous_rent", effect: MORE, paragraph: "§ 556e Abs. 1 BGB", links: [LAW("556e"), SENATE], owner_must_say: true,
@@ -131,7 +131,7 @@ const EXCEPTIONS = [
     says: "The rule applies to furnished flats too, and a surcharge for the furniture comes on top. The city has a guideline for the surcharge, which is not binding." },
 ];
 // A flat of 2014 or later is probably free of the rule: only the date of its first letting would tell, and no one gives it here.
-const FIRST_USE = "The year built points to an exception, so ask: the 10 percent rule probably does not apply to this flat (§ 556f BGB: it does not apply to one first used and let after 1 October 2014), and this page does not know the date of the first letting.";
+const FIRST_USE = "The year built points to an exception, so ask: the 10 percent rule probably does not apply to this flat (§ 556f BGB: it does not apply to one first used and let after 1 Oct 2014), and this page does not know the date of the first letting.";
 /** Every year that built can mean is 2014 or later. */
 const recent = (built) => !unknown(built) && spansOf(built).every((s) => s.from >= 2014);
 /** { year?, says, paragraph, link } when the house's year or the listed year is recent, else undefined. */
@@ -228,7 +228,7 @@ function notesFor({ built, part }, table) {
   return [
     `${table.note}`,
     "Every value inside the range can be the local comparative rent (brochure, page 9).",
-    nineties && part !== "West" && "In the former east, flats begun before 3 October 1990 with GDR money and finished later belong to the rows for 1973 to 1990 (brochure, page 7).",
+    nineties && part !== "West" && "In the former east, flats begun before 3 Oct 1990 with GDR money and finished later belong to the rows for 1973 to 1990 (brochure, page 7).",
   ].filter(Boolean);
 }
 

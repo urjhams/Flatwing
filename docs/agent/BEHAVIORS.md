@@ -2334,3 +2334,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: waiting
 - Source: Quân's ruling of 31 December 2026 on the open cells of the expected table (`ANSWERS-3.md`, about 12:10), point 3: "On WS-101 this claim is one of the offered questions, and it starts the chain to Spree Heat." (D-114)
+
+## BH-375 One date style everywhere: short with the year
+
+- Given: the three samples, each with its flat page, every panel that one of its nine buttons opens, the rent panel, "Really on offer?", every question that can be opened, and All flats
+- When: each of them is shown
+- Then: every date on the page has one style, short with the year: "31 Dec 2026". A date never stands as a day and a month without the year ("30 Dec"), never with a long month ("31 December 2026") and never in figures ("2026-12-31", "31.12.2026"). This holds for the dates of sources, of answers and replies, of the rent table, of the timetable, of a deadline and of what was kept on the device, and for a date inside a sentence of the page, such as "first used and let after 1 Oct 2014". A date inside the exact words of a listing or of a reply is a quote and stays as it was written. The three days the sun is worked out for, 21 March, 21 June and 21 December, are days of every year and keep their words. A date that is not known says "date not known". This replaces the long style of D-045 ("22 December 2026") and of the design pictures
+- Observable: `day(date)` in `sites/flatwing/js/ui/views/html.js` is the one formatter, with its own month names: `day("2026-12-31")` is "31 Dec 2026" and `day("2025-09-01")` is "1 Sep 2025" in every browser. The words of `flatView`, of `flatView` with each panel of the flat and with the rent panel open, of `fitView` for "Really on offer?", of each question opened with `openAsk`, and of `listView`, for WS-101, WS-102 and WS-103: they hold dates of the short style, and none of a long month after a day, of a day and a short month without a year, of a month before the day, or of figures with hyphens, dots or slashes; "21 March", "21 June" and "21 December" without a year are left out of the search. The test is "BH-375 every date on the pages of the three samples is short with the year" in `sites/flatwing/flows/bh_375_dates.test.mjs`
+- Hero: no
+- Status: waiting
+- Source: Quân's answer 4 to pull request 98, 1 January 2027, about 14:50: "One date style everywhere: short with the year, "31 Dec 2026". Never "30 Dec" without a year. Make it a behaviour. This replaces the long style of D-045 and of the pictures." (D-130; verbatim in `ANSWERS-10.md`)

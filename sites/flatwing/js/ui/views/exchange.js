@@ -1,5 +1,7 @@
 // What the answer panel shows of a question to another site's agent (js/ui/turn.js guardPartners): who asked whom, the
 // exact question, the answer and when it came. The page writes it, never the model. All of it is written as text.
+import { day } from "./html.js";
+
 const GERMAN = /(?<!\p{L})(?:der|das|und|ist|sind|nicht|ich|sie|wir|ein|eine|einen|einem|es|gibt|auch|wenn|oder|mit|für|auf|zu|bitte|haben|hat|leider|ja|nein|kein|keine|kann|können|wie|wo|welche[rs]?|muss|bei|ob)(?!\p{L})/giu;
 const ENGLISH = /(?<!\p{L})(?:the|is|are|a|an|of|to|and|not|do|does|you|it|there|i|we|can|how|which|with|for|on|at|no|yes)(?!\p{L})/giu;
 /** True for a German sentence: more of German's small words than of English ones. A street's name alone decides nothing. */
@@ -9,7 +11,7 @@ const line = (tag, className, text) => Object.assign(document.createElement(tag)
 const quote = (className, text, said = text) => Object.assign(line("p", className, text), isGerman(said) && { lang: "de" });
 const when = (at) => {
   const date = new Date(at);
-  return `${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, ${date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  return `${day(new Date(date - date.getTimezoneOffset() * 60_000))}, ${date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
 };
 
 /**
