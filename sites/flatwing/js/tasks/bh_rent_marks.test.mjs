@@ -49,7 +49,8 @@ test("BH-232 a mark that is not known is said to be not known, with why, and no 
     assert.ok(asked.why.length > 0);
     if (rents) assert.ok(asked.why.includes(rents.reason));
   }
-  const failed = rentCheck({ cold_rent: 1000, area: 72 }, table);
+  // a house of 2027: the table holds no range for it. A flat with no year gets a wide range, and that counts as known
+  const failed = check(1000, 2027);
   assert.equal(failed.ok, false);
   const result = await marks(failed, await near());
   const [range, asked] = result.marks;
