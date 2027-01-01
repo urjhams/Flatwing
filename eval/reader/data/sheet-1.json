@@ -1,0 +1,18 @@
+{
+ "id": "sheet-1",
+ "kind": "sheet",
+ "note": "two sizes, inside and total",
+ "text": "Datenblatt Wohnung 12\nSonnenallee 88, 12045 Berlin\n2 Zimmer\n3. OG\nWohnfläche gesamt: 71,30 m²\ndavon innen 66,80 m²\nAußenfläche 4,50 m²\nKaltmiete 1.180,00 €\nNebenkosten 190,00 €\nHeizkosten 95,00 €\nGesamtmiete 1.465,00 €\nBaujahr 2026\nBezug ab 01.07.2027",
+ "expected": {
+  "rent": 1180,
+  "service": 190,
+  "heat": 95,
+  "warm": 1465,
+  "size": 71.3,
+  "rooms": 2,
+  "floor": 3,
+  "year": 2026,
+  "ready": "2027-07-01",
+  "address": "Sonnenallee 88, 12045 Berlin"
+ }
+}

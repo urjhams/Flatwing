@@ -1,0 +1,19 @@
+{
+ "id": "pasted-1",
+ "kind": "pasted",
+ "note": "other flats below, rent per m²",
+ "text": "2-Zimmer-Wohnung mit Einbauküche\nOranienstraße 45, 10969 Berlin\nKaltmiete: 1.050 €\nKaltmiete pro m²: 17,50 €\nNebenkosten: 160 €\nHeizkosten: 85 €\nWarmmiete: 1.295 €\nWohnfläche: 60 m²\nZimmer: 2\n3. Etage von 5\nBaujahr 1912\nFrei ab 01.03.2027\nÄhnliche Angebote\n1-Zimmer-Wohnung, Oranienstraße 47\nKaltmiete: 620 €\nWohnfläche: 29 m²",
+ "expected": {
+  "rent": 1050,
+  "service": 160,
+  "heat": 85,
+  "warm": 1295,
+  "size": 60,
+  "rooms": 2,
+  "floor": 3,
+  "floors": 5,
+  "year": 1912,
+  "ready": "2027-03-01",
+  "address": "Oranienstraße 45, 10969 Berlin"
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "id": "pasted-4",
+ "kind": "pasted",
+ "note": "no rent at all, a garage price",
+ "text": "Penthouse an der Kastanienallee\nKastanienallee 12, 10435 Berlin\n4 Zimmer, 132 m², 5. Obergeschoss\nBaujahr 2022\nMiete auf Anfrage.\nTiefgaragenstellplatz: 140 € monatlich.",
+ "expected": {
+  "size": 132,
+  "rooms": 4,
+  "floor": 5,
+  "year": 2022,
+  "address": "Kastanienallee 12, 10435 Berlin"
+ }
+}

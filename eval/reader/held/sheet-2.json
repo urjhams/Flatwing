@@ -1,0 +1,16 @@
+{
+ "id": "sheet-2",
+ "kind": "sheet",
+ "note": "heating inside the charges, parking price",
+ "text": "Exposé Einheit WE 07\nHermannstraße 120, 12051 Berlin\nZimmer: 1\nGeschoss: 1. Obergeschoss\nWohnfläche: 38,20 m²\nKaltmiete: 612,00 EUR\nNebenkosten inkl. Heizung: 148,00 EUR\nGesamtmiete: 760,00 EUR\nStellplatz: 60,00 EUR\nKaution: 1.836,00 EUR\nBaujahr: 1965",
+ "expected": {
+  "rent": 612,
+  "service": 148,
+  "warm": 760,
+  "size": 38.2,
+  "rooms": 1,
+  "floor": 1,
+  "year": 1965,
+  "address": "Hermannstraße 120, 12051 Berlin"
+ }
+}
