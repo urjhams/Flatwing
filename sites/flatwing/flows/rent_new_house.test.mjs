@@ -141,3 +141,12 @@ test("the rent tile is marked as over only where the rent cap can apply: not for
   assert.doesNotMatch(tile(at("Baujahr: 2027")), /\d+ €/, "a house of 2027 has no figure");
   assert.equal(mark(at("Baujahr: 2027")), false);
 });
+
+test("part F, the answers: a figure above the range of a new house is never said without that the rent cap probably does not apply", () => {
+  const state = at("Baujahr: 2021");
+  for (const lines of [flatLines(flatIn(state), "Is the rent fair?"), betweenLines(state, "Which rent is the fairest?")]) {
+    const said = lines.join(" ");
+    assert.match(said, /above/);
+    assert.ok(said.replace(/&nbsp;| /g, " ").includes(NEW_HOUSE), said);
+  }
+});

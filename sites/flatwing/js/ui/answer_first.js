@@ -172,7 +172,8 @@ function nearby(hints) {
 function rent(flat) {
   const { words: told, state } = rentVerdict(flat);
   if (!told) return [`Rent check: ${state.replace(/\.$/, "")}${flat.rent ? `. The asked cold rent is ${eur(flat.rent)}` : ""}.`];
-  return [`${told.standing} ${told.range.replace(/\.$/, "")} (our calculation from ${rentSource()}). A reason to ask, never a verdict.`];
+  // A new house: what the panel says first is said here first too (addition 3, part F).
+  return [`${told.fresh ? `${told.fresh} ` : ""}${told.standing} ${told.range.replace(/\.$/, "")} (our calculation from ${rentSource()}). A reason to ask, never a verdict.`];
 }
 
 function cost(flat) {
@@ -483,8 +484,9 @@ export function betweenLines(state, question) {
     return clean.length ? [`No sign was found for ${clean.join(", ")}. That proves nothing.`] : [];
   }
   if (asked.includes("rent") && FAIR_RENT.test(question)) {
-    const told = (f) => rentVerdict(f).words?.standing ?? `rent check: ${rentVerdict(f).state.replace(/\.$/, "")}.`;
-    return [...together(good, told), ...(good.some((f) => rentVerdict(f).words) ? [`Source: our calculation from ${rentSource()}. A reason to ask, never a verdict.`] : [])];
+    const told = (f) => { const { words } = rentVerdict(f); return words && (words.fresh ? `${words.fresh} ${words.standing}` : words.standing); };
+    const line = (f) => told(f) ?? `rent check: ${rentVerdict(f).state.replace(/\.$/, "")}.`;
+    return [...together(good, line), ...(good.some((f) => rentVerdict(f).words) ? [`Source: our calculation from ${rentSource()}. A reason to ask, never a verdict.`] : [])];
   }
   // Each flat gets the tiles' lines of the asked topics that no single wish compares already.
   const wish = wishIn(question), atHome = Boolean(wish) && BIKE_ROOM.test(question);
