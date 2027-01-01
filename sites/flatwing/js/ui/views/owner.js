@@ -182,8 +182,8 @@ const offeredItem = (flat) => (one) => `<li data-offered>${RING}${one.fact === "
 /** The field for a pasted reply, and what was read in it, which counts only after the visitor's yes. */
 function replyBox(flat) {
   const read = flat.replyRead;
-  const right = read?.found.length ? `<p class="say">I read: ${read.found.map((one) => esc(one.words)).join("; ")}. Right?</p><button class="big a" data-action="confirm" data-id="reply">Yes, tick it off</button><button class="big q" data-action="heard" data-id="no">No</button>` : "";
-  return `<div class="reply-box"><textarea id="reply" rows="3" aria-label="Paste the reply" placeholder="Paste the reply here"></textarea><button class="big" data-action="read">Read the reply</button><p class="say" role="status" data-reply>${esc(read?.why ?? "")}</p>${right}</div>`;
+  const right = read?.found.length ? `<p class="say"><b>I read this. Right?</b></p>${read.found.map((one) => `<p class="say">${esc(one.words)}</p>`).join("")}<button class="big a" data-action="heard" data-id="yes">Yes, tick it off</button><button class="big q" data-action="heard" data-id="no">No</button>` : "";
+  return `<div class="reply-box"><h4>Got a reply?</h4><p class="src">Paste it, and I tick off what it answers.</p><textarea id="reply" rows="3" aria-label="Paste the reply" placeholder="Paste the reply here"></textarea><button class="big" data-action="read">Read the reply</button><p class="say" role="status" data-reply>${esc(read?.why ?? "")}</p>${right}</div>`;
 }
 
 const codeFold = (flat) => `<details class="card-code"><summary>I have a code from the owner</summary>${cardNumber(flat)

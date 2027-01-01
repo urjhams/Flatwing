@@ -3,6 +3,8 @@
 import { badge, bedroom, cityOf, costParts, figureText, legsOf, overMark, roomCount } from "./city.js";
 import { icon } from "./icons.js";
 import { timesOf } from "./panels/safety.js";
+import { esc } from "./html.js";
+import { clockView } from "./waiting.js";
 import { hardSign } from "../store.js";
 
 // The picture stands on the capsule and, small, on the tile of the same question.
@@ -84,12 +86,16 @@ function parts(flat, panel, plan, no3d) {
 }
 export const pictureOf = (flat, panel) => parts(flat, panel).picture;
 
-export function capsuleView(flat, panel, plan, no3d) {
+const CHECK = `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#157a4a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>`;
+/** While an owner's agent is asked, and until its answer is read (BH-361). */
+const waiting = ({ by, state }) => (state === "answered" ? view(CHECK, `${esc(by)} answered`, "Tap to read") : view(icon("chat"), `Asking ${esc(by)}`, "You can look around"));
+
+export function capsuleView(flat, panel, plan, no3d, wait) {
   // A flat with a hard sign says the warning at every question, never a number (D-017, D-040).
   const hard = hardSign(flat);
-  const { picture, big, small } = hard ? view(WARNING, "Don't pay.", "Don't send your ID.") : parts(flat, panel, plan, no3d);
+  const { picture, big, small } = hard ? view(WARNING, "Don't pay.", "Don't send your ID.") : wait ? waiting(wait) : parts(flat, panel, plan, no3d);
   const question = panel === "rent" || !panel || panel === "ask" || panel === "offer" ? "money" : panel;
-  return `<span class="cap-pic" aria-hidden="true">${picture}</span><span class="cap-words"><b${overMark(flat, question)}>${big}</b><small>${small}</small></span>`;
+  return `<span class="cap-pic" aria-hidden="true">${picture}</span><span class="cap-words"${wait ? "" : overMark(flat, question)}><b>${big}</b><small>${small}</small></span>${wait && !hard ? clockView(wait) : ""}`;
 }
 
 /** All flats has no question: the capsule says how many there are. */

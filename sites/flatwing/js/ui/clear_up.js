@@ -8,7 +8,7 @@ export const clearable = (claim) => claim.result === "differs" && claim.source !
 export const clearUpQuestion = ({ quote, data }) => `The listing says "${quote}". ${data} Which is right?`;
 
 /** The state with what came of it in flat.cleared[quote], or flat.silent. consent(card), ask(sends), evidenceFor(claim), whichFits(claim, answer). */
-export async function clearUp(state, flatId, quote, { consent, ask, evidenceFor, whichFits, clean, waitMs }) {
+export async function clearUp(state, flatId, quote, { consent, ask, evidenceFor, whichFits, clean, waitMs, signal }) {
   const flat = state.flats.find((f) => f.id === flatId);
   const claim = flat?.claims?.find((c) => c.quote === quote);
   const line = ownerOf(flat);
@@ -19,7 +19,8 @@ export async function clearUp(state, flatId, quote, { consent, ask, evidenceFor,
   const on = (more) => ({ ...state, flats: state.flats.map((f) => (f.id === flatId ? { ...f, ...more(f) } : f)) });
   const done = (value) => on((f) => ({ cleared: { ...f.cleared, [quote]: value } }));
   if (!(await consent({ to: { name: line.name, domain: line.domain }, sends }))) return done({ sentence: NOT_SENT });
-  const answer = await waited(line, () => ask(sends), waitMs);
+  const answer = await waited(line, () => ask(sends), waitMs, signal);
+  if (answer?.stopped) return state;
   if (answer?.silent) return on((f) => ({ silent: { by: answer.by, sentence: answer.sentence }, sentWords: [...(f.sentWords ?? []), clearUpQuestion(evidence)] }));
   return done(answer?.known === false ? { known: false, by: line.name }
     : answer?.statement ? { statement: answer.statement, by: answer.by ?? line.name, as_of: answer.as_of, fits: whichFits(claim, answer) }

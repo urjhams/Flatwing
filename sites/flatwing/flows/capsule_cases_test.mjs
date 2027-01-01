@@ -707,7 +707,7 @@ test("a flat the owner says is let shows those words when it opens, after the re
   // the reply field stands on the flat's page (BH-326), and what was read is ticked off by his yes (picture 18)
   await page.run(() => { const box = window.c.$("#reply"), fold = box.closest("details"); if (fold) fold.open = true; box.value = "Nein, leider schon vergeben"; });
   await page.tapOn('#pages [data-action="read"]');
-  await page.tapOn('#pages [data-action="confirm"][data-id="reply"]');
+  await page.tapOn('#pages [data-action="heard"][data-id="yes"]');
   await page.flat("marzahn");
   await page.flat("kreuzberg");
   assert.match(await headline(page), /Already taken\. Leave this one\./);
@@ -1316,4 +1316,52 @@ test("BH-350 three tiles in a row, and the opened answer in view", LIMIT, async 
     }
   }
   assert.deepEqual(wrong, []);
+});
+
+/* ---------- waiting for an owner's agent ---------- */
+
+/** What moves, as [class, length in ms, state]. */
+const moving = (page) => page.run(() => document.getAnimations().filter((a) => a.playState === "running").map((a) => [a.effect?.target?.className, a.effect?.getTiming().duration]));
+const motion = (page, value) => page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] });
+/** The wait as dom.js holds it, without a request: asking, and later answered. */
+const wait = (page, state) => page.run((state) => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), wait: { at: "kreuzberg", by: "Lindenhof", shows: "#owner-answer", state, steps: ["Flatwing", "Lindenhof"], since: Date.now() } })), state);
+const edge = (page) => page.run(() => [...document.querySelectorAll("#pages .clock, #capsule .clock")].filter((e) => window.c.shown(e.parentElement)).map((e) => ({ done: e.classList.contains("done"), colour: getComputedStyle(e).backgroundColor, share: e.getBoundingClientRect().width / e.offsetWidth })));
+
+// BH-359
+test("the edge of the waiting card is a clock of 10 s, green and gone at the answer, and still with reduced motion", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.show("kreuzberg", null);
+  await wait(page, "asking");
+  assert.deepEqual((await moving(page)).filter(([name]) => name !== "clock"), [], "reduced motion: nothing moves");
+  assert.equal((await moving(page)).length, 0, "reduced motion: the clock stands too");
+  assert.match(await page.run(() => document.querySelector("#pages .waiting").textContent), /Lindenhof/);
+  await motion(page, "no-preference");
+  await wait(page, "asking");
+  assert.ok((await moving(page)).some(([name, ms]) => name === "clock" && ms === 10_000), JSON.stringify(await moving(page)));
+  await sleep(5000);
+  assert.deepEqual((await moving(page)).map(([name]) => name), ["clock"], "after 5 s only the clock moves");
+  await wait(page, "answered");
+  await sleep(100);
+  const [done] = await edge(page);
+  assert.ok(done.done && done.share > 0.99 && done.colour === "rgb(21, 122, 74)", JSON.stringify(done));
+  await sleep(5000);
+  assert.equal(await page.run(() => getComputedStyle(document.querySelector("#pages .clock")).visibility), "hidden");
+});
+
+// BH-362
+test("the sheet stays folded while it waits and when the answer comes; a tap on the capsule opens it", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await motion(page, "no-preference");
+  await page.show("kreuzberg", null);
+  await wait(page, "asking");
+  assert.equal((await page.low()).said, "Asking Lindenhof You can look around");
+  assert.ok((await moving(page)).some(([name]) => name === "clock"), "the clock goes on along the capsule");
+  await wait(page, "answered");
+  await sleep(1000);
+  assert.equal((await page.capsule()).said, "Lindenhof answered Tap to read");
+  assert.ok(await page.run(() => document.querySelector("#sheet").classList.contains("low")), "still folded");
+  await page.tapOn("#capsule");
+  assert.deepEqual(await page.run(() => [...document.querySelector("#sheet").classList].filter((c) => c === "low" || c === "tall")), []);
 });

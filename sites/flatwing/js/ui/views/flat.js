@@ -22,6 +22,7 @@ import { rentPanel } from "./rent.js";
 import { SAMPLES_NOTE } from "./signs.js";
 import { twinAsk } from "./start.js";
 import { viewingView } from "./viewing.js";
+import { waitingView } from "./waiting.js";
 
 export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><button class="all" data-action="list" aria-label="All flats" aria-current="${state.at === "list"}"></button><div class="run"><i class="glide" aria-hidden="true"></i>${ranking(state).filter((r) => !(state.adding && r.id === state.waiting)).map((r, i) => { // no tab before there is a house
   const flat = state.flats.find((f) => f.id === r.id);
@@ -198,8 +199,10 @@ export function flatView(state, { questions = offered } = {}) {
   const evidenceFor = (claim) => data && evidence(claim, data);
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
   const card = state.consent && state.consent.at === state.at ? `<div id="ask-card" class="pan">${consentCardView(state.consent.card)}</div>` : "";
+  // While an owner's agent is asked, and what came of it (BH-357): where the card stood.
+  const wait = !card && state.wait?.at === flat.id ? waitingView(state.wait) : "";
   return `${tabs(state)}${scamCard(hard)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
-${plain ? "" : "<i hidden data-says></i>"}${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${summary ? "<i hidden data-plain></i>" : ""}<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${notYet(flat)}${twoFiles(flat)}${table}</div>${card}${guess}${noPicture(flat, state.no3d)}${choice(state)}
+${plain ? "" : "<i hidden data-says></i>"}${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${summary ? "<i hidden data-plain></i>" : ""}<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${notYet(flat)}${twoFiles(flat)}${table}</div>${card}${wait}${guess}${noPicture(flat, state.no3d)}${choice(state)}
 ${claimsView(flat, evidenceFor, marks)}${earlyView(flat)}${rentNormal(flat, marks)}
 ${flat.matches ? "" : tilesView(flat, state.panel, planOf(state, flat.id), mine ? panel : "")}
 ${mine ? "" : panel}

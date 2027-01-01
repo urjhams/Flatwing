@@ -798,7 +798,7 @@ function render() {
     $("sheet")?.classList?.remove("low"); // what has just been opened is seen
   }
   const capsule = $("capsule");
-  if (capsule) capsule.innerHTML = land ? "" : flat ? capsuleView(flat, state.panel, planOf(state, flat.id), world.why(flat)) : allCapsule(listed(state).length);
+  if (capsule) capsule.innerHTML = land ? "" : flat ? capsuleView(flat, state.panel, planOf(state, flat.id), world.why(flat), state.wait?.at === flat.id && !state.wait.read && state.wait.state !== "silent" ? state.wait : undefined) : allCapsule(listed(state).length);
   markHeard();
   const light = $("light")?.style; // .round sets display, so `hidden` would not hide it
   if (light) light.display = flat && state.panel !== "sun" ? "" : "none";
@@ -1453,6 +1453,39 @@ async function consent(card) {
 }
 const ownerAsk = (flat, tool) => (sends) => askPeer(ownerOf(flat), tool, sends);
 
+// BH-357, BH-358, BH-361: the newest wait is the one shown. "Stop waiting" ends every request that is out.
+let stopper = new AbortController();
+/** For one request to an owner's agent: { ask, signal, end(answer) }. shows: where its answer will stand. */
+function waitFor(flat, tool, shows, more = []) {
+  const line = ownerOf(flat), by = line.name.split(" ")[0], { signal } = stopper;
+  let mine;
+  const ask = (sends) => {
+    mine = { at: flat.id, by, shows, state: "asking", steps: ["Flatwing", by, ...more], since: Date.now() };
+    keepTyping({ ...state, wait: mine });
+    return askPeer(line, tool, sends);
+  };
+  const end = (answer) => {
+    if (!mine || state.wait !== mine) return;
+    const silent = Boolean(answer?.silent), onward = answer?.onward?.by;
+    const steps = silent ? ["Flatwing", by] : ["Flatwing", by, ...(onward ? [onward] : []), ...more];
+    keepTyping({ ...state, wait: { ...mine, state: silent ? "silent" : "answered", steps, since: Date.now() } });
+    seen();
+  };
+  return { ask, signal, end };
+}
+function stopWaiting() {
+  stopper.abort();
+  stopper = new AbortController();
+  keepTyping({ ...state, wait: null });
+}
+/** An answer is read once the sheet is not folded (BH-361). The sheet never opens by itself (BH-362). */
+function seen() {
+  const { wait } = state;
+  if (wait?.state !== "answered" || wait.read || $("sheet")?.classList?.contains?.("low")) return;
+  keepTyping({ ...state, wait: { ...wait, read: true } });
+  reveal(wait.shows, { block: "nearest" });
+}
+
 /** What an owner's agent said to a question, or why nothing came, on the flat. `question` is the words the visitor saw. */
 function ownerSaid(id, question, answer) {
   if (answer.silent) return onFlat(id, (f) => ({ silent: answer, asked: null, sentWords: [...(f.sentWords ?? []), question] }));
@@ -1464,28 +1497,43 @@ function ownerSaid(id, question, answer) {
 async function askTheOwner(question) {
   const flat = openFlat();
   if (!question.trim()) return say("Write your question first.");
-  ownerSaid(flat.id, question, await askOwner(flat, question, { consent, ask: ownerAsk(flat, "answer_question") }));
+  await putToOwner(flat, question, (deps) => askOwner(flat, question, deps));
+}
+/** A question or a reply to the owner's agent, with the wait around it. Stopped: nothing changes. */
+async function putToOwner(flat, question, call) {
+  const line = ownerOf(flat);
+  const wait = line ? waitFor(flat, "answer_question", "#owner-answer") : {};
+  const answer = await call({ consent, ask: wait.ask, signal: wait.signal });
+  if (answer.stopped) return;
+  ownerSaid(flat.id, question, answer);
+  wait.end?.(answer);
 }
 async function replyToOwner() {
   const flat = openFlat(), question = flat.asked?.answer?.question, reply = $("owner-reply").value;
   if (!question || !reply.trim()) return say("Write your reply first.");
-  ownerSaid(flat.id, question, await replyOwner(flat, question, reply, { consent, ask: ownerAsk(flat, "answer_question") }));
+  await putToOwner(flat, question, (deps) => replyOwner(flat, question, reply, deps));
 }
 async function askToSign() {
   const flat = openFlat();
-  const ask = (sends) => { say(`Asking ${ownerOf(flat).name}...`); return ownerAsk(flat, "answer_question")(sends); }; // the wait is said (BH-089)
-  const answer = await askSigns(flat, { consent, ask });
+  const wait = waitFor(flat, "answer_question", "#register-here");
+  const answer = await askSigns(flat, { consent, ask: wait.ask, signal: wait.signal });
+  if (answer.stopped) return;
   if (!answer.silent && (answer.sent === false || answer.known === undefined)) return say(answer.sentence ?? "The owner's answer has another shape. Nothing changed.");
   say();
   onFlat(flat.id, answer.silent ? { silent: answer } : { signs: answer });
-  rest($("pages").querySelector?.("#register-here")); // what came of the card is seen (BH-089): the card stood elsewhere
+  wait.end(answer);
+  // what came of the card is seen (BH-089): the card stood elsewhere
+  if (!$("sheet")?.classList?.contains?.("low")) rest($("pages").querySelector?.("#register-here"));
 }
 async function clearClaim(id, quote) {
   const flat = state.flats.find((f) => f.id === id);
   const data = claimData(state, flat, { claims: flat.claims });
-  const done = await clearUp(state, id, quote, { consent, ask: ownerAsk(flat, "answer_claim"), evidenceFor: (claim) => evidence(claim, data), whichFits: (claim, answer) => whichFits(claim, answer, data) });
+  const wait = ownerOf(flat) ? waitFor(flat, "answer_claim", "[data-statements]", ["City data"]) : {};
+  const done = await clearUp(state, id, quote, { consent, ask: wait.ask, signal: wait.signal, evidenceFor: (claim) => evidence(claim, data), whichFits: (claim, answer) => whichFits(claim, answer, data) });
+  if (wait.signal?.aborted) return;
   const { cleared, silent, sentWords } = done.flats.find((f) => f.id === id);
   onFlat(id, { cleared, silent, sentWords });
+  wait.end?.({ silent });
 }
 async function askForPapers(group) {
   const flat = openFlat();
@@ -1539,13 +1587,14 @@ function readSectionReply(flat, text) {
   if (sign) found.push({ words: text.trim(), signs: { reply: sign, date: today() } });
   if (signs.length) keepTyping(replied(state, flat.id, signs[0].fact, { ...signs[0].read, settle: null }, today())); // BH-035: the lines are marked
   onFlat(flat.id, { replyRead: { found, why: found.length ? null : "This reply answers no open question, so nothing changed." } });
-  earlyOf(text, false).then((early) => early && onFlat(flat.id, (f) => ({ early: joined(f.early, early) })));
+  // A reply that only asks too early is read back too, with its exact words (BH-320).
+  earlyOf(text, false).then((early) => early && onFlat(flat.id, (f) => ({ early: joined(f.early, early), ...(!found.length && { replyRead: { found: early.lines.map(({ quote }) => ({ words: quote })), why: null } }) })));
 }
 function applyReply(yes) {
   const flat = openFlat(), { found = [] } = flat.replyRead ?? {};
   if (yes) for (const one of found) {
     if (one.read) keepTyping(replied(state, flat.id, one.read.settle.fact, one.read, today()));
-    else onFlat(flat.id, { signs: one.signs });
+    else if (one.signs) onFlat(flat.id, { signs: one.signs });
   }
   onFlat(flat.id, { replyRead: null });
 }
@@ -2184,6 +2233,7 @@ function clicked(event) {
   else if (action === "ask-offered") askTheOwner(id);
   else if (action === "owner-reply") replyToOwner();
   else if (action === "register-owner") askToSign();
+  else if (action === "stop-waiting") stopWaiting();
   else if (action === "register-papers") keepTyping({ ...state, register: { flat: state.at } });
   else if (action === "register-group") askForPapers(id);
   else if (action === "consent-yes" && answerCard) closeCard(true);
@@ -2348,6 +2398,9 @@ render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
 offerForget();
 mountSheet($, tellSheet);
+// After mountSheet's own listeners: a tap on the capsule has raised the sheet by now.
+$("capsule")?.addEventListener?.("click", seen);
+$("sheet")?.addEventListener?.("transitionend", seen);
 /** Back from there with #card=<code>: the sample flat opens with the consent card for that code. Nothing is sent. */
 function cardInAddress() {
   const { location, history } = globalThis;
