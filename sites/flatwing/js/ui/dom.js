@@ -34,12 +34,11 @@ import { bring, fadeEdges } from "./fade_row.js";
 import { questionOf } from "./views/questions.js";
 import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
-import { readListing } from "../listing/read/read_listing.js";
+import { MODEL_READS, readListing } from "../listing/read/read_listing.js";
 import { modelOf } from "../listing/read/model.js";
 import { send as askModel } from "./read_send.js";
 import { checkClaims } from "../listing/check/check_claims.js";
-import { clean } from "../listing/read/clean.js";
-import { tooEarly } from "../tasks/too_early.js";
+import { earlyOf, joined } from "./early.js";
 import { claimData } from "./claim_data.js";
 import { addSamples, askOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, seeFlat, stepRow, stopRow } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
@@ -1401,6 +1400,8 @@ function readReply() {
   const marked = read.why && (read.signs.length || read.ask.length); // a warning sign or a question was added
   update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why, heard: "sentence" }));
   showReply();
+  // BH-313: a pasted reply may ask too early too, and it needs no further press.
+  earlyOf(text, MODEL_READS && !AssistantMount.keyed).then((early) => early && keepTyping({ ...state, flats: state.flats.map((f) => (f.id === flat.id ? { ...f, early: joined(f.early, early) } : f)) }));
   return done;
 }
 /** The page as hear() sees it: the second reader is the assistant's listing_reader (ui/assistant.js). */
@@ -1896,13 +1897,11 @@ async function readFlat(flatId) {
     arrived.push(claim);
     put({ claims: [...arrived] });
   } });
-  let cleaned = text;
-  try { cleaned = clean(text); } catch {} // no model gets it here: the word list runs on this device
-  const early = await tooEarly(cleaned);
+  const early = await earlyOf(text, MODEL_READS && !AssistantMount.keyed);
   if (!find()) return;
   const checked = await checkClaims(claims, claimData(state, find(), { claims, early }));
   checked.forEach((claim) => stops?.add(claim));
-  put({ claims: checked, claimsBy: by, claimsWhy: why, early });
+  put({ claims: checked, claimsBy: by, claimsWhy: why, early: joined(find().early, early) });
 }
 async function fly(checkUnit) {
   const next = await search(state, { streets: streetList(), checkUnit });
