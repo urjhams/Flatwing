@@ -1,6 +1,6 @@
 // What lane check gets for one flat (contract "Claim from a listing"): only what the page holds, nothing is read here.
 import { planForCheck } from "../listing/check/plan_rooms.js";
-import { cityOf, rentOf } from "../rent_agent.js";
+import { cityOf, rentVerdict } from "../rent_agent.js";
 import { mayAsk } from "../tasks/stages.js";
 import { planOf } from "./plan.js";
 
@@ -13,8 +13,11 @@ function heatOf({ info }) {
 }
 
 export function claimData(state, flat, { claims = [], early = null } = {}) {
-  const { check } = rentOf(flat) ?? {};
+  const { kind, now, state: short, words, none } = rentVerdict(flat);
+  const check = now.check;
   const { low, high } = check?.range ?? {};
+  // For a house the rent cap probably does not cover, the listing's rent gets the verdict's words and is never held against the range.
+  const said = kind === "late" ? none : words?.fresh && `${short}${/ (above|below)$/.test(short) ? " the official range" : ""}. ${words.fresh}`;
   // The thing each "asks for" claim stands for: what F4 found in the same words.
   const things = Object.fromEntries(claims.flatMap((claim) => {
     const line = claim.kind === "asks for" && early?.lines.find((one) => one.quote.includes(claim.quote) || claim.quote.includes(one.quote));
@@ -24,7 +27,8 @@ export function claimData(state, flat, { claims = [], early = null } = {}) {
     city: {
       house: flat.city?.house,
       ages: cityOf(flat)?.ages,
-      range: low && high ? { value: { low: low.eur_month, high: high.eur_month, over_high: check.distance?.over_high }, source: high.source, date: high.date } : undefined,
+      range: said ? { value: { words: said }, source: high?.source ?? null, date: high?.date }
+        : low && high ? { value: { low: low.eur_month, high: high.eur_month, over_high: check.distance?.over_high }, source: high.source, date: high.date } : undefined,
       heat: heatOf(flat),
     },
     plan: planForCheck(planOf(state, flat.id), { sample: Boolean(flat.sample && !state.plans?.[flat.id]) }),

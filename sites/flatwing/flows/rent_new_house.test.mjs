@@ -7,6 +7,9 @@ import { factsOf, pageData } from "../agents/site-actions.js";
 import { registerRentActions } from "../agents/rent-actions.js";
 import { connect } from "../agents/page_link.js";
 import * as agent from "../js/rent_agent.js";
+import { checkClaims } from "../js/listing/check/check_claims.js";
+import { claimData } from "../js/ui/claim_data.js";
+import { claimsView, toAsk } from "../js/ui/views/claims.js";
 import { blockAges } from "../js/rent_sources.js";
 import { betweenLines, flatLines } from "../js/ui/answer_first.js";
 import { addText, createState, found, learned, open, openQuestions, ranking } from "../js/ui/store.js";
@@ -63,6 +66,29 @@ function everyText(t, state) {
     ["agents/rent-actions", JSON.stringify(made.get("rent_check").execute({ flat: "added-1" }))],
   ];
 }
+
+// ---- what the listing says, and the panel ----
+const claimed = (state) => {
+  const flat = flatIn(state), quote = "Kaltmiete: 1489 €";
+  const [claim] = checkClaims([{ quote, kind: "rent", place: "flat" }], claimData(state, flat));
+  return { claim, said: words(claimsView({ ...flat, claims: [claim] })) };
+};
+
+test("part F: what the listing says takes its rent words from the verdict: a new house never differs from the range", () => {
+  for (const year of [2014, 2021]) {
+    const { claim, said } = claimed(at(`Baujahr: ${year}`, year > 2015 ? SIXTIES : NONE));
+    assert.equal(claim.result, "ask", String(year));
+    assert.match(said, /€ above the official range\. For a new house the rent cap probably does not apply\./, String(year));
+    assert.equal(toAsk({ claims: [claim] }), null, "nothing to clear up");
+  }
+  assert.match(claimed(at("Baujahr: 2027")).said, /Built 2027\. The official rent table does not cover it\./);
+  assert.equal(claimed(at("Baujahr: 2013", NONE)).claim.result, "differs", "a house of 2013: as today");
+});
+
+test("part F: for a house of 2014 or later the panel does not say the 10 percent rule", () => {
+  for (const year of [2014, 2021]) assert.doesNotMatch(panel(at(`Baujahr: ${year}`)), /at most 10 percent above/, String(year));
+  assert.match(panel(at("Baujahr: 2013", NONE)), /at most 10 percent above/);
+});
 
 // ---- 1. the listing's year is later than the city's data ----
 test("part F 1: a house listed 2021 in a block of the 1960s is counted with 2021 alone: 47 €, no span", () => {

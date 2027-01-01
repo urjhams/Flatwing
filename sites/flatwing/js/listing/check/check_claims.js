@@ -52,8 +52,11 @@ const RULES = {
     const asked = only(quote, EUROS), cold = COLD.test(quote);
     if (asked === undefined || (COST.test(quote) && !cold && !NOT_COLD.test(quote))) return ASK;
     if (wishes.rent_limit) return held(asked > wishes.rent_limit ? "differs" : "fits", { source: "your wish" });
-    const over = city.range?.value?.over_high;
-    if (!over || (NOT_COLD.test(quote) && !cold)) return ASK; // the official range is for the cold rent
+    const { over_high: over, words } = city.range?.value ?? {};
+    if (NOT_COLD.test(quote) && !cold) return ASK; // the official range is for the cold rent
+    // A new house never "differs": the rent verdict's own sentence stands instead (BH-353).
+    if (words) return { ...held("ask", city.range), words };
+    if (!over) return ASK;
     return held(over.from > 0 ? "differs" : over.to > 0 ? "ask" : "fits", city.range);
   },
   heating(quote, { city }) {

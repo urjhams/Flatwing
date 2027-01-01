@@ -5,6 +5,7 @@ const RENT = {
 };
 
 export function resultWords(claim) {
+  if (claim?.words) return claim.words;
   const result = claim?.result ?? "";
   if (claim?.kind !== "rent" || !claim.source) return result;
   return RENT[claim.source === "your wish" ? "wish" : "official"][result] ?? result;
