@@ -277,6 +277,16 @@ const PER_AREA = /m²|\bm2\b|\bqm\b|sqm/i;
 
 const textOf = (line) => line.map((w) => w.text).join(" ");
 
+// "…, 14482 Potsdam": a line's postcode and town, whatever its street. "|" stands for a gap, as before a heading beside it.
+const PLACED = /(?:^|[,|])\s*(?:D-)?(\d{5})\s+(\p{Lu}[\p{L}.-]*(?:\s+(?:(?:an|am|bei|der|im|ob)\s+)*\p{Lu}[\p{L}.-]*){0,2})\s*(?=$|[,|(])/u;
+/** The town of the first such line, the one under the title, when neither the register nor its name says Berlin (BH-383). */
+function townAway(lines, index) {
+  for (const line of lines) {
+    const [, plz, town] = PLACED.exec(line.map((w, i) => (i && w.box[0] - line[i - 1].box[2] > 2 * size(w) ? "| " : "") + w.text).join(" ")) ?? [];
+    if (plz) return index.postcodes.has(plz) || /^Berlin\b/i.test(town) ? undefined : { plz, town };
+  }
+}
+
 /** Whether the line is, as a whole, a registered street with its number, or the postcode line of one. */
 function isPlace(line, index) {
   const pieces = piecesOf(line), text = (of) => of.map((p) => p.t).join(" ");
@@ -399,8 +409,8 @@ export function readListing(pages, register = SITE_STREETS) {
   // Of the first flat's block and the page's head only.
   const places = placesIn(block, index);
   out.suggestedAddresses = suggested(places.filter((place) => !place.elsewhere));
-  const away = !out.suggestedAddresses.length && places.find((place) => place.elsewhere);
-  if (away) out.elsewhere = away.elsewhere;
+  const away = !out.suggestedAddresses.length && (places.find((place) => place.elsewhere)?.elsewhere ?? townAway(block, index));
+  if (away) out.elsewhere = away;
   // Where the other flats begin, in the page's units from its top: no picture below it is this flat's.
   if (ends !== undefined) out.end = ends;
   return out;
