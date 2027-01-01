@@ -166,6 +166,7 @@ export async function evaluate({ data, candidates, module, ask = call, spend, ru
     const row = { name: c.name, model: c.model, complete: true, page: zero(), held: zero(), raw: zero(), checked: zero(), quotes: 0, times: [], usd: 0, calls: 0, failed: 0, note: "" };
     rows.push(row);
     const skip = (why) => { row.complete = false; row.note = why; };
+    if (c.notRun) { skip(c.notRun); continue; }
     if (c.provider === "otari" && !c.usdPerM) { skip("no price in Otari's list, not called"); continue; }
     each: for (let run = 0; run < runs; run++) {
       for (const { rules: r, expected, held } of items) {
@@ -248,18 +249,15 @@ async function main() {
   const module = await partB();
   let candidates = CANDIDATES;
   if (hasKey("otari")) candidates = otariPicks(await otariModels(), CANDIDATES);
-  candidates = candidates.filter((c) => {
-    const ok = !module.STAND_IN && hasKey(c.provider, c.model);
-    if (!ok) console.log(`${c.name}: not run, ${module.STAND_IN ? "part B's module is not there" : "no key for " + c.provider}`);
-    return ok;
-  });
+  // a candidate that cannot be asked keeps its row
+  candidates = candidates.map((c) => module.STAND_IN ? { ...c, notRun: "not run: part B's module is not there" } : hasKey(c.provider, c.model) ? c : { ...c, notRun: "not run: no key yet" });
   const data = dataOf();
   const rows = await evaluate({ data, candidates, module, spend: spender() });
   const git = (...args) => execFileSync("git", ["-C", fileURLToPath(new URL(".", import.meta.url)), ...args], { encoding: "utf8" }).trim();
   const commit = git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain", "--", "../../sites", ".") ? " (with uncommitted changes)" : "");
   const text = report(rows, { date: new Date().toISOString().slice(0, 10), commit, items: data.length });
   console.log(text);
-  if (!candidates.length) return void console.log("No model ran: docs/evidence/model-eval.md is not written.");
+  if (candidates.every((c) => c.notRun)) return void console.log("No model ran: docs/evidence/model-eval.md is not written.");
   mkdirSync(new URL("../../docs/evidence/", import.meta.url), { recursive: true });
   writeFileSync(new URL("../../docs/evidence/model-eval.md", import.meta.url), text);
 }
