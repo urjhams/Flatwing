@@ -34,7 +34,7 @@ test("a deploy folder whose policy does not reach the relay is stopped", { timeo
   const root = mkdtempSync(join(tmpdir(), "flatwing-free-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const file of ["data/directory.json", "agent-manifest.json", "_headers", "404.html"]) cpSync(join(site, file), join(root, file), { recursive: true });
-  for (const file of ["runtime/action-transport.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", ...READERS.map((r) => r.to)]) {
+  for (const file of ["runtime/action-transport.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", "plan-reader/sheet/read_sheet.js", "plan-reader/sheet/ocr.js", "plan-reader/pdf/read_pdf.js", ...READERS.map((r) => r.to)]) {
     mkdirSync(join(root, file, ".."), { recursive: true });
     writeFileSync(join(root, file), "");
   }
@@ -318,7 +318,7 @@ test("changing the box takes the line and the label back", { timeout: 5000 }, as
   await page.type(QUESTION);
   await page.type("Which");
   assert.equal(page.atBox(), "");
-  assert.equal(page.byId("go").textContent, "Go");
+  assert.equal(page.byId("go").textContent, "Search");
   await page.ask("Which");
   assert.deepEqual(page.asked, []);
 });
@@ -327,7 +327,7 @@ test("with a stored key the question goes straight to the assistant", { timeout:
   const page = await visit(t, { stored: true });
   await page.type(QUESTION);
   assert.equal(page.atBox(), "");
-  assert.equal(page.byId("go").textContent, "Go");
+  assert.equal(page.byId("go").textContent, "Search");
   await page.ask(QUESTION);
   assert.equal(page.atBox(), "");
   assert.deepEqual(page.asked, [QUESTION]);
@@ -408,7 +408,7 @@ test("where the visitor decides, the page says what goes where, what is kept, an
 });
 
 test("the line under the own key says where the text goes with a key and without one", () => {
-  const said = words(/<details id="key-line">([^]*?)<[/]details>/.exec(startView(createState()))[1]);
+  const said = words(/<details id="more">([^]*?)<[/]details>/.exec(startView(createState()))[1]);
   for (const must of [/facts of (your|the) flats/, /company the key is from/, /free AI model on Cloudflare/, /Flatwing's relay/, /nothing is stored except a count per day/]) assert.match(said, must);
 });
 

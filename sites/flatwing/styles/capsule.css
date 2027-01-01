@@ -28,9 +28,8 @@ body.night [data-says]~.lead>h2{background:#111938}
 body.night .pan:has([data-action$="send"]){background:#111938}
 /* no ask button while a consent card waits for its answer: it lay on "Do not send", and it is no moment to ask something else */
 #sheet:has(#pages :is([data-action$="send"],.ns-consent-actions):not([hidden] *))>#askround{display:none!important}
-/* and no room is kept for it under a scroll (sheet.css, 72 px on a low screen): it pushed a long card's title under the headline.
-   Not while the tour plays: its bar stands there */
-@media(max-height:599px){body:not(:has(#tour:not([hidden]))) #sheet:has(#pages :is([data-action$="send"],.ns-consent-actions):not([hidden] *)) .page{padding-bottom:0;scroll-padding-bottom:0}}
+/* and no room is kept for it under a scroll (sheet.css, 72 px on a low screen): it pushed a long card's title under the headline. */
+@media(max-height:599px){#sheet:has(#pages :is([data-action$="send"],.ns-consent-actions):not([hidden] *)) .page{padding-bottom:0;scroll-padding-bottom:0}}
 /* a heading with nothing under it is none */
 .page h3:has(+h3){display:none}
 
@@ -45,6 +44,7 @@ body #sheet.low{height:var(--low);background:none;border:0;box-shadow:none;-webk
 #sheet.low>:is(#strip,#pages,#dock){visibility:hidden;pointer-events:none}
 #sheet.low>#grab{display:none} /* no bar, no target, no focus: the capsule raises the sheet */
 #sheet.low>#capsule{position:absolute;left:12px;right:92px;bottom:var(--gap);height:72px;border-radius:var(--r-pill);display:flex;align-items:center;gap:var(--s3);padding:0 16px;text-align:left;background:#fff;box-shadow:0 8px 24px rgba(8,14,40,.28);touch-action:none} /* a drag up that starts on it is the sheet's */
+#sheet.low>#capsule[data-quiet]{outline:0} /* the focus came by a finger or a mouse (sheet.js) */
 body.night #sheet.low>#capsule{background:#1b2554}
 /* over the rules of a low screen, which hide the button while the box shows itself */
 #sheet.low>#askround{display:grid!important;place-items:center;position:absolute;right:12px;bottom:var(--gap);width:72px;height:72px;border-radius:var(--r-pill);background:#111318;color:#fff;box-shadow:0 8px 24px rgba(8,14,40,.28)}

@@ -3,7 +3,7 @@
 //   npm ci --prefix packages/plan-reader --no-audit --no-fund && node sites/flatwing/copy-readers.mjs
 // The page loads none of them until a file is chosen. Sizes: packages/plan-reader/README.md.
 // The OCR engine (ocr/) is published only with licences/readers/libtiff.txt: libtiff is compiled into it (BH-257).
-import { cpSync, existsSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // [the file in node_modules, its place under js/vendor/]
@@ -64,7 +64,11 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const to = (file) => fileURLToPath(new URL("js/vendor/" + file, import.meta.url));
   for (const folder of ["ocr", "pdf"]) rmSync(to(folder), { recursive: true, force: true });
   for (const [source, place] of [...FILES, ...LICENCES].filter(published)) cpSync(from(source), to(place));
-  // the licence texts of what is compiled into the engine, which its package does not ship
-  if (OCR) cpSync(fileURLToPath(new URL("licences/readers", import.meta.url)), to("ocr/licences"), { recursive: true });
+  // the licence texts of what is compiled into the engine, which its package does not ship. Kept as .md, published
+  // as .txt; SOURCES.md keeps its name.
+  const licences = new URL("licences/readers/", import.meta.url);
+  for (const file of OCR ? readdirSync(licences) : []) {
+    cpSync(fileURLToPath(new URL(file, licences)), to("ocr/licences/" + (file === "SOURCES.md" ? file : file.replace(/\.md$/, ".txt"))));
+  }
   writeFileSync(to("NOTICE-readers.txt"), HEAD + PDF_NOTICE + (OCR ? OCR_NOTICE : ""));
 }

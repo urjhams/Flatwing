@@ -81,7 +81,7 @@ const sources = () => readFileSync(join(LICENCE_DIR, "SOURCES.md"), "utf8").spli
 test("every library of SOURCES.md has its licence file in the staged site, unchanged, and a line in the NOTICE that names it", LIMIT, () => {
   const vendor = join(staged().out, "js/vendor"), said = readFileSync(join(vendor, "NOTICE-readers.txt"), "utf8");
   const rows = sources();
-  assert.deepEqual(rows.map((r) => r.file).sort(), files(LICENCE_DIR).filter((f) => f.endsWith(".txt")), "SOURCES.md and the folder differ");
+  assert.deepEqual(rows.map((r) => r.file).sort(), files(LICENCE_DIR).filter((f) => f !== "SOURCES.md").map((f) => f.replace(/\.md$/, ".txt")).sort(), "SOURCES.md and the folder differ");
   for (const name of ["tesseract", "leptonica", "libjpeg", "giflib", "libpng", "libwebp", "zlib", "openlibm", "emscripten", "musl"]) assert.ok(rows.some((r) => r.file === name + ".txt"), name);
   for (const { file, library, url, sha } of rows) {
     assert.match(url, /^https:\/\//);
@@ -101,7 +101,7 @@ test("the copy script holds no licence text of its own", () => {
 });
 
 // BH-006
-test("libtiff's licence file holds the University of California notice", { todo: "libtiff.txt is missing: the network rule refuses gitlab.com" }, () => {
+test("libtiff's licence file holds the University of California notice", () => {
   assert.match(readFileSync(join(LICENCE_DIR, "libtiff.txt"), "utf8"), /University of California/);
 });
 

@@ -170,6 +170,13 @@ function quietNote(state, flatOf) {
     + said(flats.filter((f) => isYard(f) && isOpen(f)), "for the yard wall, and the bedroom side is open");
 }
 
+/** "Start over", the last button of All flats (BH-276): only where there is something to clear. After it, "Undo" stands. */
+function startOverLink({ history, kept, talked, plans, flats, waiting }) {
+  const own = flats.some((f) => !f.sample && f.id !== waiting);
+  if (history.at(-1)?.cleared && !own && !talked && !Object.keys(plans ?? {}).length) return "";
+  return own || history.length || kept || talked || Object.keys(plans ?? {}).length ? `<button class="lnk" data-action="restart">Start over</button>` : "";
+}
+
 export function listView(state) {
   const flatOf = (id) => state.flats.find((f) => f.id === id);
   const { line, after } = note(state, flatOf);
@@ -180,5 +187,6 @@ ${samplesLine(state)}
 ${askForm()}
 ${undoButton(state)}
 <details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>
+${startOverLink(state)}
 ${deviceView(state)}`;
 }

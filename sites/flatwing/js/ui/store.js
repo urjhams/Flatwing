@@ -25,7 +25,6 @@ import { isRentFact, RENT_TITLES, rentValue } from "../rent_questions.js";
 export { forget, holds };
 const LIMIT = 5000;
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
-const PORTAL = "I can't open this link. Type the address, or paste the listing text.";
 const TYPED_NO_NUMBER = "There is no house number: type it after the street name.";
 const TYPED_NO_STREET = "There is no street and house number: type both, the street first.";
 // An address with more words behind it. Only a line that reads as no question and no sentence.
@@ -426,7 +425,8 @@ export function addText(state, text, { attach, join, streets } = {}) {
     if (street || (street === "" && (place.plz || place.district))) return show(state, { notice: refusal(readBack(typed), street ? TYPED_NO_NUMBER : TYPED_NO_STREET) });
     const link = kind === "listing" || kind === "map" || kind === "unknown";
     const only = bareLink ? `https://${typed}` : typed;
-    if (link && readLink(only)?.kind === "portal") return show(state, { notice: PORTAL });
+    const portal = link && readLink(only);
+    if (portal?.kind === "portal") return show(state, { notice: portal.sentence });
     const more = !link && typed.length <= 120 && !ASKS.test(typed) ? MORE_WORDS.exec(typed) : null;
     if (more) return show(state, { notice: refusal(more[1], `I can't use "${more[2]}", so type only the street and house number.`) });
     const missed = !link && missedIn(typed, tidied.line, { floor: tidied.floor, place: district ?? /\b1[0-4]\d{3}\b/.exec(typed)?.[0] });
@@ -652,7 +652,7 @@ export function found(state, flatId, answered) {
   const why = again ? `The city's register does not know this address with the postcode ${plz}. Check the street and the number, or try it without the postcode.` : plz ? NO_POSTCODE : NO_ADDRESS;
   const missed = flat.query && missedIn(flat.query, flat.query.replace(/, 1\d{4}$/, ""), { floor: flat.fix?.floor, place: flat.district ?? plz });
   // Without the postcode, a typed district still counts.
-  return looked(state, { ...without(state, flatId), waiting: null, notice: refusal(read, why), retry: again ? [retry, flat.district].filter(Boolean).join(", ") : null, missed: missed || null });
+  return looked(state, { ...without(state, flatId), ...(state.waiting === flatId && { waiting: null }), notice: refusal(read, why), retry: again ? [retry, flat.district].filter(Boolean).join(", ") : null, missed: missed || null });
 }
 
 /**

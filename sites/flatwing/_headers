@@ -16,6 +16,9 @@
 # policy stays as it is.
 /js/vendor/ocr/worker.min.js
   Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'
+# A visitor's picture is looked at in this worker, never with WebAssembly: the OCR engine has its own policy above.
+/js/ui/read_worker.js
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'
 # A visitor's PDF is opened in the worker of read_pdf.js, which loads pdf.js and pdf.worker.min.mjs into itself. No
 # WebAssembly there: pdf.js then decodes scans with the *_nowasm_fallback.js scripts of js/vendor/pdf/wasm/.
 /plan-reader/pdf/read_pdf.js

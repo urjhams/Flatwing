@@ -309,3 +309,36 @@ test("BH-257 without libtiff's licence file pictures are not offered, and a PDF 
   assert.ok(!scan.calls.includes("readSheet"), "no printed words are read from a picture");
   assert.deepEqual(scanned.plan, drawn);
 });
+
+// No BH id in this name: BH-252 is still on the waiting list, for the row.
+test("after Stop during the search for the plan no words reading starts and no step follows", async () => {
+  for (const input of [file("photo.jpg", "image/jpeg"), file("scan.pdf", "application/pdf")]) {
+    const stop = new AbortController(), after = [];
+    const given = standIns({ pdf: { no: null, pages: [scanPage(picture(5))] }, walls: () => (stop.abort(), new Promise(() => {})) });
+    await readWith(input, { ...given, signal: stop.signal, onStep: (step) => stop.signal.aborted && after.push(step) });
+    await new Promise((done) => setTimeout(done, 20)); // the stopped reading runs on after the answer
+    assert.ok(!given.calls.includes("readSheet"), input.name);
+    assert.deepEqual(after, [], input.name);
+  }
+});
+
+test("BH-250 a PDF with no text and no usable picture says the page's reason", async () => {
+  for (const no of ["not a plain scan", "too large"]) {
+    const given = standIns({ pdf: { no: null, pages: [{ ...scanPage(null), no }] } });
+    assert.equal((await readWith(file("scan.pdf", "application/pdf"), given)).why, no);
+  }
+});
+
+test("BH-250 a picture's row hears only sentences as steps, also when the words reader tells how far it is", async () => {
+  for (const input of [file("photo.jpg", "image/jpeg"), file("scan.pdf", "application/pdf")]) {
+    const steps = [];
+    const given = standIns({ pdf: { no: null, pages: [scanPage(picture(5))] } });
+    given.readSheet = async (image, { onStep } = {}) => {
+      onStep?.(sheet({ size: fact(64.5, true) })); // as read_sheet.js: a reading so far
+      return sheet();
+    };
+    await readWith(input, { ...given, onStep: (step) => steps.push(step) });
+    assert.ok(steps.includes("Reading the printed words."), input.name);
+    assert.deepEqual(steps.filter((step) => typeof step !== "string" || !step.trim()), [], input.name);
+  }
+});

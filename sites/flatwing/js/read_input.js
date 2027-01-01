@@ -464,14 +464,20 @@ export function bedroomSide(text) {
 }
 
 /** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */
-export function readLink(text) {
-  // Without http a link is a host name with an ending, so "3.OG" is not one.
-  const link = /^(https?:\/\/)?((?:[a-z0-9äöü-]+\.)*[a-z0-9äöü-]{2,}\.[a-z]{2,}(?:[/?#:]\S*)?)$/i.exec(text.trim());
+export function readLink(text, directory) {
+  // Without http a link is a host name with an ending, so "3.OG" is not one. A name before an "@" counts with http only.
+  const link = /^(?:https?:\/\/(?:[^\s/?#@]*@)?)?((?:[a-z0-9äöü-]+\.)*[a-z0-9äöü-]{2,}\.[a-z]{2,}(?:[/?#:]\S*)?)$/i.exec(text.trim());
   if (!link) return null;
-  let host;
-  try { host = new URL(`https://${link[2]}`).hostname; } catch { return null; }
+  let url;
+  try { url = new URL(`https://${link[1]}`); } catch { return null; }
+  const host = url.hostname;
   const portal = PORTALS.some(([h]) => host === h || host.endsWith(`.${h}`));
-  return { kind: portal ? "portal" : "other", sentence: "I can't open this site. Copy the page and paste it here." };
+  // BH-177: an owner who answers through an agent, known by exactly the domain or the page's host of its line.
+  const ref = url.searchParams.get("flat");
+  const line = !portal && /^[A-Za-z0-9-]{1,20}$/.test(ref ?? "") && Array.isArray(directory)
+    ? directory.find((one) => one.kind === "landlord" && (host === one.domain || host === new URL(one.page).hostname)) : undefined;
+  if (line) return { kind: "owner", line, ref };
+  return portal ? { kind: "portal", sentence: "It does not let me in. Print that page as a PDF and add it here." } : { kind: "other", sentence: "I can't open this site. Copy the page and paste it here." };
 }
 
 // "700,- €" and "€700,-" are 700. A price per area keeps its dash, so it is read as it was. Where the euro stands first,

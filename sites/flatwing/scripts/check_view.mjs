@@ -2,7 +2,7 @@
 // The check that what a visitor presses comes into view (the judge's report of 2026-12-25). It opens the real page in headless
 // Chrome at 390 by 844 and 1280 by 820, with and without "less motion", presses every control with data-action by a real
 // mouse press, and measures 400 ms later where the first line of what opened stands: inside the visible part of the
-// scrolling sheet, not under the tab strip, the question box or the bar of the tour. Exit 1 when one is not, 2 without Chrome.
+// scrolling sheet, not under the tab strip or the question box. Exit 1 when one is not, 2 without Chrome.
 // Nothing leaves the machine: the files come from <folder> (the staged site, or this site after its copy-*.mjs), the city's
 // figures from flows/fixtures/recorded_address.json, and the other sites answer with words of this file.
 import { spawn } from "node:child_process";
@@ -24,11 +24,11 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const MEASURE = () => {
   const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
   const find = (selector, from = document) => [...from.querySelectorAll(selector)].find(seen);
-  /** What of the sheet can be seen: from its top to the question box, the tour or the edge of the screen. */
+  /** What of the sheet can be seen: from its top to the question box or the edge of the screen. */
   const part = () => {
     const page = document.querySelector("#pages .page")?.getBoundingClientRect();
     if (!page) return { top: 0, bottom: innerHeight };
-    const under = ["#dock", "#tour"].map((s) => find(s)?.getBoundingClientRect().top).filter((top) => top > page.top);
+    const under = ["#dock"].map((s) => find(s)?.getBoundingClientRect().top).filter((top) => top > page.top);
     return { top: page.top, bottom: Math.min(page.bottom, innerHeight, ...under) };
   };
   /** The first line of words in an element. */
@@ -47,6 +47,25 @@ const MEASURE = () => {
   const control = (action, id) => find('[data-action="' + action + '"]' + (id == null ? "" : "[data-id=" + JSON.stringify(id) + "]"));
   window.view = { seen, find, part, line, inside, control };
 };
+
+/* Waits, in the page, until it stands still: the sheet and its page at the same place and scroll, the same words, no animation
+   that will end still running, all unchanged for 160 ms; in the other parts of the page the same words and scroll. Never longer than max. It cannot see a timer or an answer still to come. */
+const STILL = (max) => new Promise((done) => {
+  const end = performance.now() + max;
+  let last = "", since = performance.now();
+  const look = () => {
+    const page = document.querySelector("#pages .page"), rect = (e) => e && Object.values(e.getBoundingClientRect().toJSON()).join();
+    // An animation that runs for ever is not waited for: a page with a spinner counts as still.
+    const moving = document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity);
+    const parts = ["#sheet", "#land", "#strip", "#dock", "#assistant", "#isle", "#planstep"].map((s) => document.querySelector(s));
+    const now = [rect(page), rect(parts[0]), ...[page ?? document.body, ...parts].map((e) => e && [e.scrollTop, e.scrollLeft, e.textContent])].join("|");
+    const time = performance.now();
+    if (moving || now !== last) { last = now; since = time; }
+    if (time - since >= 160 || time >= end) done();
+    else setTimeout(look, Math.min(40, end - time));
+  };
+  look();
+});
 
 /** The recorded address of the browser tests: not a file of the site, so it is read here and served under /recorded_address.json. */
 const RECORDED = new URL("../flows/fixtures/recorded_address.json", import.meta.url);
@@ -137,14 +156,19 @@ export async function openPage(chrome, root, { size = "390", less = false, model
     for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await run(work, ...values)) return;
     throw new Error("the page did not get there: " + String(work).slice(0, 120));
   };
+  /** Until the page stands still, at most max ms: what a fixed sleep after a press or an update waited for. */
+  const still = async (max) => {
+    const end = Date.now() + max;
+    await run(STILL, max).catch(() => sleep(Math.max(0, end - Date.now()))); // the press led away: wait the time out
+  };
   const page = {
-    size, outside, errors, model, run, until, send,
+    size, outside, errors, model, run, until, send, still,
     async load() {
       await send("Page.navigate", { url: SITE });
       await until(() => Boolean(document.querySelector("#q") && window.view));
       await until(() => !document.querySelector("#c").hidden, 8000).catch(() => {}); // the 3D may be missing here
     },
-    /** A press by the mouse at the middle of what a selector finds: the browser gives the button the focus first, as a visitor's press does. scroll: "center", or null to leave the page where it is. */
+    /** A press by the mouse at the middle of what a selector finds: the browser gives the button the focus first, as a visitor's press does. scroll: "center", or null to leave the page where it is. Then waits until the page stands still, at most wait ms (1500 ms or more: the whole wait). */
     async press(selector, { scroll = "center", wait = WAIT } = {}) {
       const at = await run((sel, block) => {
         const e = window.view.find(sel);
@@ -157,10 +181,11 @@ export async function openPage(chrome, root, { size = "390", less = false, model
       if (!at.hit) throw new Error("covered by " + at.over + ": " + selector);
       await sleep(30); // the scroll of the script is heard
       for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
-      await sleep(wait);
+      // A wait of 1500 ms or more is for what still() cannot see (the camera on the canvas, a timer): it stays fixed.
+      await (wait >= 1500 ? sleep(wait) : still(wait));
     },
     /** Opens a sample flat, then waits. */
-    async sample(id, wait = WAIT) { await run(OPEN, id); await sleep(wait); },
+    async sample(id, wait = WAIT) { await run(OPEN, id); await (wait >= 1500 ? sleep(wait) : still(wait)); },
     async shot(path) { writeFileSync(path, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64")); },
     close: () => chrome.send("Target.disposeBrowserContext", { browserContextId }),
   };
@@ -437,6 +462,7 @@ export const SCENES = {
     report("All flats > Forget everything", await page.run(brand));
     await page.run(SETUP, null, 50);
     await page.run(SHOW, null, null);
+    await page.press("#more > summary");
     await page.press('#land [data-action="keep-forget"]');
     await page.press('#land [data-action="keep-forget-yes"]', { wait: 900 });
     report("the start > Forget everything", await page.run(brand));
@@ -458,7 +484,8 @@ async function main(args) {
   const root = args.find((arg, i) => !arg.startsWith("--") && !named.includes(i)) ?? fileURLToPath(new URL("..", import.meta.url));
   if (!chromePath()) { console.log("Chrome is not on this machine, so nothing was checked. CHROME=<path> names it."); return 2; }
   if (!existsSync(join(root, "js/vendor/three.module.js"))) { console.log("Copy three.js and the plan step in first: node copy-three.mjs && node copy-plan-reader.mjs"); return 2; }
-  const chrome = await startChrome().catch((error) => error);
+  // A run of its own takes longer than the ten minutes of a test part, so Chrome gets 45 minutes.
+  const chrome = await startChrome(45 * 60_000).catch((error) => error);
   if (chrome instanceof Error) { console.log("Chrome cannot start here, so nothing was checked: " + chrome.message); return 2; }
   const faults = [];
   let count = 0;

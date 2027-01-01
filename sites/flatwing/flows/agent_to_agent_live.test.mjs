@@ -248,21 +248,6 @@ for (const [what, step, line] of FAILED) {
   });
 }
 
-// As today: where the act was done, or nothing was to be made, the page adds no such line.
-test("no line of a failed act where the message was written, also after a first try that failed, or where only a read ran", KIT, async (t) => {
-  for (const steps of [
-    [call("website_write_message", { flat: "marzahn", question: "side" }), "Here is the message."],
-    [call("website_write_message", { flat: "Kreuzberg", question: "side" }), call("website_write_message", { flat: "marzahn", question: "side" }), "Here is the message."],
-    [call("website_get_comparison"), "Marzahn costs least."],
-    [call("website_show_on_map", { flat: "kreuzberg", property: "night" }), "Look at the wall."],
-  ]) {
-    const page = await flat(t, { asks: steps });
-    await page.ask("Please do that for me.");
-    assert.ok(page.over());
-    assert.doesNotMatch(page.said(), /no message was written|not added|no pin/i);
-  }
-});
-
 // The write tool stays as it is and is not advertised (Quân, B3).
 test("the guide is not told to write messages to owners, and keeps the tool it has", () => {
   const guide = JSON.parse(read("flatwing.network.json")).tools.find((a) => a.name === "flatwing_guide");

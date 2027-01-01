@@ -3,7 +3,7 @@
 export const PICTURE_MS = 5000; // the walls check of one picture
 export const FILE_MS = 60000; // the whole file
 // Printed words are read from a picture only with licences/readers/libtiff.txt, as copy-readers.mjs publishes (BH-257).
-export const PICTURES = false;
+export const PICTURES = true;
 export const READER_PATHS = {
   pdf: { lib: "./js/vendor/pdf/pdf.min.mjs", worker: "./js/vendor/pdf/pdf.worker.min.mjs", wasm: "./js/vendor/pdf/wasm/" },
   ocr: { lib: "./js/vendor/ocr/tesseract.esm.min.js", worker: "./js/vendor/ocr/worker.min.js", core: "./js/vendor/ocr", lang: "./js/vendor/ocr" },
@@ -20,6 +20,7 @@ async function within(ms, stop, run) {
   const timer = setTimeout(() => late.abort(), ms);
   const signal = stop ? AbortSignal.any([stop, late.signal]) : late.signal;
   try {
+    signal.throwIfAborted(); // stopped before this step: it does not start
     const result = run(signal);
     return await Promise.race([result, new Promise((_, no) => (signal.aborted ? no(signal.reason) : signal.addEventListener("abort", () => no(signal.reason))))]);
   } finally {
@@ -86,8 +87,9 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
     return walls;
   };
   const readWords = async (image) => {
+    if (stop?.aborted) return;
     onStep("Reading the printed words.");
-    const sheet = await within(end - Date.now(), stop, (signal) => use.readSheet(image, { signal, onStep }));
+    const sheet = await within(end - Date.now(), stop, (signal) => use.readSheet(image, { signal }));
     out.why = sheet.no;
     for (const [name, { value, sure }] of Object.entries(sheet.facts)) {
       if (sure) out.facts[name] = value;
@@ -128,6 +130,7 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
     scan ??= pdf.pages.find((page) => page.image)?.image;
     if (!use.pictures) out.why = NO_PICTURES;
     else if (scan) await readWords(scan);
+    else out.why = pdf.pages.find((page) => page.no)?.no ?? null;
   };
 
   try {
