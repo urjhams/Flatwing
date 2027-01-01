@@ -46,6 +46,12 @@ test("real print 2: the gallery at the top of a print comes first, also where it
   assert.deepEqual(handed, [true, ...Array(15).fill(false)], "sixteen pictures, the plan first");
 });
 
+test("real print 2: a page that paints thousands of lines says that it holds a drawing", LIMIT, async () => {
+  const text = Array.from({ length: 10 }, (_, i) => ({ t: "Datenblatt der Wohnung, Zeile " + i, x: 40, y: 720 + i * 7, s: 6 }));
+  const drawn = async (n) => (await readPdf(new Uint8Array(pdf([600, 800], text, [{ canvas: map(), at: [40, 500, 300, 200] }], Array.from({ length: n }, (_, i) => [40 + (i % 500), 120, 41 + (i % 500), 400]))), { onPicture: () => false })).pages[0].drawn;
+  assert.deepEqual([await drawn(900), await drawn(5100)], [undefined, true]);
+});
+
 test("real print 2: every plan drawn for the tests looks like one", LIMIT, () => {
   const plans = Object.keys(JSON.parse(readFileSync(new URL("../fixtures/plans/truth.json", import.meta.url), "utf8")));
   const pictures = [...plans.map((name) => [name, readPng(new URL("../fixtures/plans/" + name + ".png", import.meta.url).pathname)]),

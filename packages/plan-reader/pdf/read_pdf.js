@@ -10,6 +10,7 @@
 //     the pages have image null. page is the page's entry in pages. If it throws, the reading ends there.
 //     With it a page with more text also gives its embedded pictures that are large by their own pixels (isLarge), each
 //     whole and by itself, also where the page shows only a part of it.
+//     Such a page that paints more than DRAWN paths gets drawn: true, as a plan can be among them.
 //   ends: RegExp for the line that ends this flat's part, such as "Weitere Einheiten". No picture that starts below
 //     it, or on a later page, is handed on by onPicture. Left out: ENDS.
 //   no: null, or "not a PDF", "password", "pages", "library", "too large", "too much text" or "took too long";
@@ -65,6 +66,7 @@ const FEW_CHARS = 200; // less text than this over a large image may be only a s
 // the canvas that image is drawn on another 140 MB
 const MOST_TAKEN = 900e6;
 const MOST_ALL = 2.5e9; // and for one whole file: three such pages and the listing of the others
+const DRAWN = 5000; // paths: a page with more holds a drawing, a portal's page with its icons has under 1000
 const MOST_OPERATORS = 500000; // in one page's list, far above a drawn floor plan
 
 // The closed lists of operators, by their names in pdf.js. A page is drawn only when it lists no other.
@@ -117,6 +119,7 @@ export async function readPdf(bytes, { lib, worker, wasm, onPicture, ends = ENDS
       // pdf.js's worker file greets whoever started the thread it is loaded in; its message has none of these keys
       const heard = async (m) => {
         if (m?.read) ({ read: pages, pending } = m);
+        else if (m && "drawn" in m) pages[m.drawn].drawn = true;
         else if (m && "at" in m) {
           const page = pages[m.at];
           pending = pending.filter((i) => i !== m.at);
@@ -216,6 +219,7 @@ async function readFile({ data, lib, worker, wasm, ask, ends }, noted, post) {
       if (ask && !little(sheet)) {
         if (end && i > end.page) continue;
         const list = await page.getOperatorList({ intent: "print" }).catch(() => null);
+        if (list?.fnArray.filter((fn) => fn === pdfjs.OPS.constructPath).length > DRAWN) post({ drawn: i });
         const all = list ? embedded(pdfjs, page, list) : [], own = all.filter((p) => isLarge(p.w, p.h))
           .sort((a, b) => a.box[1] - b.box[1] || a.box[0] - b.box[0]); // as the page shows them: a print's own gallery can come last in the file
         for (const { nth, box, w, h } of own) {

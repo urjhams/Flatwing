@@ -10,8 +10,8 @@ import { rowView } from "../js/ui/views/rows.js";
 const ADDRESS = "Wiener Straße 12, 10999 Berlin";
 const picture = (width) => ({ width, height: 100, data: new Uint8ClampedArray(width * 400) });
 /** A print whose pictures have these widths. likes: how much the one of a width looks like a plan. */
-function print(widths, likes = {}, { text = true, walls = () => false } = {}) {
-  const page = { width: 600, height: 800, text, words: text ? [{ text: "x", box: [0, 0, 9, 9], confidence: 100 }] : [], image: null, no: null };
+function print(widths, likes = {}, { text = true, walls = () => false, drawn } = {}) {
+  const page = { width: 600, height: 800, text, words: text ? [{ text: "x", box: [0, 0, 9, 9], confidence: 100 }] : [], image: null, no: null, drawn };
   return readFlatFile(new File(["x"], "expose.pdf", { type: "application/pdf" }), {
     readPdf: async (_, { onPicture }) => { for (const w of widths) if (await onPicture(picture(w), page) === true) break; return { no: null, pages: [page] }; },
     readListing: async () => ({ place: {}, flat: {}, from: {}, both: {}, suggestedAddresses: [{ text: ADDRESS }] }),
@@ -44,6 +44,13 @@ test('real print 2: nothing looks like a plan: "No floor plan in this file." wit
   assert.doesNotMatch(html, /<canvas|Is this the floor plan|Which picture/);
   assert.equal(state.rows[0].opens, true, "the flat opens without a plan");
   assert.equal(removeRow(state, state.rows[0].id).rows.length, 0);
+});
+
+test("real print 2: a page with a drawing made of lines is never said to have no plan, and the link stays", async () => {
+  const html = rowView(rowOf(await print([101], {}, { drawn: true })).rows[0]);
+  assert.match(html, /A plan drawn as lines cannot be read: add a screenshot of the plan\./);
+  assert.doesNotMatch(html, /No floor plan in this file/);
+  assert.match(html, /data-action="files"[^>]*>Choose a picture</);
 });
 
 test("real print 2: a plan that is found, a flat elsewhere and a file without pictures get no such link", async () => {

@@ -69,7 +69,7 @@ function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, el
     if (nothing && !why && !read && (plan || asks)) said.push("The floor plan needs a look.");
     else if (plan && !address && !streets.length) said.push("Floor plan found.");
     if (asks) said.push(pictures.length > 1 ? "Which picture is the floor plan?" : "Is this the floor plan?");
-    else if (!plan && !why) said.push(noPlan ? NO_PLAN : NO_PICTURE);
+    else if (!plan && !why) said.push(noPlan === true ? NO_PLAN : NO_PICTURE);
   }
   // A picture he picked is one whose walls were not found.
   if (kept && plan) said.push("I keep this plan as a picture. I cannot build it in 3D.");

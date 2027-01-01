@@ -90,7 +90,7 @@ const FROM_TEXT = ["rent", "service", "heat", "warm", "size", "rooms", "floor", 
 const empty = () => ({ facts: {}, unsure: {}, streets: [], plan: null, pictures: [], why: null, text: "" });
 
 /** { facts, unsure, streets, plan, pictures, noPlan, why, text }. `pictures` are at most three that look like a plan when
- *  none is the plan, for the row to ask. noPlan: the PDF has pictures and none looks like one. It never throws.
+ *  none is the plan, for the row to ask. noPlan: the PDF has pictures and none looks like one ("drawn": it holds a drawing made of lines). It never throws.
  *  `readers.signal` stops the reading, `readers.onStep` hears what is being done. */
 export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS, fileMs = FILE_MS } = {}) {
   const use = { ...READERS, pictures: PICTURES, ...readers };
@@ -146,6 +146,7 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
       },
     });
     if (pdf.no) return void (out.why = pdf.no);
+    if (out.noPlan && pdf.pages.some((page) => page.drawn)) out.noPlan = "drawn";
     out.text = pdf.pages.map(textOf).filter(Boolean).join("\n\n");
     if (pdf.pages.some((page) => page.text)) {
       const listing = await use.readListing(pdf.pages);
