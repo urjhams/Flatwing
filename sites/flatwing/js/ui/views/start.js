@@ -58,7 +58,7 @@ function status({ waiting, notice, retry, take, meant, twin }) {
   return `<p role="status">${esc(notice)}${again}</p>${meant ? `<div class="meant">${meantButtons(meant)}</div>` : ""}`;
 }
 
-/** The sample flat of "Try it as the owner": the one whose card moves the order. */
+/** The sample flat of "Answer as the owner yourself": the one whose card moves the order. */
 export const TRIAL_REF = "WS-103";
 /** The trial form of the answers site, or null while the directory is not read or does not hold that site. */
 export function trialForm() {

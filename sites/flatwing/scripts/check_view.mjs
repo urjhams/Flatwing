@@ -2,7 +2,7 @@
 // The check that what a visitor presses comes into view (the judge's report of 2026-12-25). It opens the real page in headless
 // Chrome at 390 by 844 and 1280 by 820, with and without "less motion", presses every control with data-action by a real
 // mouse press, and measures 400 ms later where the first line of what opened stands: inside the visible part of the
-// scrolling sheet, not under the tab strip, the question box or the bar of the tour. Exit 1 when one is not, 2 without Chrome.
+// scrolling sheet, not under the tab strip or the question box. Exit 1 when one is not, 2 without Chrome.
 // Nothing leaves the machine: the files come from <folder> (the staged site, or this site after its copy-*.mjs), the city's
 // figures from flows/fixtures/recorded_address.json, and the other sites answer with words of this file.
 import { spawn } from "node:child_process";
@@ -24,11 +24,11 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const MEASURE = () => {
   const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
   const find = (selector, from = document) => [...from.querySelectorAll(selector)].find(seen);
-  /** What of the sheet can be seen: from its top to the question box, the tour or the edge of the screen. */
+  /** What of the sheet can be seen: from its top to the question box or the edge of the screen. */
   const part = () => {
     const page = document.querySelector("#pages .page")?.getBoundingClientRect();
     if (!page) return { top: 0, bottom: innerHeight };
-    const under = ["#dock", "#tour"].map((s) => find(s)?.getBoundingClientRect().top).filter((top) => top > page.top);
+    const under = ["#dock"].map((s) => find(s)?.getBoundingClientRect().top).filter((top) => top > page.top);
     return { top: page.top, bottom: Math.min(page.bottom, innerHeight, ...under) };
   };
   /** The first line of words in an element. */
@@ -462,6 +462,7 @@ export const SCENES = {
     report("All flats > Forget everything", await page.run(brand));
     await page.run(SETUP, null, 50);
     await page.run(SHOW, null, null);
+    await page.press("#more > summary");
     await page.press('#land [data-action="keep-forget"]');
     await page.press('#land [data-action="keep-forget-yes"]', { wait: 900 });
     report("the start > Forget everything", await page.run(brand));
