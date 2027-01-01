@@ -1400,8 +1400,8 @@ function readReply() {
   const marked = read.why && (read.signs.length || read.ask.length); // a warning sign or a question was added
   update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why, heard: "sentence" }));
   showReply();
-  // BH-313: a pasted reply may ask too early too, and it needs no further press.
-  earlyOf(text, MODEL_READS && !AssistantMount.keyed).then((early) => early && keepTyping({ ...state, flats: state.flats.map((f) => (f.id === flat.id ? { ...f, early: joined(f.early, early) } : f)) }));
+  // BH-313: a pasted reply may ask too early too. It stays on this device (BH-039), so the word list reads it.
+  earlyOf(text, false).then((early) => early && keepTyping({ ...state, flats: state.flats.map((f) => (f.id === flat.id ? { ...f, early: joined(f.early, early) } : f)) }));
   return done;
 }
 /** The page as hear() sees it: the second reader is the assistant's listing_reader (ui/assistant.js). */
