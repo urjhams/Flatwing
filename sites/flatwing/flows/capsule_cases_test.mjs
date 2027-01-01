@@ -129,7 +129,7 @@ async function visit(t, { width = 390, height = 844 } = {}) {
   await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: touches });
   await page.load();
   await page.run(TOOLS, IDS);
-  await sleep(700);
+  await page.still(700);
   page.tapOn = (selector) => page.press(selector, { wait: 900 });
   page.first = (id) => page.sample(id, 900);
   page.flat = (id) => page.tapOn('#strip [data-action="open"][data-id="' + id + '"]');
@@ -140,7 +140,7 @@ async function visit(t, { width = 390, height = 844 } = {}) {
   page.key = async (name) => {
     const code = { ArrowUp: 38, ArrowDown: 40 }[name];
     for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: name, code: name, windowsVirtualKeyCode: code });
-    await sleep(900);
+    await page.still(900);
   };
   const handle = () => page.run(() => { window.c.$("#grab").focus(); });
   /** Draws the sheet down to its low stop with the keyboard, and back to the middle. */
@@ -160,7 +160,7 @@ async function visit(t, { width = 390, height = 844 } = {}) {
   /** Puts the page on a flat with this question, without a press. */
   page.show = async (at, panel) => {
     await page.run((at, panel) => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), at, panel, card: null, notice: null, all: null, keep: { ...page.get().keep, later: true } })), at, panel);
-    await sleep(800);
+    await page.still(800);
   };
   return page;
 }
@@ -314,7 +314,7 @@ test("an added flat opens on Cost too, when no question was open", LIMIT, async 
   const page = await visit(t);
   if (!page) return;
   await page.run(PASTE, WARM);
-  await sleep(900);
+  await page.still(900);
   assert.deepEqual(open(await page.row()), ["money"]);
   assert.match(await panelShown(page) ?? "", /800 €/);
 });
@@ -327,13 +327,15 @@ test("the open question stays open at the next flat, at an added one and after A
     await page.first("kreuzberg");
     await page.ask(id);
     await page.flat("marzahn");
+    await sleep(900); // fixed: the assertion is that nothing happens
     assert.deepEqual(open(await page.row()), [id], id + " at the next flat");
     assert.ok(await panelShown(page), id + ": with its answer");
     await page.tapOn('#strip [data-action="list"]');
     await page.flat("karlshorst");
+    await sleep(900); // fixed: the assertion is that nothing happens
     assert.deepEqual(open(await page.row()), [id], id + " after All flats");
     await page.run(PASTE, WARM);
-    await sleep(900);
+    await sleep(900); // fixed: the assertion is that nothing happens
     assert.deepEqual(open(await page.row()), [id], id + " at a flat that was just added");
   }
 });
@@ -422,7 +424,7 @@ test("the ask button beside the capsule opens the question box with the keyboard
   assert.ok(await page.low(), "a capsule");
   const [ask] = await page.run(() => window.c.askButtons());
   for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x: ask.left + 36, y: ask.top + 36, button: "left", clickCount: 1 });
-  await sleep(900);
+  await page.still(900);
   assert.ok(await page.run(() => document.activeElement?.id === "q" && window.c.shown(document.activeElement)));
 });
 
@@ -442,9 +444,11 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
     await touch("touchStart", h.x, h.y);
     for (let i = 1; i <= 6; i++) { await touch("touchMove", h.x, h.y + ((to - h.y) * i) / 6); await sleep(20); if (i === 3) await mid?.(); }
     await touch("touchEnd");
-    await sleep(900);
+    await page.still(900);
   };
   const atMiddle = async (said) => assert.ok(Math.abs((await page.sheet()).top - middle.top) <= 3 && !(await page.capsule()), said + ": the middle");
+  // The keyboard was the last way of input (a flat opened with it): the finger that follows still draws no ring.
+  for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   for (const [way, what] of [["drag", "#grab"], ["flick again", "#capsule"]]) {
     await drag(843, what);
     assert.ok(await page.capsule(), way + ": the capsule");
@@ -462,6 +466,7 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
   assert.ok((await grab()).seen, "the handle is back");
   await page.low();
   await page.key("ArrowDown");
+  await sleep(900); // fixed: the assertion is that nothing happens
   assert.ok(await page.capsule(), "lower than the capsule there is nothing");
   assert.equal(await focused(), "capsule", "arrow down: the focus is on the capsule");
   assert.ok(await ring(), "arrow down: the focus ring is there");
@@ -472,7 +477,7 @@ test("the handle reaches the capsule and leaves it, by drag, by keys and by a ta
   await touch("touchStart", h.x, h.y);
   await sleep(40);
   await touch("touchEnd");
-  await sleep(900);
+  await page.still(900);
   await atMiddle("a tap on the capsule");
   assert.ok((await grab()).seen, "the handle is back");
 });
@@ -753,6 +758,7 @@ test("a flat that is out keeps its words at every question, let or not theirs, o
       }), knows);
       for (const panel of ["money", "night", "rooms", "rent"]) {
         await page.show("kreuzberg", panel);
+        await sleep(800); // fixed: the assertion is that nothing happens
         assert.match(await headline(page), words, width + " x " + height + " " + panel);
       }
     }
@@ -787,6 +793,7 @@ test("every question's panel, Rooms too, keeps a plain summary on a screen with 
     assert.ok(all.length >= 2, "premise: the headline and a line under it");
     for (const panel of [...IDS, "rent"]) {
       await page.show("marzahn", panel);
+      await sleep(800); // fixed: the assertion is that nothing happens
       assert.deepEqual(await lead(), all, width + " x " + height + " " + panel);
       assert.equal(await headline(page), low ? "" : all[0], width + " x " + height + " " + panel);
     }
@@ -817,6 +824,7 @@ test("the question pressed last stays open, also when an owner's panel was open 
     await page.ask(asked);
     await page.tapOn("#pages " + owner);
     await page.flat("kreuzberg");
+    await sleep(900); // fixed: the assertion is that nothing happens
     assert.deepEqual(open(await page.row()), [asked], asked + ", after " + owner);
   }
 });
@@ -841,6 +849,7 @@ test("an owner's panel, closed again, leaves the question that was open before i
   await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
   await page.tapOn('#pages .pan:not(#assistant) .x');
   await page.flat("marzahn");
+  await sleep(900); // fixed: the assertion is that nothing happens
   assert.deepEqual(open(await page.row()), ["night"]);
 });
 
@@ -873,6 +882,7 @@ test("real presses on the questions keep a warning headline whole and uncovered,
       await page.show(id, null);
       for (const panel of ["money", "night", "rooms"]) {
         await page.ask(panel);
+        await sleep(900); // fixed: the assertion is that nothing happens
         const seen = await page.run(SEEN), at = [width, height, name, panel].join(" ");
         assert.match(seen.words, words, at);
         // pressing the open question shuts it: then there is no panel to see
@@ -893,6 +903,7 @@ test("as today: a plain summary does not stick, and the row still comes to the t
     for (const [id, panel] of ["marzahn", "kreuzberg"].flatMap((id) => ["money", "night", "rooms"].map((panel) => [id, panel]))) {
       if (panel === "money") await page.show(id, null);
       await page.ask(panel);
+      await sleep(900); // fixed: the assertion is that nothing happens
       const seen = await page.run(SEEN), at = [width, height, id, panel].join(" ");
       assert.match(seen.words, /Sleep in the quiet/, at);
       assert.equal(seen.sticky, false, at);
@@ -916,12 +927,13 @@ test("a question to the assistant keeps the open question: the next flat shows i
   await page.flat("marzahn");
   const submit = () => page.run(() => { const box = document.querySelector("#q"); box.value = "Would my grandmother like living here, do you think?"; box.dispatchEvent(new Event("input", { bubbles: true })); box.form.requestSubmit(); });
   await submit();
-  await sleep(900);
+  await page.still(900);
   if (await page.run(() => document.querySelector("#assistant").hidden)) await submit(); // without a key the line about the model comes first
-  await sleep(900);
+  await page.still(900);
   assert.equal(await page.run(() => document.querySelector("#assistant").hidden), false, "premise: the question was asked");
   await page.flat("karlshorst");
   await page.flat("kreuzberg");
+  await sleep(900); // fixed: the assertion is that nothing happens
   assert.deepEqual(open(await page.row()), ["night"]);
 });
 
@@ -932,10 +944,10 @@ test("after a reload a kept flat opens on Cost, its button pressed and its answe
   const id = await page.run(ADDRESS);
   await page.show(id, "money");
   await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), keep: { on: true } })));
-  await sleep(500);
+  await sleep(500); // the kept flat is written to the store late
   await page.load();
   await page.run(TOOLS, IDS);
-  await sleep(1200);
+  await page.still(1200);
   assert.deepEqual(open(await page.row()), ["money"]);
   // A kept flat is its address alone, without a listing's rent: the panel is there, the rent check has nothing to check.
   assert.match((await panelShown(page)) ?? "", /Monthly cost/);
@@ -952,7 +964,7 @@ test("an assistant's answer does not hide a headline that warns or says what to 
     }), knows);
     await page.show("kreuzberg", null);
     await page.run(ANSWER, "Is there a lift?", null);
-    await sleep(600);
+    await sleep(600); // fixed: the assertion is that nothing happens
     assert.match(await headline(page), words);
     assert.ok(await headWhole(page), String(words) + ": nothing over it");
     assert.equal(await page.run(() => document.querySelector("#assistant").hidden), false, "premise: the answer shows");
@@ -1028,13 +1040,13 @@ test("a consent card's buttons are whole above the question box on a phone, its 
         await page.show(id, null);
         if (card === null) await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
         else await page.run(ANSWER, card, card);
-        await sleep(900);
+        await page.still(900);
         // At 320 karlshorst the long card (349 px) is taller than its room (344 px): it is read first, its buttons are scrolled to.
         if (at === "320 karlshorst 181") {
           assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card's title is read");
           assert.deepEqual(await page.run(OVER), [], at + ": printed over the card");
           await page.run(TO_END);
-          await sleep(400);
+          await sleep(400); // the scroll to the end comes late
           const buttons = await page.run(BUTTONS);
           assert.equal(buttons.length, 2, at + ": two buttons");
           for (const b of buttons) assert.ok(b.below <= 0 && b.hit, at + ": after scrolling " + JSON.stringify(b));
@@ -1082,13 +1094,13 @@ test("an assistant's card that arrives while the sheet is low raises it: both bu
         await page.low();
         assert.equal(await low(page), true, at + ": premise");
         await page.run(ARRIVE, question);
-        await sleep(900);
+        await page.still(900);
         assert.equal(await low(page), false, at + ": raised");
         // The one card here that is taller than its room is read first: its buttons are scrolled to.
         if (at === "320 karlshorst 181") {
           assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card's title is read");
           await page.run(TO_END);
-          await sleep(400);
+          await sleep(400); // the scroll to the end comes late
           for (const b of await page.run(BUTTONS)) assert.ok(b.below <= 0 && b.hit, at + ": after scrolling " + JSON.stringify(b));
         } else await whole(page, at);
         assert.equal(await asks(page), false, at + ": no ask button");
@@ -1111,15 +1123,17 @@ test("while a consent card waits there is no ask button and no low stop; both co
         await page.show(id, null);
         if (!(await page.run((s) => Boolean(document.querySelector(s)), ask))) await page.tapOn('#pages [data-action="offer"][data-id="' + fact + '"]');
         await page.tapOn(ask);
-        await sleep(900);
+        await page.still(900);
         await whole(page, at);
         assert.equal(await asks(page), false, at + ": no ask button");
         for (let i = 0; i < 2; i += 1) {
           await page.run(() => { window.c.$("#grab").focus(); });
           await page.key("ArrowDown");
+          await sleep(900); // fixed: the assertion is that nothing happens
         }
         assert.equal(await low(page), false, at + ": never low");
         await page.tapOn('#pages [data-action="decline"]');
+        await sleep(900); // fixed: the assertion is that nothing happens
         assert.equal(await asks(page), height < 600, at + ": the ask button is back on a low screen");
         await page.low();
         assert.equal(await low(page), true, at + ": and the low stop");
@@ -1154,12 +1168,12 @@ test("a consent card that arrives while the focus is on the body rests at its ti
       await page.run(() => document.activeElement?.blur());
       await page.run(ARRIVE, card);
     }
-    await sleep(900);
+    await page.still(900);
     if (!tall) { await whole(page, at); continue; }
     // A card taller than its room is read first: it stands at its title, and its buttons are scrolled to.
     assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card's title is read");
     await page.run(TO_END);
-    await sleep(400);
+    await sleep(400); // the scroll to the end comes late
     for (const b of await page.run(BUTTONS)) assert.ok(b.below <= 0 && b.hit, at + ": after scrolling " + JSON.stringify(b));
   }
 });
@@ -1196,14 +1210,14 @@ test("the exact sentence of an assistant's card is never under its buttons: they
       const wheel = how === "after his own wheel";
       if (wheel) {
         await page.run(BEGIN, question);
-        await sleep(600);
+        await page.still(600);
         const [x, y] = await page.run(() => { const r = window.c.$("#pages .page").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
         await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: 60 });
-        await sleep(400);
+        await sleep(400); // the page hears the wheel late
         assert.equal(await page.run(() => import("/js/ui/assistant.js").then(({ AssistantMount }) => Boolean(AssistantMount.answers.running?.his))), true, at + ": premise: the page is his");
       }
       await page.run(ARRIVE, question, wheel);
-      await sleep(900);
+      await sleep(900); // fixed: the assertion is that nothing happens
       if (how === "drawn down to the middle") {
         await page.run(() => { window.c.$("#grab").focus(); });
         await page.key("ArrowDown");
@@ -1216,7 +1230,7 @@ test("the exact sentence of an assistant's card is never under its buttons: they
       const below = (await page.run(BUTTONS)).some((b) => !b.hit);
       if (below || (!rest.fits && how === "as it arrives")) assert.equal(rest.fade, true, at + ": the foot's fade says there is more");
       await page.run(TO_END);
-      await sleep(400);
+      await sleep(400); // the scroll to the end and the fade come late
       assert.equal((await page.run(RESTS)).fade, false, at + ": no fade at the end");
       const buttons = await page.run(BUTTONS);
       assert.equal(buttons.length, 2, at + ": two buttons");
@@ -1237,7 +1251,7 @@ test("a consent card's sheet that was drawn down to the middle stays there at a 
   await page.key("ArrowDown");
   assert.equal(await short(), true, "premise: drawn down");
   await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get() })));
-  await sleep(900);
+  await sleep(900); // fixed: the assertion is that nothing happens
   assert.equal(await short(), true);
 });
 
@@ -1297,7 +1311,7 @@ test("a low sheet is raised by a new consent card on the same panel", LIMIT, asy
   await page.low();
   assert.equal(await low(page), true, "premise");
   await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), card: window.saved.card })));
-  await sleep(900);
+  await page.still(900);
   assert.equal(await low(page), false);
   await whole(page, "the card is seen");
 });

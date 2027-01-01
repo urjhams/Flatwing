@@ -44,6 +44,7 @@ body #sheet.low{height:var(--low);background:none;border:0;box-shadow:none;-webk
 #sheet.low>:is(#strip,#pages,#dock){visibility:hidden;pointer-events:none}
 #sheet.low>#grab{display:none} /* no bar, no target, no focus: the capsule raises the sheet */
 #sheet.low>#capsule{position:absolute;left:12px;right:92px;bottom:var(--gap);height:72px;border-radius:var(--r-pill);display:flex;align-items:center;gap:var(--s3);padding:0 16px;text-align:left;background:#fff;box-shadow:0 8px 24px rgba(8,14,40,.28);touch-action:none} /* a drag up that starts on it is the sheet's */
+#sheet.low>#capsule[data-quiet]{outline:0} /* the focus came by a finger or a mouse (sheet.js) */
 body.night #sheet.low>#capsule{background:#1b2554}
 /* over the rules of a low screen, which hide the button while the box shows itself */
 #sheet.low>#askround{display:grid!important;place-items:center;position:absolute;right:12px;bottom:var(--gap);width:72px;height:72px;border-radius:var(--r-pill);background:#111318;color:#fff;box-shadow:0 8px 24px rgba(8,14,40,.28)}

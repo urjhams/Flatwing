@@ -253,7 +253,7 @@ for (const [width, height] of SIZES) atSize(width === 320, () => {
       await page.send("Emulation.setTouchEmulationEnabled", { enabled: width < 860 });
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
       await page.load();
-      await sleep(500);
+      await page.still(500);
       const id = state.added ? await page.run(ADD, state.bare ? null : LISTING, Boolean(state.plan)) : state.id ?? "kreuzberg";
       const faults = [];
       for (const panel of PANELS) {
@@ -266,13 +266,13 @@ for (const [width, height] of SIZES) atSize(width === 320, () => {
         if (width < 860) {
           await page.run(() => document.querySelector("#grab").focus());
           for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
-          await sleep(500);
+          await page.still(500);
         }
         // "night" is the light button pressed: the sky behind the glass is dark. The other states stay as the question opens them.
         const dark = () => page.run(() => document.querySelector('meta[name="theme-color"]').content === "#050a1f");
         if (state.night && !(await dark())) {
           await page.run(() => document.querySelector('[data-action="sky"]').click());
-          await sleep(500);
+          await page.still(500);
         }
         if (state.night) assert.ok(await dark(), panel + ": the sky is at night");
         for (const fault of await page.run(AUDIT)) faults.push(panel + ": " + fault);
@@ -306,17 +306,17 @@ function outside(title, where, set) {
       await page.send("Emulation.setTouchEmulationEnabled", { enabled: width < 860 });
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
       await page.load();
-      await sleep(500);
+      await page.still(500);
       if (where === "#land") await page.run(() => document.querySelectorAll("#land details").forEach((d) => { d.open = d.id === "more"; }));
       if (set) {
         await page.run(set, await page.run(ADD, LISTING, false));
-        await sleep(600);
+        await page.still(600);
       }
       // the sheet at its full height, so that the whole page can be pressed
       if (width < 860 && set) {
         await page.run(() => document.querySelector("#grab").focus());
         for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
-        await sleep(500);
+        await page.still(500);
       }
       const faults = await page.run(AUDIT, where);
       assert.deepEqual(page.errors, [], "no script errors");
@@ -373,9 +373,9 @@ for (const [width, height] of [[1280, 800], [820, 1180]]) {
     await page.send("Emulation.setTouchEmulationEnabled", { enabled: width < 860 });
     await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
     await page.load();
-    await sleep(500);
+    await page.still(500);
     await page.run(CONSENT, "rent");
-    await sleep(600);
+    await page.still(600);
     assert.equal(await page.run(() => Boolean(document.querySelector("#pages .pan .big.a") && document.querySelector('[data-d="allow"]')?.checkVisibility())), true, "the panel's main button and Allow are both there");
     const faults = await page.run(AUDIT, OPEN);
     assert.deepEqual(page.errors, [], "no script errors");
@@ -393,9 +393,9 @@ for (const [width, height, line] of [[320, 568, "Kaltmiete: 1085,50 €"], [390,
     t.after(() => page.close());
     await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
     await page.load();
-    await sleep(500);
+    await page.still(500);
     await page.run(SHOW, await page.run(ADD, LISTING.replace("Kaltmiete: 900 €", line), false), "offer");
-    await sleep(600);
+    await page.still(600);
     const read = await page.run(() => [...document.querySelectorAll("#pages .size .read")].map((e) => {
       e.scrollIntoView({ block: "center", behavior: "instant" });
       const r = e.getBoundingClientRect();
@@ -415,7 +415,7 @@ test("390 x 844, Really on offer? on Karlshorst, the sheet full: the map's label
   await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await page.load();
-  await sleep(500);
+  await page.still(500);
   await page.run(SHOW, "karlshorst", "offer");
   await sleep(400);
   await page.run(() => document.querySelector("#grab").focus());
@@ -441,9 +441,9 @@ test("1280 x 800, Night noise, the second wall card pressed: each dB has the col
   t.after(() => page.close());
   await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await page.load();
-  await sleep(500);
+  await page.still(500);
   await page.run(SHOW, "kreuzberg", "night");
-  await sleep(600);
+  await page.still(600);
   const seen = await page.run(async () => {
     const cards = document.querySelectorAll("#pages .pan .side .wall button"), off = [];
     cards[1].click();
