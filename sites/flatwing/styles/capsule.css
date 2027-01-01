@@ -74,8 +74,8 @@ body.night .pan:has([data-action$="send"]),body.night #ask-card{background:#1119
 .house.fits{background:#1f8a55}
 .read::first-letter{text-transform:uppercase}
 /* the card that asks an owner (BH-325): who is asked in small words, and the request in its box */
-#ask-card :is(.who,.site){margin:0;font-size:15px;color:var(--ink2)}
-#ask-card .site{margin-bottom:8px}
+p.who:not([data-who]),p.site{margin:0;font-size:15px;font-weight:400;color:var(--ink2)}
+p.who:not([data-who])::before{content:none}
 #ask-card .sent p{margin:0;font-weight:600}
 #ask-card .sent p:first-child{font-weight:400;font-size:15px;color:var(--ink2)}
 

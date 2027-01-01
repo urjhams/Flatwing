@@ -17,7 +17,7 @@ export function consentCardView({ to, sends }) {
   const title = guide ? `Ask the ${to.name}?` : sends.claim ? "Ask the owner which is right?" : "Ask the owner's agent?";
   // BH-325: who is asked. Ankommen is no owner and keeps its one line.
   const who = guide ? `<p class="who">${esc(to.name)} · ${esc(to.domain)}</p>`
-    : `<p class="who">${esc(to.name)}, the owner. Its own agent answers.</p><p class="site">${esc(to.domain)}${line?.demo ? ", a demo company" : ""}</p>`;
+    : `<div><p class="who">${esc(to.name)}, the owner. Its own agent answers.</p><p class="site">${esc(to.domain)}${line?.demo ? ", a demo company" : ""}</p></div>`;
   const details = line ? [new URL(line.page).host, line.checked_by, day(line.date)] : [];
   return `<h3>${esc(title)}</h3>${who}<div class="sent out">${Object.entries(sends).filter(([key]) => key !== "domain").flatMap(lines).filter(Boolean).map((one) => `<p>${esc(one)}</p>`).join("")}</div><p class="exact">Exactly this is sent.</p><button type="button" class="big a" data-action="consent-yes">Send it</button><button type="button" class="big q" data-action="consent-no">Do not send</button><details><summary>Details</summary><p>${details.map(esc).join(", ")}</p></details>`;
 }

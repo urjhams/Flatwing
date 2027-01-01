@@ -34,7 +34,7 @@ function houses(flat, { kind, quote }, done) {
   const fits = ({ from, to }) => year >= (from ?? -Infinity) && year <= (to ?? Infinity);
   const all = counts.reduce((sum, one) => sum + one.houses, 0), green = counts.filter(fits).reduce((sum, one) => sum + one.houses, 0);
   const row = counts.map((one) => `<i class="house${fits(one) ? " fits" : ""}"></i>`.repeat(one.houses)).join("");
-  return `<div class="houses" aria-hidden="true">${row}</div><p class="src">${green} of the ${all} houses in this block fit: ${esc(ages.source)}, ${day(ages.date)}.</p>`;
+  return `<div class="houses" aria-hidden="true">${row}</div><p class="src">${green} of the ${all} houses in this block fit: ${esc(ages.source.replace(/,?\s*https?:\/\/[^\s,]+/g, ""))}, ${day(ages.date)}.</p>`;
 }
 
 const FITS = { "the listing": "The data fits the listing.", "the owner": "The data fits the owner.", neither: "The data fits neither.", "not known": "The data does not say which one is right." };
