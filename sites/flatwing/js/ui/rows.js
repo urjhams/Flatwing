@@ -123,7 +123,7 @@ export const removeRow = (state, rowId) => ({ ...state, rows: state.rows.filter(
  */
 export async function search(state, { streets, checkUnit, read } = {}) {
   let next = state, flying = null, sample = false;
-  const kept = [], opened = [];
+  const kept = [];
   for (const { ask, about, ...row } of state.rows ?? []) {
     if (row.sample || row.owner) { // an existing sample flat: no new flat
       const { id = row.sample, line } = row.owner ? await confirmed(state, row, checkUnit) : {};
@@ -132,7 +132,6 @@ export async function search(state, { streets, checkUnit, read } = {}) {
         continue;
       }
       flying ??= id;
-      opened.push(id);
       sample = true;
       continue;
     }
@@ -143,7 +142,6 @@ export async function search(state, { streets, checkUnit, read } = {}) {
       continue;
     }
     flying ??= id;
-    opened.push(id);
     // the floor plan picture of its file, for the Rooms step of this flat (BH-256)
     next = row.plan ? { ...after, filePlans: { ...after.filePlans, [id]: row.plan } } : after;
   }
@@ -152,12 +150,8 @@ export async function search(state, { streets, checkUnit, read } = {}) {
   if (sample && next.flats.some((f) => f.aside)) next = open(next, "samples");
   const { text } = next.flats.find((f) => f.id === flying);
   const bare = !text;
-  // F1 starts by itself while the camera flies, for every flat of this Search (BH-323: a sample that is not flown to
-  // has its claims too). Nothing is waited for: gotClaims puts each answer on its flat.
-  for (const one of opened) {
-    const listing = next.flats.find((f) => f.id === one)?.text;
-    if (listing) read?.(listing, one);
-  }
+  // F1 starts by itself while the camera flies. Nothing is waited for: gotClaims puts the answer on the flat.
+  if (text) read?.(text, flying);
   return { ...next, rows: kept, flying, at: null, panel: null, notice: null, waiting: bare ? flying : null };
 }
 

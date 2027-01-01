@@ -60,8 +60,6 @@ export async function realLanes(calls, used = models()) {
     whichFits: fits.whichFits,
     tooEarly: (text, options) => early.tooEarly(text, { ...options, ...(options?.model ? { model: earlyModel } : {}) }),
     rentMarks: rent.rentMarks,
-    ...(({ papersFor, signsState }) => ({ papersFor, signsState }))(await real("tasks/register")),
-    papersFor: (await real("tasks/register")).papersFor,
     askPeer: async (line, name, args) => {
       calls.push({ kind: line.kind, domain: line.domain, page: line.page, args: structuredClone(args) });
       return line.kind === "guide" ? structuredClone(EXPECTED.ankommen_tool_recorded.answer) : lindenhof({ ...args });
