@@ -154,6 +154,9 @@ test("BH-354 the flat page stands in his order", () => {
     assert.doesNotMatch(bare, /id="listing-says"/);
     order(bare, [/<nav class="tabs"/, /<h2\b/, ...rest]);
   }
+  const [lead, head] = /<div class="lead"><h2>([^<]*)<\/h2>[^]*?<\/div>/.exec(flatView(open(createState(), "kreuzberg"))) ?? [];
+  assert.doesNotMatch(head, /official range/, "the headline is one short line (D-034)");
+  assert.match(lead, /above the official range/, "the rest stands below it");
 });
 
 test("BH-355 What the listing says shows the claims to look at first and folds the ones that fit", async () => {
