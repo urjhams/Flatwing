@@ -43,8 +43,8 @@ export const ROWS = [
 
 export const THINGS = ROWS.map((row) => row.thing);
 
-export function mayAsk(stage, thing) {
-  const row = ROWS.find((r) => r.thing === thing);
+export function mayAsk(stage, thing, rows = ROWS) {
+  const row = rows.find((r) => r.thing === thing);
   if (!row || row.class === "not covered") return { answer: "not covered" };
   const { from, condition, file, page } = row;
   let answer = row.class;
