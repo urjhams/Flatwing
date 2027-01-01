@@ -728,6 +728,8 @@ test("a rent above the official range is still said on the screen while Cost is 
 
 /* ---------- the checker's findings, repair round 1 ---------- */
 
+/** "Ask the owner" under "Can I register here?": it opens the owner's card (BH-314, BH-325). */
+const OWNER_CARD = '#pages [data-action="register-owner"]';
 /** Is the flat's headline there to be read on the screen? */
 const headline = (page) => page.run(() => { const h = window.c.$("#pages .lead h2"); return h && window.c.shown(h) ? h.textContent : ""; });
 
@@ -736,11 +738,10 @@ test("a flat the owner says is let shows those words when it opens, after the re
   const page = await visit(t, { width: 375, height: 812 });
   if (!page) return;
   await page.first("kreuzberg");
-  await page.tapOn('#pages [data-action="offer"][data-id="genuine"]');
-  await page.tapOn('#pages [data-action="ask"][data-id="genuine"]');
-  await page.run(() => { const box = window.c.$("#reply"), fold = box.closest("details"); if (fold) fold.open = true; box.value = "2"; });
+  // the reply field stands on the flat's page (BH-326), and what was read is ticked off by his yes (picture 18)
+  await page.run(() => { const box = window.c.$("#reply"), fold = box.closest("details"); if (fold) fold.open = true; box.value = "Nein, leider schon vergeben"; });
   await page.tapOn('#pages [data-action="read"]');
-  await page.tapOn('#pages .heard .a');
+  await page.tapOn('#pages [data-action="confirm"][data-id="reply"]');
   await page.flat("marzahn");
   await page.flat("kreuzberg");
   assert.match(await headline(page), /Already taken\. Leave this one\./);
@@ -806,16 +807,17 @@ test("after the company card, Do not send and Send it leave the line that says w
     const page = await visit(t);
     if (!page) return;
     await page.show("kreuzberg", null);
-    await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
-    await page.press('#pages [data-action="' + answer + '"]', { wait: 100 });
-    const seen = await page.run(() => [...document.querySelectorAll("#pages .pan :is(.asking, [role=status])")].filter((e) => window.view.inside(window.view.line(e))).map((e) => e.textContent).join(" "));
+    await page.tapOn(OWNER_CARD);
+    await page.press('#pages [data-action="consent-' + (answer === "send" ? "yes" : "no") + '"]', { wait: 100 });
+    const seen = await page.run(() => [...document.querySelectorAll("#pages :is(.asking, [role=status]), #isle.on")].filter((e) => e.id === "isle" || window.view.inside(window.view.line(e))).map((e) => e.textContent).join(" ")); // the pill at the top is on the screen too
     assert.match(seen, line, answer);
   }
 });
 
 // BH-089
 test("the question pressed last stays open, also when an owner's panel was open at the change of flat", LIMIT, async (t) => {
-  for (const [before, asked, owner] of [["sun", "safety", '[data-action="ask"][data-id="side"]'], [null, "night", '[data-action="offer"][data-id="genuine"]'], ["night", "rooms", '[data-action="ask"][data-id="pets"]']]) {
+  // one owner's panel is left on a flat's page: "Really on offer?" (the offered questions open the owner's card, BH-325, BH-326)
+  for (const [before, asked, owner] of [["sun", "safety", '[data-action="offer"][data-id="genuine"]'], [null, "night", '[data-action="offer"][data-id="genuine"]'], ["night", "rooms", '[data-action="offer"][data-id="genuine"]']]) {
     const page = await visit(t);
     if (!page) return;
     await page.first("kreuzberg");
@@ -846,7 +848,7 @@ test("an owner's panel, closed again, leaves the question that was open before i
   if (!page) return;
   await page.first("kreuzberg");
   await page.ask("night");
-  await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
+  await page.tapOn('#pages [data-action="offer"][data-id="genuine"]');
   await page.tapOn('#pages .pan:not(#assistant) .x');
   await page.flat("marzahn");
   await sleep(900); // fixed: the assertion is that nothing happens
@@ -986,7 +988,7 @@ const ANSWER = (question, card) => import("/js/ui/assistant.js").then(({ Assista
 const LONG = "About flat WS-101: I have two kids, a cargo bicycle and a small old dog that does not like stairs. Would this place work for us, and is there a room to keep the bicycle in at night?";
 
 /** The buttons of the consent card: whole in the page above the question box, and nothing over them. */
-const BUTTONS = () => [...document.querySelectorAll('#pages [data-action="send"], #pages [data-action="decline"], #pages .ns-consent-actions button')]
+const BUTTONS = () => [...document.querySelectorAll('#pages [data-action="send"], #pages [data-action="decline"], #ask-card [data-action^="consent-"], #pages .ns-consent-actions button')]
   .filter((b) => b.getClientRects().length).map((b) => {
     const r = b.getBoundingClientRect(), foot = b.closest(".page").getBoundingClientRect().bottom, dock = document.querySelector("#dock");
     // Where the page's foot fades out, over its last 44 px (page.css, .page.more), a button does not rest in it.
@@ -1007,14 +1009,14 @@ const whole = async (page, at) => {
 };
 /** The card's title: not scrolled out above its page, and nothing over its first and its last line. */
 const TITLE = () => {
-  let title = document.querySelector("#pages .ns-consent-title");
+  let title = document.querySelector("#pages .ns-consent-title") ?? document.querySelector("#ask-card h3");
   if (!title) for (title = document.querySelector('#pages [data-action="send"]').previousElementSibling; !(title.firstElementChild?.tagName === "B" && title.textContent.trim().endsWith("?")); ) title = title.previousElementSibling;
   const r = title.getBoundingClientRect(), view = title.closest(".page").getBoundingClientRect();
   return { above: Math.max(0, Math.round(view.top - r.top)), hit: [r.top + 4, r.bottom - 4].every((y) => title.contains(document.elementFromPoint(r.left + 8, y))) };
 };
 /** What is hit instead of the card, on a grid over the part of it that its page shows: the headline, the ask button, the box. */
 const OVER = () => {
-  let card = document.querySelector('#pages .ns-consent'), from = card;
+  let card = document.querySelector('#pages .ns-consent') ?? document.querySelector('#ask-card'), from = card;
   if (!card) { // the page's card is the end of its panel: from its "Ask ...?" line on, what is above it has been read
     const send = document.querySelector('#pages [data-action="send"]');
     card = send.closest(".pan");
@@ -1038,7 +1040,7 @@ test("a consent card's buttons are whole above the question box on a phone, its 
         if (!page) return;
         const at = [width, id, card === null ? "the page's card" : card.length].join(" ");
         await page.show(id, null);
-        if (card === null) await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
+        if (card === null) await page.tapOn(OWNER_CARD);
         else await page.run(ANSWER, card, card);
         await page.still(900);
         // At 320 karlshorst the long card (349 px) is taller than its room (344 px): it is read first, its buttons are scrolled to.
@@ -1051,11 +1053,11 @@ test("a consent card's buttons are whole above the question box on a phone, its 
           assert.equal(buttons.length, 2, at + ": two buttons");
           for (const b of buttons) assert.ok(b.below <= 0 && b.hit, at + ": after scrolling " + JSON.stringify(b));
         } else await whole(page, at);
-        const ground = await page.run(() => getComputedStyle(document.querySelector('#pages .ns-consent') ?? document.querySelector('#pages .pan:has([data-action="send"])')).backgroundColor);
+        const ground = await page.run(() => getComputedStyle(document.querySelector('#pages .ns-consent') ?? document.querySelector('#ask-card')).backgroundColor);
         assert.match(ground, /^rgb\(/, at + ": opaque " + ground);
         if (id === "karlshorst") assert.ok(await headWhole(page), at + ": the headline");
         if (card !== null) continue;
-        await page.tapOn('#pages [data-action="decline"]');
+        await page.tapOn('#pages [data-action="consent-no"]');
         assert.equal(await page.run(() => window.c.$("#sheet").classList.contains("carded")), false, at + ": the card is gone, the sheet is down");
       }
     }
@@ -1116,12 +1118,11 @@ test("an assistant's card that arrives while the sheet is low raises it: both bu
 test("while a consent card waits there is no ask button and no low stop; both come back with its answer", LIMIT, async (t) => {
   for (const [width, height] of [[390, 844], [320, 568]]) {
     for (const id of ["kreuzberg", "karlshorst"]) {
-      for (const fact of ["genuine", "pets"]) {
+      for (const fact of ["register-owner"]) { // the one card a sample's page opens without a listing of its own (BH-325)
         const page = await visit(t, { width, height });
         if (!page) return;
-        const at = [width, id, fact].join(" "), ask = '#pages [data-action="ask"][data-id="' + fact + '"]';
+        const at = [width, id, fact].join(" "), ask = '#pages [data-action="' + fact + '"]';
         await page.show(id, null);
-        if (!(await page.run((s) => Boolean(document.querySelector(s)), ask))) await page.tapOn('#pages [data-action="offer"][data-id="' + fact + '"]');
         await page.tapOn(ask);
         await page.still(900);
         await whole(page, at);
@@ -1132,7 +1133,7 @@ test("while a consent card waits there is no ask button and no low stop; both co
           await sleep(900); // fixed: the assertion is that nothing happens
         }
         assert.equal(await low(page), false, at + ": never low");
-        await page.tapOn('#pages [data-action="decline"]');
+        await page.tapOn('#pages [data-action="consent-no"]');
         await sleep(900); // fixed: the assertion is that nothing happens
         assert.equal(await asks(page), height < 600, at + ": the ask button is back on a low screen");
         await page.low();
@@ -1160,10 +1161,8 @@ test("a consent card that arrives while the focus is on the body rests at its ti
       await page.key("ArrowUp");
       assert.equal(await page.run(() => window.c.$("#sheet").classList.contains("tall")), true, at + ": premise");
     }
-    const ask = '#pages [data-action="ask"][data-id="genuine"]';
     if (card === null) {
-      if (!(await page.run((s) => Boolean(document.querySelector(s)), ask))) await page.tapOn('#pages [data-action="offer"][data-id="genuine"]');
-      await page.tapOn(ask);
+      await page.tapOn(OWNER_CARD);
     } else {
       await page.run(() => document.activeElement?.blur());
       await page.run(ARRIVE, card);
@@ -1244,7 +1243,7 @@ test("a consent card's sheet that was drawn down to the middle stays there at a 
   const page = await visit(t, { width: 320, height: 568 });
   if (!page) return;
   await page.show("kreuzberg", null);
-  await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
+  await page.tapOn(OWNER_CARD);
   const short = () => page.run(() => window.c.$("#sheet").classList.contains("short"));
   assert.equal(await page.run(() => window.c.$("#sheet").classList.contains("carded")), true, "premise: full for the card");
   await page.run(() => { window.c.$("#grab").focus(); });
@@ -1306,11 +1305,11 @@ test("a low sheet is raised by a new consent card on the same panel", LIMIT, asy
   const page = await visit(t);
   if (!page) return;
   await page.show("kreuzberg", null);
-  await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
-  await page.run(() => import("/agents/page_link.js").then(({ page }) => { window.saved = page.get(); page.update({ ...window.saved, card: null }); }));
+  await page.tapOn(OWNER_CARD);
+  await page.run(() => import("/agents/page_link.js").then(({ page }) => { window.saved = page.get(); page.update({ ...window.saved, consent: null }); }));
   await page.low();
   assert.equal(await low(page), true, "premise");
-  await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), card: window.saved.card })));
+  await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), consent: window.saved.consent })));
   await page.still(900);
   assert.equal(await low(page), false);
   await whole(page, "the card is seen");
