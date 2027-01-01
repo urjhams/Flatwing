@@ -132,7 +132,8 @@ function asked(state) {
     // A picture without an address belongs to the one flat there is. Beside two it belongs to neither by itself.
     if (!other && picturesOnly(row) && flats.length === 1 && may(row, flats[0])) [other, says] = [flats[0], `Is this the plan of ${flats[0].address}?`];
     if (other) {
-      rows[i] = { ...row, same: { with: other.id, says } };
+      // While "Is this the plan of ...?" stands, the row says only that question.
+      rows[i] = { ...row, same: { with: other.id, says, only: picturesOnly(row) } };
       break;
     }
   }

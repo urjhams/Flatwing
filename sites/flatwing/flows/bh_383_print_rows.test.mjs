@@ -153,6 +153,8 @@ test('BH-389 a plan picture without an address, beside one flat, asks "Is this t
   const [ask] = asking(state, "Is this the plan of " + ADDRESS + "?");
   assert.ok(ask, state.rows.map((row) => row.line).join(" / "));
   assert.deepEqual(offered(ask).slice(-2), ["Yes", "No"]);
+  assert.doesNotMatch(said(ask), /could not read|needs a look/i, "while the question stands, the row says only the question");
+  assert.match(said(rows.sameFlat(state, ask.id, false).rows[1]), /could not read an address/, "after No the row says why again");
   const one = rows.sameFlat(state, ask.id, true);
   assert.equal(one.rows.length, 1);
   assert.deepEqual([one.rows[0].address, one.rows[0].plan], [ADDRESS, drawn], "the flat of the print with the plan of the picture");

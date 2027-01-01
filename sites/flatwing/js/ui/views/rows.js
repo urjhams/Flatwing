@@ -29,4 +29,4 @@ const card = (row) => (row.ask ? `<p><b>Ask ${esc(row.owner.name)}?</b></p><p cl
 // "Are these the same flat?" (BH-389)
 const same = (row) => (row.same ? `<span class="picks"><span>${esc(row.same.says)}</span>${pick(row, "same", ` data-yes="1"`, "Yes")}${pick(row, "same", ` data-yes="0"`, "No")}</span>` : "");
 
-export const rowView = (row) => `<div class="row" data-row="${row.id}"><p><b>${esc(row.label)}</b><span class="found">${esc(row.line)}</span>${box(row)}${picks(row)}${same(row)}</p><button type="button" class="ib" data-action="remove-row" data-id="${row.id}" aria-label="Remove ${esc(row.label)}">${icon("no")}</button></div>${card(row)}`;
+export const rowView = (row) => `<div class="row" data-row="${row.id}"><p><b>${esc(row.label)}</b>${row.same?.only ? "" : `<span class="found">${esc(row.line)}</span>${box(row)}`}${picks(row)}${same(row)}</p><button type="button" class="ib" data-action="remove-row" data-id="${row.id}" aria-label="Remove ${esc(row.label)}">${icon("no")}</button></div>${card(row)}`;
