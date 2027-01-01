@@ -12,7 +12,7 @@ const push = (state, row) => {
 
 /** What one line says about a pasted text, and whether Search can open it. Read as today, on an empty page. */
 function read(text) {
-  const link = readLink(text.split(/\s/)[0]);
+  const link = readLink(text); // the whole text only: a listing that starts with a link is a listing (BH-270)
   if (link?.kind === "portal") return { line: link.sentence, opens: false };
   const dry = addText(createState(), text);
   const flat = dry.flats.find((f) => !f.sample);

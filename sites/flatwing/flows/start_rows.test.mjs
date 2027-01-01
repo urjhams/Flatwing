@@ -15,3 +15,8 @@ test("the register refuses the second bare address first: the first still opens 
   const match = { id: "a1", label: "Karl-Marx-Allee 90, 10243 Friedrichshain", district: "Friedrichshain", area: "025001", at: [394000, 5819000], lonLat: [13.44, 52.52] };
   assert.equal(found(refused, flown.flying, [match]).at, flown.flying);
 });
+
+test("a listing that starts with a portal link is a listing, not the portal's row (BH-270)", () => {
+  const [row] = add(`${PORTAL_LINK}\n${LISTING}`).rows;
+  assert.equal(row.opens, true, row.line);
+});
