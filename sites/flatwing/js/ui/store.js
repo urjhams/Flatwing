@@ -652,7 +652,7 @@ export function found(state, flatId, answered) {
   const why = again ? `The city's register does not know this address with the postcode ${plz}. Check the street and the number, or try it without the postcode.` : plz ? NO_POSTCODE : NO_ADDRESS;
   const missed = flat.query && missedIn(flat.query, flat.query.replace(/, 1\d{4}$/, ""), { floor: flat.fix?.floor, place: flat.district ?? plz });
   // Without the postcode, a typed district still counts.
-  return looked(state, { ...without(state, flatId), waiting: null, notice: refusal(read, why), retry: again ? [retry, flat.district].filter(Boolean).join(", ") : null, missed: missed || null });
+  return looked(state, { ...without(state, flatId), ...(state.waiting === flatId && { waiting: null }), notice: refusal(read, why), retry: again ? [retry, flat.district].filter(Boolean).join(", ") : null, missed: missed || null });
 }
 
 /**

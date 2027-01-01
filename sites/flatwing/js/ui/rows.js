@@ -13,9 +13,8 @@ const push = (state, row) => {
 
 /** What one line says about a pasted text, and whether Search can open it. Read as today, on an empty page. */
 function read(text, lines) {
-  const own = readLink(text, lines); // the whole text only: a link inside a listing does not make it a link (BH-040)
-  if (own?.kind === "owner") return { line: "This owner has an agent. I can ask it.", opens: true, owner: own.line, ref: own.ref };
-  const link = readLink(text.split(/\s/)[0]);
+  const link = readLink(text, lines); // the whole text only: a listing that holds or starts with a link is a listing (BH-040, BH-270)
+  if (link?.kind === "owner") return { line: "This owner has an agent. I can ask it.", opens: true, owner: link.line, ref: link.ref };
   if (link?.kind === "portal") return { line: link.sentence, opens: false };
   const dry = addText(createState(), text);
   const flat = dry.flats.find((f) => !f.sample);

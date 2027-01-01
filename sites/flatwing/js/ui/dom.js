@@ -1880,8 +1880,13 @@ async function fly(checkUnit) {
   if (!next.flying) return update(next); // the row's line says what to do
   // A bare address opens when the register has answered; a listing opens now. "See this flat" comes with F1 (BH-280).
   awaited = next.waiting;
+  const had = state.flats.find((f) => f.id === next.flying)?.text;
   update(next.waiting ? next : open(next, next.flying));
-  if (!next.waiting) showHeadline();
+  if (next.waiting) return;
+  showHeadline();
+  // BH-032: as in add(), the code of the listing that opens brings its card.
+  const now = openFlat().text ?? "", code = now !== had && cardCode(now);
+  if (code) openLadder("genuine", code);
 }
 // An owner's link is known only with the checked list, which is read when a link with a flat number asks for it.
 const OWNER_LINK = /[?&]flat=/;
