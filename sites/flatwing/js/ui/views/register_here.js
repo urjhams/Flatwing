@@ -15,7 +15,7 @@ export function signsWords(signs, rule) {
 export function registerEntryView(flat, state) {
   const signs = signsState(flat.signs), now = state?.register?.flat === flat.id ? state.register : null;
   const asks = !flat.silent && !flat.signs && ownerOf(flat);
-  return `<div id="register-here"><h4>Can I register here?</h4><p>${REGISTER_STEP_1}</p>${signsWords(signs, flat.signs?.rule)}${asks ? `<button class="big" data-action="register-owner">Ask the owner</button>` : ""}<button class="big" data-action="register-papers">What papers do I need?</button>${now ? step2(now, signs) : ""}</div>`;
+  return `<div id="register-here"><h4>Can I register here?</h4><p>${REGISTER_STEP_1}</p>${signsWords(signs, flat.signs?.rule)}${flat.silent ? `<p class="say" role="status">${esc(flat.silent.by)} did not answer.</p>` : ""}${asks ? `<button class="big" data-action="register-owner">Ask the owner</button>` : ""}<button class="big" data-action="register-papers">What papers do I need?</button>${now ? step2(now, signs) : ""}</div>`;
 }
 
 const step2 = (now, signs) => `${GROUPS.map(({ value, label }) => `<button class="big" data-action="register-group" data-id="${value}">${label}</button>`).join("")}<label for="move-in">Move-in date (optional)</label><input id="move-in" type="date"${now.moveIn ? ` value="${esc(now.moveIn)}"` : ""}><p class="src">Only your citizenship group goes to the Ankommen guide, a site by another team.</p>${now.said ? `<p class="say" role="status">${esc(now.said)}</p>` : ""}${now.result ? checklistView({ ...now.result, fromOwner: { ...now.result.fromOwner, signs } }) : ""}${now.guide ? guideAnswerView(now.guide) : ""}`;
