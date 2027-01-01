@@ -85,6 +85,11 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
       listeners.click({ target: { closest: () => ({ dataset: { action, ...(id && { id }) } }) } });
       await soon();
     },
+    /** Search alone: without "See this flat". */
+    async search() {
+      await listeners.submit({ preventDefault() {} });
+      await soon();
+    },
     async submit() {
       await seeing(async () => { await listeners.submit({ preventDefault() {} }); await soon(); });
     },
@@ -95,9 +100,13 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
     async paste(text) {
       await seeing(() => page.pasteOnly(text));
     },
-    async pasteOnly(text) {
+    /** A paste alone: a listing becomes a row. */
+    pasteRow(text) {
       get("q").value = "";
       listeners.paste({ preventDefault() {}, target: Object.assign(get("q"), { id: "q" }), clipboardData: { getData: () => text } });
+    },
+    async pasteOnly(text) {
+      page.pasteRow(text);
       await listeners.submit({ preventDefault() {} });
       await soon();
     },
@@ -187,6 +196,16 @@ test("a pasted listing with a card code shows the card's consent, and the code l
   await page.click("card-send");
   assert.deepEqual(page.sent, [{ code: "FW-7K2M", ref: "12345678" }]);
   assert.match(page.shown(), /This code belongs to another listing\. The text may be copied\./);
+});
+
+// BH-032
+test("with two rows, Search asks about the card code of the listing that opens", async (t) => {
+  const page = await visit(t);
+  page.pasteRow(`${LISTING}\nCode: FW-7K2M`);
+  page.pasteRow(LISTING.replace("Turmstraße 5", "Turmstraße 7"));
+  await page.search();
+  assert.match(page.shown(), /Open the answer card\? FW-7K2M, listing 12345678/);
+  assert.equal(page.sent.length, 0);
 });
 
 // BH-032

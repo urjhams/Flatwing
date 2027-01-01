@@ -307,7 +307,7 @@ function outside(title, where, set) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
       await page.load();
       await page.still(500);
-      if (where === "#land") await page.run(() => document.querySelectorAll("#land details").forEach((d) => { d.open = d.id === "key-line" || Boolean(d.querySelector("#key-line")); }));
+      if (where === "#land") await page.run(() => document.querySelectorAll("#land details").forEach((d) => { d.open = d.id === "more"; }));
       if (set) {
         await page.run(set, await page.run(ADD, LISTING, false));
         await page.still(600);

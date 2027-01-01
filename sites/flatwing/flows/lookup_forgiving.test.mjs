@@ -303,7 +303,7 @@ test("on the running page the start box lists streets, and Enter or a tap writes
   page.key("ArrowDown");
   page.key("Enter");
   assert.equal(page.q.value, "Oranienstraße ");
-  assert.equal(page.go.textContent, "Go");
+  assert.equal(page.go.textContent, "Search");
   page.type("Leipziger");
   await page.press({ action: "pick-street", id: "0" });
   assert.match(page.q.value, /^Leipziger .* $/);

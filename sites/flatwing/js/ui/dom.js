@@ -33,12 +33,12 @@ import { bring, fadeEdges } from "./fade_row.js";
 import { questionOf } from "./views/questions.js";
 import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
+import { LINK, putInBox, removeRow, search } from "./rows.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
 import { hearWall, stopSound } from "./sound.js";
 import { rentFacts } from "../rent_agent.js";
 import { createRentDesk, rentLines } from "./rent_desk.js";
-import { createTour } from "./tour.js";
 import { catchUp, createStep, listedSize, planOf, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
@@ -412,7 +412,7 @@ function paintGo() {
   const free = offered !== null;
   go.classList?.toggle?.("say", free);
   // The start screen's button holds words; the one at the bottom an arrow, and its name (views/start.js).
-  if (state.at === null) go.textContent = free ? ASK_FREE : $("q").value.trim() ? "Go" : "Paste";
+  if (state.at === null) go.textContent = free ? ASK_FREE : "Search";
   else {
     go.innerHTML = free ? ASK_FREE : icon("up");
     go.setAttribute?.("aria-label", free ? ASK_FREE : "Send");
@@ -509,10 +509,10 @@ function placeBox(land) {
   if (land) {
     docked = false;
     if (dock) dock.innerHTML = "";
-    $("land").innerHTML = startView({ ...state, talked: answers.asked.length > 0 });
+    $("land").innerHTML = startView(state);
   } else if (dock && !docked) {
     docked = true;
-    $("land").innerHTML = startView(state).replace(START_BOX, LEAVING_BOX);
+    $("land").innerHTML = startView({ ...state, rows: [] }).replace(START_BOX, LEAVING_BOX);
     dock.innerHTML = DOCK_BOX;
   }
 }
@@ -668,7 +668,7 @@ function render() {
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
   const picked = ["group", "activity", "free-key", "free-model"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
-  const own = { open: $("key-line")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open key line and a key that is being typed
+  const own = { open: $("more")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open fold "More" and a key that is being typed
   const unfolded = $("free-key-line")?.open; // the key fields at a refusal
   document.body.className = land ? "night land" : "work";
   document.querySelector('meta[name="theme-color"]').content = land ? "#050a1f" : "#e9edf3";
@@ -679,7 +679,7 @@ function render() {
   }
   paintBox();
   if (land && own.open) {
-    $("key-line").open = true;
+    $("more").open = true;
     $("ai-key").value = own.key;
     if (own.model) $("ai-model").value = own.model;
   }
@@ -692,7 +692,7 @@ function render() {
     putStrip(drawnAnew?.querySelector?.("nav"));
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
-    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* Cost is how a flat opens: what stands above a flat stays */}${state.at === "list" ? withGuide(listView(state), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* Cost is how a flat opens: what stands above a flat stays */}${state.at === "list" ? withGuide(listView({ ...state, talked: answers.asked.length > 0 }), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
     putStrip($("pages").querySelector?.(".tabs"));
     slide(move);
     for (const [id, value] of kept) if (value) $(id).value = value;
@@ -961,7 +961,7 @@ function cardHeading() {
 }
 /**
  * A consent card is read before its buttons are pressed: its panel stands at the first line when the card fits in under it, else
- * the card's own heading does. The keyboard goes to that heading, unless somebody types or the tour plays.
+ * the card's own heading does. The keyboard goes to that heading, unless somebody types.
  */
 function showCard(heading, focuses = true) {
   const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"]')].at(-1);
@@ -980,7 +980,7 @@ function showCard(heading, focuses = true) {
   }
   // Under a headline that sticks they can still fall below the foot. Then the card goes over it (capsule.css): it is read first.
   if (below() && page.querySelector?.(STUCK)) place(true);
-  if (!focuses || tour.playing || document.activeElement?.value) return;
+  if (!focuses || document.activeElement?.value) return;
   focusCard(heading);
 }
 function focusCard(heading) {
@@ -1052,7 +1052,6 @@ document.addEventListener("scroll", (event) => {
   const { target } = event;
   answers.touched({ type: "scroll", target });
   if (target.classList?.contains("page")) moreBelow();
-  if (target.id === "land") placeTip();
   if (target.classList?.contains("run")) fadeRun();
   if (target.classList?.contains("qrow")) fadeAbout();
   if (target.getAttribute?.("aria-label") === QUESTIONS) fadeAsks();
@@ -1127,7 +1126,7 @@ async function askHints() {
   }
   // A flat of an earlier visit (back) asks nothing before a press.
   const noFigure = !flat?.back && flat?.city?.noise?.value && flat.city.noise.value.street?.calculated !== true && flat.facts.night_db === undefined;
-  if (tour.playing || (state.panel !== "night" && (!noFigure || forTile.has(flat.id))) || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
+  if ((state.panel !== "night" && (!noFigure || forTile.has(flat.id))) || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
   hinted.add(flat.id);
   forTile.add(flat.id);
   const { at, label } = flat.address;
@@ -1283,7 +1282,7 @@ async function send() {
     ?? (result.company ? `${owner.name} does not know flat ${flat.ref}.${fact === "genuine" ? "" : ' "Really on offer?" shows why this matters.'}`
       : result.answer ? null : `${owner.name} has no answer to this. Nothing changed.`);
   const put = result.noAnswer === NEEDS_CONNECTION ? state : putTo(state, [flat.id], fact, { kind: "site", name: owner.name, domain: owner.domain });
-  update(tour.label(siteSaid(put, flat.id, fact, result)));
+  update(siteSaid(put, flat.id, fact, result));
   if (state.card.flat !== flat.id || state.card.fact !== fact) return said ? say(said) : undefined;
   update(onCard(state, { sending: false, said }));
   rest();
@@ -1392,7 +1391,7 @@ const askDesk = async (read, args) => {
   return deskLine()?.agent ? reach(`The ${DESK}`, () => partners[read](args)) : { said: NOT_PUBLIC };
 };
 
-/** "Try it as the owner": the form of the answers site, in another tab once the visitor has done anything here, which only this one holds. */
+/** "Answer as the owner yourself": the form of the answers site, in another tab once the visitor has done anything here, which only this one holds. */
 async function openTrial() {
   const own = state.history.length > 0; // a flat of his own, or an answer, a wish or a floor on a sample
   const tab = own ? globalThis.open?.("", "_blank") : null; // opened within the press, or the browser blocks it
@@ -1742,7 +1741,7 @@ const AI = ["agent-app", "ai-said"]; // the kit's own place, and the part of the
 
 // "toggle" does not bubble, so it is caught on its way down.
 document.addEventListener("toggle", async ({ target }) => {
-  if (target.id === "key-line" && target.open && !(await AssistantMount.load())) say(AssistantMount.FAILED);
+  if (target.id === "more" && target.open && !(await AssistantMount.load())) say(AssistantMount.FAILED);
 }, true);
 document.addEventListener("submit", (event) => press(() => submitted(event)));
 async function submitted(event) {
@@ -1754,6 +1753,8 @@ async function submitted(event) {
   if (event.target?.id === "add-bar") return addFromForm("street");
   if (event.target?.id === "add-more") return addFromForm("text");
   const box = $("q");
+  // Rows in the box: Search opens them. A question typed beside them still goes to the assistant.
+  if (state.at === null && state.rows?.length && (!box.value.trim() || routeOf(state, typedOrPasted(box.value), streetList()) === "look")) return searchRows();
   if (box.value.trim()) {
     const shown = offered;
     // A pasted listing gets its lines back. A question the page showed on one line goes as it was shown.
@@ -1793,35 +1794,46 @@ async function submitted(event) {
   }
   box.focus();
 }
+/** Search with rows in the box. One row goes the way of a typed text, with all that the box says about it. */
+async function searchRows() {
+  const box = $("q");
+  if (box.value.trim()) {
+    update(putInBox(state, typedOrPasted(box.value)));
+    box.value = "";
+  }
+  const [row, more] = state.rows;
+  if (!more) {
+    if (!row.opens) return box.focus(); // its line says what to do
+    update(removeRow(state, row.id));
+    fill(box, row.text);
+    return add(row.text);
+  }
+  const next = await search(state, { streets: streetList() });
+  if (!next.flying) return update(next);
+  // A bare address opens when the register has answered; a listing opens now. "See this flat" comes with F1 (BH-280).
+  awaited = next.waiting;
+  const had = state.flats.find((f) => f.id === next.flying)?.text;
+  update(next.waiting ? next : open(next, next.flying));
+  if (next.waiting) return;
+  showHeadline();
+  // BH-032: as in add(), the code of the listing that opens brings its card.
+  const now = openFlat().text ?? "", code = now !== had && cardCode(now);
+  if (code) openLadder("genuine", code);
+}
+// A pasted listing or link on the start page becomes a row; a short line, a question or a card's code stays in the box.
 document.addEventListener("paste", (event) => {
   if (event.target.id !== "q" || event.target.value) return;
   event.preventDefault();
-  fill(event.target, event.clipboardData.getData("text"));
+  const text = event.clipboardData.getData("text"), words = text.trim();
+  if (state.at === null && (words.includes("\n") || LINK.test(words)) && !typedCode(state, words) && routeOf(state, words, streetList()) === "look") return update(putInBox(state, words));
+  fill(event.target, text);
 });
 document.addEventListener("input", (event) => {
   suggest.input(event.target);
   if (event.target.id !== "q") return;
   consider(event.target.value);
 });
-// Escape shuts the tooltip of the sample labels (page.css) until a label or a button is come to anew.
-const tries = () => $("land")?.querySelector?.(".tries");
-// The tooltip stands over the sample row. Where the row is too near the top of the screen for it, and there is more
-// room under the row, it stands under it. Measured when it is asked for, and again when the screen moves under it.
-function placeTip() {
-  const row = $("land")?.querySelector?.(".tryrow"), tip = row?.querySelector(".tip");
-  if (!tip?.getBoundingClientRect) return;
-  const screen = $("land").getBoundingClientRect(), { top, bottom } = row.getBoundingClientRect();
-  const over = top - screen.top;
-  row.classList.toggle("under", over < tip.offsetHeight + 9 && screen.bottom - bottom > over);
-}
-for (const type of ["focusin", "pointerover"]) $("land")?.addEventListener?.(type, (event) => {
-  if (!event.target.closest?.("#tries button")) return;
-  placeTip();
-  tries()?.classList.remove("shut");
-});
-globalThis.addEventListener?.("resize", placeTip);
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") tries()?.classList.add("shut");
   answers.touched({ type: "keydown", key: event.key, target: event.target });
   // A list of street names that is open takes its own Escape first.
   if (suggest.key(event)) return consider($("q")?.value ?? "");
@@ -1889,25 +1901,8 @@ const keeping = createKeeping({
     $("land").scrollTop = 0; // also where it was pressed at the foot of the start screen
   },
 });
-// "Show me in 30 seconds" (tour.js): the page plays itself on a state of its own, and the visitor's comes back as it was.
-const tour = createTour({
-  doc: document, get: () => state, say, reveal, outside: { city, partners }, box: () => $("q"),
-  busy: () => sending || answers.busy(), arriving: () => world.arriving(openFlat()),
-  load: () => Promise.all([get(new URL("../../data/baked/tour.json", import.meta.url)), checkedList()]),
-  tap: (action, id) => press(() => clicked({ target: { closest: () => ({ dataset: { action, id } }) } })),
-  type: (text) => press(() => { $("q").value = text; add(text); }),
-  swap(next) {
-    const before = { state, offered, refused, typed: $("q").value };
-    round++; // an answer that is still on its way belongs to the other state
-    ({ state, offered = null, refused = null } = next);
-    render(); // not update(): nothing of the tour is kept on the device
-    $("q").value = next.typed;
-    paintFree();
-    return before;
-  },
-});
-globalThis.addEventListener?.("storage", (event) => (tour.stop(), keeping.elsewhere(event)));
-globalThis.addEventListener?.("pageshow", () => (tour.stop(), keeping.shown())); // a page that comes back after a forgetting it missed
+globalThis.addEventListener?.("storage", (event) => keeping.elsewhere(event));
+globalThis.addEventListener?.("pageshow", () => keeping.shown()); // a page that comes back after a forgetting it missed
 function clicked(event) {
   const button = event.target.closest("[data-action]");
   if (!button || AI.some((id) => button.closest?.(`#${id}`)?.id === id)) return; // as fromAssistant(), for presses
@@ -1916,7 +1911,9 @@ function clicked(event) {
   if (action === "open") update(open(state, id));
   else if (action === "commute-again") askCommute(openFlat());
   else if (action === "trial") openTrial();
-  else if (action === "tour") tour.play();
+  else if (action === "remove-row") update(removeRow(state, id));
+  else if (action === "files") say("PDFs cannot be added yet. Paste the text of the listing."); // slice 2 (BH-262, BH-267)
+  else if (action === "samples") update(open(state, "kreuzberg")); // slice 3 puts three rows in the box (BH-272)
   else if (action === "list") {
     update(open(state, "list"));
     // The button beside the box says "What matters to you": the wishes are what it shows. The tab "All" begins at the top.
@@ -1958,7 +1955,8 @@ function clicked(event) {
   else if (action === "home") update(open(state, null)); // the start screen; the flats stay
   else if (action === "restart") {
     leaveAll();
-    update(startOver(state));
+    const next = startOver(state);
+    update(state.at === "list" ? open(next, "list") : next); // on All flats its Undo stands there (BH-276)
   }
   else if (keeping.press(action, id)) return;
   else if (action === "picture") {
@@ -2041,7 +2039,7 @@ document.addEventListener("change", (event) => {
 // The actions of agents (agents/site-actions.js). A question goes the way of the buttons: it shows the consent
 // card, and only the visitor's press sends it. With the assistant that card is its dialog: cards() says whom a
 // question would go to, and send() asks them after the press.
-connect(tour.guard({
+connect({
   get: () => state,
   update: keepTyping,
   askOne: (id, fact) => (keepTyping(open(state, id)), openLadder(fact)),
@@ -2053,7 +2051,7 @@ connect(tour.guard({
   rent: rentDesk,
   read: replies.read,
   get keyed() { return AssistantMount.keyed; },
-}));
+});
 state = onQuestion(keeping.start(state)); // the flats of an earlier visit, before the first picture, open as any flat. Nothing is asked for them
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
@@ -2064,7 +2062,6 @@ function cardInAddress() {
   const { location, history } = globalThis;
   const code = /^#card=(.*)$/s.exec(location?.hash ?? "")?.[1];
   if (code === undefined || !CARD_CODE.test(code)) return;
-  tour.stop();
   const flat = state.flats.find((f) => f.sample && (f.aside?.ref ?? cardNumber(f)) === TRIAL_REF);
   if (flat) {
     answers.shut();
