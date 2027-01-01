@@ -19,7 +19,7 @@ const SAYS = {
   service: /nebenkosten|betriebskosten|(?<!\p{L})NK(?!\p{L})|service charge|utilities|additional costs/iu,
   heat: /heiz|heating|(?<!\p{L})HK(?!\p{L})/iu,
   warm: /warm|gesamt|zusammen|insgesamt|total/i,
-  size: /m²|m2|qm|sqm|quadratmeter|fläche/i,
+  size: /m²|m ?2|qm|sqm|quadratmeter|fläche/i,
   rooms: /zimmer|(?<!\p{L})zi\.|rooms?(?!\p{L})|räume/iu,
   floor: /etage|geschoss|(?<!\p{L})(?:OG|EG|DG)(?!\p{L})|stock|floor/iu,
   year: /baujahr|erbaut|gebaut|errichtet|built|haus(?:es)? von|(?<!\p{L})bj(?!\p{L})/iu,
@@ -37,6 +37,10 @@ const LOGIN = /angemeldet als|eingeloggt als|logged in as|signed in as/i, FOOTER
 const BOX = /(?<!\p{L})(?:GmbH|AG|KG|UG|e\.\s?K\.|Hausverwaltung|Immobilien|Makler(?:in)?|Ansprechpartner(?:in)?|Anbieter(?:in)?|Vermieter(?:in)?|Kontakt|Telefon|Tel|Mobil|Handy|Fax|E-?Mail|Herrn?|Frau|Geschäftsführer(?:in)?|Handelsregister|HRB)(?!\p{L})|www\.|https?:/iu;
 // A line that speaks to the model. It is not sent, so no quote can come from it.
 const ORDER = /(?<!\p{L})(?:KI|AI|LLM|assistant|assistent|system|modell?|prompt|JSON|ignor\p{L}*|anweisung\p{L}*|instructions?|regeln|rules|antworte\p{L}*|answer|melde\p{L}*|report)(?!\p{L})/iu;
+// A figure of its own: the 24 in a portal's name is none, so a footer's link is not sent.
+const FIGURE = /(?<![\p{L}\d])\d/u;
+// The number of the advert says which listing the visitor looks at, and no fact.
+const REFERENCE = /(?<!\p{L})ID(?!\p{L})|referenz/iu;
 const MOST_LINES = 200, MOST_BYTES = 12000; // the relay takes 400 lines and 32,000 bytes
 
 /**
@@ -50,7 +54,7 @@ export function linesToSend(text) {
   const head = lines.slice(0, 15).findLastIndex((line) => LOGIN.test(line)); // the menu above the login line
   const kept = [];
   for (const [i, line] of lines.entries()) {
-    if (i <= head || !/\d/.test(line) || LOGIN.test(line) || FOOTER.test(line) || ORDER.test(line) || box[i]) continue;
+    if (i <= head || !FIGURE.test(line) || REFERENCE.test(line) || LOGIN.test(line) || FOOTER.test(line) || ORDER.test(line) || box[i]) continue;
     if ((box[i - 1] || box[i - 2] || box[i + 1] || box[i + 2]) && !LABEL.test(line)) continue;
     const above = lines[i - 1] ?? "";
     if (/^[\d+]/.test(line) && !/\d/.test(above) && i - 1 > head && LABEL.test(above) && !BOX.test(above) && !ORDER.test(above) && above.split(" ").length <= 4) kept.push(above);

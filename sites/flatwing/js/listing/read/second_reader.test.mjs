@@ -178,3 +178,8 @@ test("part B, checks: a sentence with two rents, a figure written as a word, a s
   assert.deepEqual(checkModel({ rent: { value: 1240, quote: "kalt, ab Neuvermietung sind es 1.240 Euro kalt" } }, text), {});
   assert.deepEqual(checkModel({ rooms: { value: 4, quote: "drei Zimmer" } }, text), {});
 });
+
+test("part B, privacy: a footer's link with a figure inside a name is not sent; a raised 2 that stands apart still names an area", () => {
+  assert.equal(linesToSend("Wohnfläche: 50 m²\nÜber PortalErfunden24\nPortalErfunden24 Österreich\nAnzeigen-ID: 123456 | Objektreferenz 77-01"), "Wohnfläche: 50 m²");
+  assert.deepEqual(Object.keys(checkModel({ size: { value: 61.5, quote: "Gesamt: 61,5m 2" } }, "Innen: 58,0m 2\nGesamt: 61,5m 2")), ["size"]);
+});
