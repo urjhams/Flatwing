@@ -152,10 +152,9 @@ function thinBar(ink, faint, w, h, frames) {
 
 /**
  * Doors, windows and rooms. An opening is a gap between two wall ends that lie on one line.
- * From one wall end to a crossing wall a door has 1.2 m at most: a wider passage, as between kitchen and hallway, joins them.
  * An opening on the outside with thin lines across it is a window, every other opening is a door, so the front door too.
  */
-export function openings({ rects, usual, wall, faint, w, h }, maxGap, doorMax = maxGap * 0.364) {
+export function openings({ rects, usual, wall, faint, w, h }, maxGap, doorMax = maxGap * 0.42) {
   const thick = usual * 2.4, out = [];
   // Thin lines all the way across make a window. A window beside a balcony door can be wider than any single opening, and only so it counts.
   const lined = (axis, r) => { const c = 1 - axis; let have = 0; for (let p = r[axis]; p <= r[axis + 2]; p++) for (let m = r[c]; m <= r[c + 2]; m++) if (faint[(axis ? p : m) * w + (axis ? m : p)]) { have++; break; } return have > (r[axis + 2] - r[axis]) * 0.8; };

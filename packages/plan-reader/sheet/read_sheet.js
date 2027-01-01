@@ -122,21 +122,24 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   // a listing that gives the sheet's own size counts the balcony as the sheet does
   const listed = listedSize > 0 ? (indoor && Math.abs(listedSize - printed) < 0.5 ? indoor : listedSize) : undefined;
   let flat, rooms, sheet = image;
+  // A table names kitchen and hallway apart also where no wall parts them. Near the usual limit of a door one size of the
+  // picture then reads two rooms and the next size one, no two readings agree, and there is no flat.
+  const door = table ? 1.2 : undefined;
   const boxes = (r) => r.floor.map((b) => inPicture(b, flat.px));
   const named = () => rooms.map((r) => ({ names: r.names, boxes: boxes(flat.rooms.find((q) => q.id === r.id)) }));
   // The walls, the rooms and, where there is no bar, the scale of the printed room sides. Returns why there is no flat.
   const find = async (size) => {
-    let read = readPicture(sheet, { kind: "scan", size });
+    let read = readPicture(sheet, { kind: "scan", size, door });
     if (read.no === "levels" && table && sheet === image) {
       // the small house plan of a sales sheet, its one flat marked, is no second level: read once more without it
       const map = readMarks(image, { flat: findFlat(image).flat, words }).frames.map;
       if (map) {
         sheet = without(image, map);
-        read = readPicture(sheet, { kind: "scan", size });
+        read = readPicture(sheet, { kind: "scan", size, door });
       }
     }
     // neither bar nor size: any size does for finding the walls. Not tried first, as a bar far from it is refused.
-    if (read.no === "size" && !size) read = readPicture(sheet, { kind: "scan", size: 60 });
+    if (read.no === "size" && !size) read = readPicture(sheet, { kind: "scan", size: 60, door });
     signal?.throwIfAborted();
     if (!read.flat) {
       flat = null;

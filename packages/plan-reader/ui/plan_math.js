@@ -9,16 +9,16 @@ export { isSlanted };
 
 /**
  * Reads a picture the way the plan step does. `kind` is "scan" or "photo", a photo needs its four `corners`. Gives { flat }, or { no }
- * with the reason: "corners", "plan", "slanted", "photo", "size" or "levels".
+ * with the reason: "corners", "plan", "slanted", "photo", "size" or "levels". `door` is for toFlat().
  */
-export function readPicture(image, { kind, corners, size }) {
+export function readPicture(image, { kind, corners, size, door }) {
   // The walls put the corners right (square.js). Before and after, each corner goes to the edge of the paper where one is near.
   const paper = (c) => snap(image, c), exact = kind === "photo" && paper(corners), square = exact && paper(squareCorners(image, exact).corners);
   const flat0 = square && flatten(image, pullIn(square) ?? square), sheet = exact ? flat0 && clearEdge(flat0) : image, listed = size > 0 ? size : NaN;
   if (!sheet) return { no: "corners" };
   const reader = kind === "scan" ? toFlatTwice : toFlat; // a photo is flattened and checked in its own way
-  const read = reader(sheet, listed), flat = read && joined(read, sheet);
-  const any = flat ?? (listed > 0 ? null : reader(sheet, 60)); // without a bar and a size there is no scale, but there can be rooms
+  const read = reader(sheet, listed, [], door), flat = read && joined(read, sheet);
+  const any = flat ?? (listed > 0 ? null : reader(sheet, 60, [], door)); // without a bar and a size there is no scale, but there can be rooms
   if (!any || !isPlan(any)) return { no: "plan" };
   if (kind === "photo" && isSlanted(sheet)) return { no: "slanted" }; // areas of a slanted sheet are wrong, so none are shown
   if (kind === "scan" && isShaded(sheet)) return { no: "photo" };
