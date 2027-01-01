@@ -1,18 +1,19 @@
 // What the city knows about one flat: the figure of each question and its panel. A figure is { value, source, date }
 // (contract "City figure"). The source and the date stand next to the figure in the panel.
-import { AREAS, BERLIN, BERLIN_MORE, SOURCES } from "../../flats.js";
+import { AREAS, BERLIN, BERLIN_ALL, BERLIN_MORE, SOURCES } from "../../flats.js";
 import { sunOf } from "../../sun.js";
 import { SAMPLE_STOPS } from "../../../data/baked/sample_stops.js";
 import { PLACES } from "../sample_places.js";
 import { floorOf } from "../store.js";
 import { span } from "../../cost.js";
 import { askingFigure, askingLine, isDown, notAnswered, sourceOfPanel } from "../asking.js";
-import { addressOnly, doorNumber } from "../store.js";
+import { addressOnly, doorNumber, hardSign } from "../store.js";
+import { rentVerdict } from "../../rent_agent.js";
 import { esc, eur } from "./html.js";
 import { icon } from "./icons.js";
 import { rentTile } from "./rent.js";
 import { line, missing, shown, wallSide, yours } from "./panels/common.js";
-import { againstBerlin, KINDS, robberies, safety } from "./panels/safety.js";
+import { KINDS, safety, timesOf } from "./panels/safety.js";
 import { money, moneyOf, refusedOf } from "./panels/money.js";
 import { bedroom, frontWall, knownNear, night, nightTile, nextSaid, roomLine, tileWall } from "./panels/night.js";
 import { hours, marchOf, sameEverywhere, sunPanel, sunSide } from "./panels/sun.js";
@@ -38,7 +39,7 @@ function sample(flat) {
   const { night, sun, line, school } = flat.info;
   const shops = PLACES[flat.id]?.shops; // one list for the tile, the panel and the map
   const by = (value) => Object.fromEntries(KINDS.map(([, group, key]) => [group, value(key)]));
-  const year = (value, rank) => figure("street_robbery", { years: { 2025: by(value) }, rank });
+  const year = (value, total, rank) => figure("street_robbery", { years: { 2025: { ...by(value), Kieztaten: total } }, rank });
   const police = flat.info.police;
   const stops = SAMPLE_STOPS.stops[flat.id]?.value;
   return {
@@ -50,8 +51,8 @@ function sample(flat) {
     kitas: figure("kitas_500m", fact("kitas_500m")),
     school: figure("school_m", fact("school_m") && { name: school, metres: fact("school_m") }),
     crime: fact("street_robbery") == null ? undefined : {
-      area: year((key) => fact(key) ?? police?.rates[key], police && { of: AREAS, higher: by((key) => police.higher[key]) }),
-      berlin: year((key) => BERLIN[key] ?? BERLIN_MORE[key]),
+      area: year((key) => fact(key) ?? police?.rates[key], police?.total, police && { of: AREAS, higher: by((key) => police.higher[key]) }),
+      berlin: year((key) => BERLIN[key] ?? BERLIN_MORE[key], BERLIN_ALL),
     },
   };
 }
@@ -81,7 +82,7 @@ const TILES = [
     (city) => shown(city.shops, (v) => shopRows(v) + line("In a straight line."))],
   ["kids", "Kitas", "kitas", "child", (v) => `${v} ${v === 1 ? "Kita" : "Kitas"}`, () => "within 500 m",
     (city, flat) => kids(flat, city)],
-  ["safety", "Safety", "crime", "shield", (v, city) => againstBerlin(city), () => "Berlin's rate",
+  ["safety", "Safety", "crime", "shield", (v, city) => timesOf(city).text, () => "Berlin's rate",
     (city) => safety(city.crime)],
   ["green", "Park", "parks", "tree", (v) => v[0] && `${v[0].metres} m`, (city) => city.parks?.value?.[0]?.name ?? "to a park",
     parkRows],
@@ -115,7 +116,7 @@ const figureOf = (city, key) => (key === "crime" ? city.crime?.area : city[key])
 /** The figure of a question and the words for it, as HTML: what the capsule and the assistant say. Not for "rooms", which is the plan's. */
 export function tileWords(flat, id) {
   const [, , key, , text, under] = TILES.find(([one]) => one === id), city = cityOf(flat), figure = figureOf(city, key);
-  const found = (key === "crime" ? robberies(city) == null : figure?.value == null) ? "" : text(figure.value, city, flat);
+  const found = (key === "crime" ? !timesOf(city) : figure?.value == null) ? "" : text(figure.value, city, flat);
   const waits = waitsFor(flat, key);
   const hinted = id === "night" && !waits ? knownNear(city, flat) : null;
   if (hinted) return { value: esc(hinted.what), label: esc(`${found}, ${under(city, flat)}`) };
@@ -124,6 +125,28 @@ export function tileWords(flat, id) {
   const lends = flat.nextDoor && found ? `, from number ${doorNumber(flat.nextDoor)} next door` : "";
   return { value: esc(waits ? "looking it up" : silent ? "Try again" : found || "no figure"), label: esc(silent ? "timetable did not answer" : under(city, flat) + lends) };
 }
+
+/**
+ * The one figure of a question (BH-351): the tile, the panel's heading and the capsule all show this. Not for "rooms",
+ * which is the plan's.
+ */
+export function figureText(flat, id) {
+  const { value } = tileWords(flat, id);
+  if (value === "looking it up") return "Looking up";
+  // A hint near the house can hold digits of its own: only figures of the night noise are one.
+  if (id === "night" && bedroom(flat) === undefined) return /^[\d.]+( or [\d.]+)?$/.test(value) ? `${value} dB` : "No figure";
+  if (!/\d/.test(value)) return "No figure";
+  const text = value.replace(" on every floor", "").replace(/ Kitas?$/, "");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** A real limit is passed (BH-353): the rent above the range where the cap can apply, or safety above average. Only these are amber. */
+export function isOver(flat, id) {
+  if (hardSign(flat)) return false; // it says its warning instead
+  if (id === "money") return rentVerdict(flat).over;
+  return id === "safety" && timesOf(cityOf(flat))?.times > 1.25;
+}
+export const overMark = (flat, id) => (isOver(flat, id) ? " data-over" : "");
 
 // A panel's title where the tile's name is too short for it.
 const TITLES = { kids: "Kitas and school", work: "To Alexanderplatz, the city centre" };
@@ -139,5 +162,5 @@ export function cityPanel(flat, open) {
   const retry = open === "work" && down ? next("commute-again", "Try again: the timetable did not answer") : "";
   // The rent check is a row of the Cost panel.
   const rent = open === "money" && !addressOnly(flat) ? rentTile(flat, open) : ""; // an address alone has no rent to check
-  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${flat.nextDoor && figureOf(city, key)?.value != null && key !== "money" ? line(`These figures are from number ${esc(doorNumber(flat.nextDoor))} next door.`) : ""}${waits ? askingLine(askingFigure(open)) : failed + body(city, flat) + retry + step(flat, city, key)}${rent}</div>`;
+  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><em${overMark(flat, open)}>${figureText(flat, open)}</em><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${flat.nextDoor && figureOf(city, key)?.value != null && key !== "money" ? line(`These figures are from number ${esc(doorNumber(flat.nextDoor))} next door.`) : ""}${waits ? askingLine(askingFigure(open)) : failed + body(city, flat) + retry + step(flat, city, key)}${rent}</div>`;
 }

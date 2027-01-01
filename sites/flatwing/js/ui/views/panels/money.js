@@ -13,8 +13,15 @@ const addedOf = (flat) => (!flat.sample && flat.text ? sumOf(rawFields(flat), fl
 /** The line for a warm rent that the page did not use, because the listing's own figures are higher. */
 export const refusedOf = (flat) => { const said = !flat.sample && flat.text ? notUsed(rawFields(flat)) : ""; return said && line(said); };
 
+// The tiles, the capsule and the panel all ask for it at each redraw, and a listing's text takes long to parse.
+// A flat is never changed in place, so once for each flat is enough.
+const once = (work) => {
+  const done = new WeakMap();
+  return (flat) => (done.has(flat) ? done.get(flat) : done.set(flat, work(flat)).get(flat));
+};
 /** The monthly cost, with what it is made of: a warm rent from the listing, or the cold rent and two averages. */
-export function moneyOf(flat) {
+export const moneyOf = once(monthOf);
+function monthOf(flat) {
   const value = flat.facts.monthly_eur?.value, unclear = unclearMonth(flat);
   if (unclear) return { value: unclear.range, source: ADDED, date: null };
   if (value === undefined) return undefined;
@@ -24,7 +31,8 @@ export function moneyOf(flat) {
   return { value, source: from.source, date: from.date };
 }
 /** What the month is made of, as shares for the capsule's donut, and whether a part of it is an average. */
-export function costParts(flat) {
+export const costParts = once(partsOf);
+function partsOf(flat) {
   if (warmOf(flat) !== undefined) return { about: false, parts: [1] };
   const added = addedOf(flat);
   return added ? { about: false, parts: added.parts.map(([, part]) => part) } : { about: true, parts: costOf(flat).map(({ value }) => value) };

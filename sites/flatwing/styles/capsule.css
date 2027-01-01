@@ -1,17 +1,30 @@
-/* The row of questions about a flat, and the capsule of the low stop (order of 27 December, parts 1 and 2). */
-/* from edge to edge of the sheet: the page's 16 px are the row's own room, under which it fades */
-.qrow{position:relative;display:flex;gap:var(--s2);margin:8px -16px 0;padding:4px 16px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none;scroll-padding-inline:24px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent)}
-.qrow::-webkit-scrollbar{display:none}
-.qrow button{flex:none;height:44px;border-radius:var(--r-pill);padding:0 16px;background:var(--card);font-size:15px;font-weight:600;white-space:nowrap}
-.qrow [aria-pressed=true]{background:#111318;color:#fff}
-body.night .qrow [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--rim)}
+/* The nine tiles about a flat (BH-084, BH-350) and the capsule of the low stop (order of 27 December, part 2). */
+.nine{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin-top:12px}
+.nine>button{min-width:0;display:grid;grid-template-rows:auto auto 20px;align-content:start;justify-items:start;gap:4px;padding:12px 8px;border-radius:var(--r-field);background:var(--card);text-align:left;line-height:1.2}
+.nine>button>span:first-child{font-size:14px;color:var(--ink2)}
+.nine>button>b{font-size:19px;letter-spacing:-.025em;overflow-wrap:anywhere}
+.nine>[aria-pressed=true]{background:#111318;color:#fff;--ink:#fff;--ink2:#c9ccd4;--fill:rgba(255,255,255,.2)}
+body.night .nine>[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--rim)}
+.nine>.pan{grid-column:1/-1;margin-top:0}
+/* the capsule's picture of the question, half as high */
+.nine .pic{font-style:normal;display:flex;align-items:center;height:20px;color:var(--ink2);pointer-events:none}
+.nine .pic>svg{width:20px;height:20px}
+.nine .pic .cap-donut{width:20px;height:20px;-webkit-mask:radial-gradient(circle,transparent 5px,#000 6px);mask:radial-gradient(circle,transparent 5px,#000 6px)}
+.nine .pic .cap-bars{height:20px}.nine .pic .cap-bars i{width:8px}
+.nine .pic .ln{font-size:13px;line-height:18px;margin:0;min-width:0}
+/* amber: a real limit is passed (BH-353), on the tile, the panel's heading and the capsule */
+.nine>[data-over]>b,.pan>header em[data-over],.cap-words b[data-over]{color:#9a5b00}
+.nine>[data-over] :is(.cap-rate s,.cap-donut){background:#d98200}
+body.night :is(.nine>[data-over]>b,.pan>header em[data-over],.cap-words b[data-over]),.nine>[aria-pressed=true][data-over]>b{color:var(--amber)}
+.pan>header em{font-style:normal;font-weight:700;font-size:19px;white-space:nowrap}
 /* the rent check, a row of the Cost panel */
 .pan .tile.wide{width:100%;min-height:0;margin-top:12px;background:var(--fill);display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px}.tile.wide svg{grid-row:1/3;margin:0}.tile.wide :is(b,em){margin:0}
 /* as before the row: an open panel stands for the facts, the address stays. A flat with a hard sign keeps them. */
-:not([data-warn])+.lead:has(~.pan) .sub:not(h2+.sub,.ready){display:none}
-.lead:has(~.pan) h2{font-size:22px}
+:not([data-warn])+.lead:has(~.pan,~.nine>.pan) .sub:not(h2+.sub,.ready){display:none}
+.lead:has(~.pan,~.nine>.pan) h2{font-size:22px}
 /* only a plain summary of good facts makes room, and only on a low screen: a warning, or what to do, is never taken away */
-@media(max-height:600px){[data-plain]+.lead:has(~.pan) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* still read out, and found by its heading */
+@media(max-height:600px){[data-plain]+.lead:has(~.pan) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(max-height:600px){[data-plain]+.lead:has(~.nine>.pan) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* still read out, and found by its heading */
 /* a warning, or what to do, sticks to the top of the sheet's page (order of 27 December, F2). Its .lead gives up its box, so that it
    sticks as long as the page scrolls; dom.js leaves its room free when it brings something to the top. The ground is the sheet's, opaque */
 [data-says]~.lead{display:contents}

@@ -1,1 +1,5 @@
-/* The scam card: its rules come with it (lane scam). */
+/* The scam card (BH-356, D-043): white, one red label, big black words, then the reasons. */
+#scam-card{margin-top:12px;padding:16px;border-radius:var(--r-panel);background:#fff;color:#111318}
+#scam-card .label{display:inline-block;margin:0;padding:4px 12px;border-radius:var(--r-pill);background:#a52f14;color:#fff;font-size:14px;font-weight:700}
+#scam-card .big-words{margin:12px 0 0;font-size:26px;font-weight:700;letter-spacing:-.025em;line-height:1.15}
+#scam-card ul{margin:12px 0 0;padding-left:24px;line-height:1.35}#scam-card li+li{margin-top:8px}

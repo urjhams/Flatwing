@@ -3,7 +3,7 @@
 import { stillOpen as putOpen, wayOf } from "../remember.js";
 import { addressOnly, stillAsked } from "../store.js";
 import { esc } from "./html.js";
-import { openOn } from "./owner.js";
+import { openOn, RING } from "./owner.js";
 
 // Where the page has a line on what to look at for a question, it stands in the same entry (BH-025).
 const THERE = {
@@ -25,7 +25,7 @@ export function viewingView(state, flat, first = [], entries) {
   if (typed && !fixed && !addressOnly(flat) && !flat.got?.[fact]) open.set(fact, { question: fact });
   if (stillAsked(flat).some((q) => q.id === "rent")) open.set("rent", { question: "What is the rent?" });
   if (!open.size && !first.length) return "";
-  const entry = ([id, { question, why, html }]) => `<li data-fact="${esc(id)}">${html ?? `${esc(question)}${why ? `<p class="src">${esc(why)}</p>` : ""}`}${Object.hasOwn(THERE, id) && !html ? `<p class="src">${THERE[id]}</p>` : ""}</li>`;
+  const entry = ([id, { question, why, html }]) => `<li data-fact="${esc(id)}">${first.length ? "" : RING}${html ?? `${esc(question)}${why ? `<p class="src">${esc(why)}</p>` : ""}`}${Object.hasOwn(THERE, id) && !html ? `<p class="src">${THERE[id]}</p>` : ""}</li>`;
   const tag = first.length ? "div" : "section"; // on All flats it stands inside a card, not as a part of the screen
   return `<${tag} id="viewing-check"><h3>Check at the viewing</h3><ul>${first.map((words) => `<li>${words}</li>`).join("")}${[...open].map(entry).join("")}</ul></${tag}>`;
 }

@@ -633,7 +633,7 @@ function moveAnswers() {
   else answers.follow(from, state.at);
 }
 globalThis.addEventListener?.("resize", tellSheet);
-globalThis.addEventListener?.("resize", () => (placeStrip(null), fadeAsks(), fadeAbout()));
+globalThis.addEventListener?.("resize", () => (placeStrip(null), fadeAsks()));
 
 // Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
 // has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
@@ -758,14 +758,13 @@ function render() {
   }
   const open3d = openFlat();
   const across = theQuestions()?.scrollLeft; // where the visitor left the row of ready questions
-  const along = theAbout()?.scrollLeft; // and the row of questions about the flat
   if (form && form === drawnForm) {
     const drawnAnew = document.createElement?.("div");
     if (drawnAnew) drawnAnew.innerHTML = tabs(state);
     putStrip(drawnAnew?.querySelector?.("nav"));
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
-    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${state.flying && state.flying !== state.at && state.flats.some((f) => f.id === state.flying) ? seeButton(state.flying) : ""}${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* Cost is how a flat opens: what stands above a flat stays */}${state.at === "list" ? withGuide(listView({ ...state, talked: answers.asked.length > 0 }), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${state.flying && state.flying !== state.at && state.flats.some((f) => f.id === state.flying) ? seeButton(state.flying) : ""}${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* with Cost open, what stands above a flat stays */}${state.at === "list" ? withGuide(listView({ ...state, talked: answers.asked.length > 0 }), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
     putStrip($("pages").querySelector?.(".tabs"));
     slide(move);
     for (const [id, value] of kept) if (value) $(id).value = value;
@@ -825,12 +824,6 @@ function render() {
   const asks = theQuestions();
   if (asks && across) asks.scrollLeft = across;
   fadeAsks();
-  const about = theAbout();
-  if (about && along) about.scrollLeft = along;
-  // Another question or another flat: the selected button is seen. A figure that arrives leaves the row where it was put.
-  const chosen = asked && about?.querySelector?.('[aria-pressed="true"]');
-  if (chosen && about.scrollTo) bring(about, chosen, "instant", [...about.children]);
-  fadeAbout();
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
   // Whom the page asks now is seen where he pressed, also where the card that went was longer than this one line.
   const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
@@ -877,12 +870,10 @@ function newFirst(was) {
 // scrolled to where it was. All and the plus stand fixed at its ends, the flats between them scroll (.run, page.css).
 const OPEN_TAB = '.tabs [aria-current="true"]';
 const QUESTIONS = "Questions for all flats"; // the row of ready questions (views/all.js) scrolls and fades as the flats do
-const ROWS = `.tabs .run, .qrow, [aria-label="${QUESTIONS}"]`;
+const ROWS = `.tabs .run, [aria-label="${QUESTIONS}"]`;
 const theQuestions = () => $("pages").querySelector?.(`[aria-label="${QUESTIONS}"]`);
-const theAbout = () => $("pages").querySelector?.(".qrow"); // the questions about the open flat
 // Each row's own room at its ends (page.css, capsule.css).
 const fadeAsks = () => fadeEdges(theQuestions(), 16);
-const fadeAbout = () => fadeEdges(theAbout(), 16);
 const fadeRun = () => fadeEdges(theRun(), 8);
 const flatTabs = (run) => [...run.querySelectorAll('[data-action="open"]')];
 const theRun = () => $("strip")?.querySelector?.(".run");
@@ -949,7 +940,7 @@ for (const id of ["strip", "pages"]) $(id)?.addEventListener?.("wheel", (event) 
 // A ready question that the keyboard reaches comes whole into view, clear of the fades (the row's scroll padding).
 $("pages")?.addEventListener?.("focusin", (event) => {
   const chip = event.target;
-  if ((chip.parentElement?.getAttribute?.("aria-label") === QUESTIONS || chip.parentElement?.classList?.contains("qrow")) && chip.matches(":focus-visible")) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if ((chip.parentElement?.getAttribute?.("aria-label") === QUESTIONS) && chip.matches(":focus-visible")) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
 });
 /** The flats are one tab stop: the arrow keys go from flat to flat, Home and End to the ends. Enter opens, as on any button. */
 function stripKey(event) {
@@ -1097,7 +1088,7 @@ function showFold(fold) {
 }
 /** A flat that has just come or got its listing is read from its headline, once: where the visitor scrolls after that is his. */
 // The question about remembering stands above the headline: it is read with it, never left half under the tabs.
-const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.(STUCK) ?? $("pages").querySelector?.(".lead"));
+const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.("#scam-card") ?? $("pages").querySelector?.(STUCK) ?? $("pages").querySelector?.(".lead"));
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
   const first = onSheet(".pan"), heading = cardHeading();
@@ -1105,10 +1096,18 @@ function showOpened() {
   else if (heading) showCard(heading);
   else {
     const part = first === answers.panel ? onSheet(OWN_PANEL) : first;
-    // A question's panel comes with the row above it: the other questions stay within reach.
-    if (part?.previousElementSibling?.classList?.contains("qrow")) rest(part.previousElementSibling, 8); // 8: the row's own margin, so nothing above peeks in
+    if (part?.parentElement?.classList?.contains("nine")) intoView(part);
     else rest(part);
   }
+}
+/** An answer under its tiles is scrolled to only as far as it must be to be seen whole; a higher one stands at its top (BH-350). */
+function intoView(panel) {
+  const page = panel.closest(".page");
+  if (!page?.clientHeight) return rest(panel);
+  brought++;
+  const top = depthOf(panel, page) - (page.querySelector(STUCK)?.offsetHeight ?? 0) - GAP;
+  const room = page.clientHeight - (parseFloat(getComputedStyle(page).scrollPaddingBottom) || 0); // the ask button of a low screen
+  page.scrollTop = Math.min(Math.max(page.scrollTop, depthOf(panel, page) + panel.offsetHeight + GAP - room), top);
 }
 /** The line of the company card that says what happened is seen, also from where its button was pressed. */
 function showLine() {
@@ -1132,12 +1131,11 @@ document.addEventListener("scroll", (event) => {
   answers.touched({ type: "scroll", target });
   if (target.classList?.contains("page")) moreBelow();
   if (target.classList?.contains("run")) fadeRun();
-  if (target.classList?.contains("qrow")) fadeAbout();
   if (target.getAttribute?.("aria-label") === QUESTIONS) fadeAsks();
   suggest.place(); // the list of street names moves with its field
 }, true);
 
-// The question that stays open from flat to flat (D-040). Null: none, and a flat opens on Cost.
+// The question that stays open from flat to flat (D-040). Null: none, and every tile is closed (BH-089).
 let question = null;
 /** A flat that is opened shows the open question. A warning stands above the row, so it is seen first. */
 function onQuestion(next) {
@@ -1146,7 +1144,7 @@ function onQuestion(next) {
   if (questionOf(next.panel)) question = questionOf(next.panel);
   else if (next.panel === null && next.at === state.at && questionOf(state.panel)) question = null;
   if (next.at === state.at && !left?.matches) return next; // not another flat, and no choice of house just settled
-  return come && next.panel === null && !come.matches ? { ...next, panel: question ?? "money" } : next;
+  return come && next.panel === null && !come.matches && question ? { ...next, panel: question } : next;
 }
 
 const update = (next) => {
@@ -2254,8 +2252,10 @@ function clicked(event) {
     else $("q")?.focus?.(STILL);
   } else if (action === "panel") {
     answers.shut();
-    update(openPanel({ ...state, picking: null }, id));
-    showOpened();
+    // A second tap on the open tile closes it.
+    const shut = questionOf(state.panel) === id;
+    update(openPanel({ ...state, picking: null }, shut ? null : id));
+    if (!shut) showOpened();
   } else if (action === "offer") {
     answers.shut();
     update(openFit(state));

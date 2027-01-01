@@ -8,6 +8,7 @@ import { planOf } from "../js/ui/plan.js";
 import { tileWords } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { taken } from "./plans_taken.mjs";
+import { element } from "./owner_page.mjs";
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 const figure = (state, id) => { const said = tileWords(state.flats.find((f) => f.id === state.at), id); return `${said.value} ${said.label}`.replace(/&#39;|&amp;#39;/g, "'"); };
@@ -61,7 +62,7 @@ test("each empty tile of an added address gives one clear reason in its panel, o
     money: "No figure: it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing. Add the listing text",
   })) {
     const html = flatView(openPanel(state, id));
-    const panel = html.slice(html.indexOf('<div class="pan">'), html.indexOf("<h3>What the city knows"));
+    const panel = element(html, /<div class="pan"/); // it stands among the tiles (BH-084)
     assert.equal(words(panel.slice(panel.indexOf("</header>"))), sentence, id);
     assert.match(figure(openPanel(state, id), id), /^no figure /, id);
   }

@@ -857,7 +857,7 @@ test("an owner's panel, closed again, leaves the question that was open before i
 
 // Lead's ruling of 28 December 20:52, order of 27 December F2: a warning, or what to do, stays on the screen through real presses.
 const SEEN = () => {
-  const page = document.querySelector("#pages .page"), h = page.querySelector(".lead h2"), row = page.querySelector(".qrow"), pan = page.querySelector(".pan:not(#assistant)");
+  const page = document.querySelector("#pages .page"), h = page.querySelector(".lead h2"), row = page.querySelector(".nine"), pan = page.querySelector(".pan:not(#assistant)");
   const box = (e) => e.getBoundingClientRect(), view = box(page), sheet = box(document.querySelector("#sheet"));
   const floor = Math.min(view.bottom, sheet.bottom, innerHeight);
   const whole = (e) => { const r = box(e); return r.top >= view.top - 1 && r.bottom <= floor + 1; };

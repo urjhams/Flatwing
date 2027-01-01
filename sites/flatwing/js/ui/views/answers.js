@@ -9,8 +9,7 @@ import { checkFlat, goesLast, hardSign, listed, openQuestions, ranking, rawField
 import { ADDED, span, sumOf } from "../../cost.js";
 import { askingFigure, CITY, isDown } from "../asking.js";
 import { waitsFor } from "./city.js";
-import { esc, eur } from "./html.js";
-import { KEY_FOLD } from "./start.js";
+import { esc, eur, KEY_FOLD } from "./html.js";
 import { whoSmall } from "./who.js";
 
 /** The relay's free amount is used up for today: one sentence, and the visitor's own key beside it (BH-019). */

@@ -3,6 +3,7 @@
   "panels": {
    "night": [
     "Night noise",
+    "39 dB",
     "<button data-action=open data-id=kreuzberg aria-label=Close>",
     "</button>",
     "Yard wall",
@@ -50,6 +51,7 @@
    ],
    "sun": [
     "Sun",
+    "0.4 h",
     "<button data-action=open data-id=kreuzberg aria-label=Close>",
     "</button>",
     "<td>",
@@ -78,6 +80,7 @@
    ],
    "work": [
     "To Alexanderplatz, the city centre",
+    "13 min",
     "<button data-action=open data-id=kreuzberg aria-label=Close>",
     "</button>",
     "6 min walk",
@@ -93,7 +96,6 @@
     "11 min",
     "Alexanderplatz",
     "city centre",
-    "13 min",
     "Stops: BVG timetable, Tuesday 12 Jan 2027, 8:30.",
     "<span data-who=public>",
     "A public source:",
@@ -135,6 +137,7 @@
    ],
    "safety": [
     "Safety",
+    "2.4×",
     "<button data-action=open data-id=kreuzberg aria-label=Close>",
     "</button>",
     "Street robbery is 6.3 times Berlin's rate. Break-ins are below Berlin's rate.",
@@ -175,6 +178,7 @@
    ],
    "food": [
     "Groceries",
+    "151 m",
     "<button data-action=open data-id=kreuzberg aria-label=Close>",
     "</button>",
     "1",
@@ -196,6 +200,7 @@
    ],
    "kids": [
     "Kitas and school",
+    "19",
     "<button data-action=open data-id=kreuzberg aria-label=Close>",
     "</button>",
     "1",
@@ -224,6 +229,7 @@
    ],
    "green": [
     "Park",
+    "233 m",
     "<button data-action=open data-id=kreuzberg aria-label=Close>",
     "</button>",
     "Çetin-Mert-Park: 233 m",
@@ -242,6 +248,7 @@
    ],
    "money": [
     "Monthly cost",
+    "1,318 €",
     "<button data-action=open data-id=kreuzberg aria-label=Close>",
     "</button>",
     "1,318 € a month, all in",
@@ -271,7 +278,7 @@
     "label": "U8 to Alex"
    },
    "safety": {
-    "value": "6.3×",
+    "value": "2.4×",
     "label": "Berlin&#39;s rate"
    },
    "food": {
@@ -304,6 +311,7 @@
   "panels": {
    "night": [
     "Night noise",
+    "36 dB",
     "<button data-action=open data-id=karlshorst aria-label=Close>",
     "</button>",
     "Yard wall",
@@ -351,6 +359,7 @@
    ],
    "sun": [
     "Sun",
+    "0.2 h",
     "<button data-action=open data-id=karlshorst aria-label=Close>",
     "</button>",
     "<td>",
@@ -379,6 +388,7 @@
    ],
    "work": [
     "To Alexanderplatz, the city centre",
+    "23 min",
     "<button data-action=open data-id=karlshorst aria-label=Close>",
     "</button>",
     "7 min walk",
@@ -401,7 +411,6 @@
     "21 min",
     "Alexanderplatz",
     "city centre",
-    "23 min",
     "Stops: BVG timetable, Tuesday 12 Jan 2027, 8:30.",
     "<span data-who=public>",
     "A public source:",
@@ -452,6 +461,7 @@
    ],
    "safety": [
     "Safety",
+    "0.5×",
     "<button data-action=open data-id=karlshorst aria-label=Close>",
     "</button>",
     "Street robbery is below Berlin's rate. Break-ins are 1.2 times Berlin's rate.",
@@ -492,6 +502,7 @@
    ],
    "food": [
     "Groceries",
+    "426 m",
     "<button data-action=open data-id=karlshorst aria-label=Close>",
     "</button>",
     "1",
@@ -513,6 +524,7 @@
    ],
    "kids": [
     "Kitas and school",
+    "5",
     "<button data-action=open data-id=karlshorst aria-label=Close>",
     "</button>",
     "1",
@@ -541,6 +553,7 @@
    ],
    "green": [
     "Park",
+    "426 m",
     "<button data-action=open data-id=karlshorst aria-label=Close>",
     "</button>",
     "Rheinsteinpark: 426 m",
@@ -551,6 +564,7 @@
    ],
    "money": [
     "Monthly cost",
+    "928 €",
     "<button data-action=open data-id=karlshorst aria-label=Close>",
     "</button>",
     "928 € a month, all in",
@@ -613,6 +627,7 @@
   "panels": {
    "night": [
     "Night noise",
+    "37 dB",
     "<button data-action=open data-id=marzahn aria-label=Close>",
     "</button>",
     "Yard wall",
@@ -660,6 +675,7 @@
    ],
    "sun": [
     "Sun",
+    "1.3 h",
     "<button data-action=open data-id=marzahn aria-label=Close>",
     "</button>",
     "<td>",
@@ -688,6 +704,7 @@
    ],
    "work": [
     "To Alexanderplatz, the city centre",
+    "28 min",
     "<button data-action=open data-id=marzahn aria-label=Close>",
     "</button>",
     "6 min walk",
@@ -715,7 +732,6 @@
     "26 min",
     "Alexanderplatz",
     "city centre",
-    "28 min",
     "Stops: BVG timetable, Tuesday 12 Jan 2027, 8:30.",
     "<span data-who=public>",
     "A public source:",
@@ -763,6 +779,7 @@
    ],
    "safety": [
     "Safety",
+    "1.05×",
     "<button data-action=open data-id=marzahn aria-label=Close>",
     "</button>",
     "Street robbery is below Berlin's rate. Break-ins are close to Berlin's rate.",
@@ -803,6 +820,7 @@
    ],
    "food": [
     "Groceries",
+    "195 m",
     "<button data-action=open data-id=marzahn aria-label=Close>",
     "</button>",
     "1",
@@ -824,6 +842,7 @@
    ],
    "kids": [
     "Kitas and school",
+    "1",
     "<button data-action=open data-id=marzahn aria-label=Close>",
     "</button>",
     "1",
@@ -844,6 +863,7 @@
    ],
    "green": [
     "Park",
+    "351 m",
     "<button data-action=open data-id=marzahn aria-label=Close>",
     "</button>",
     "Bruno-Baum-Grünzug: 351 m",
@@ -854,6 +874,7 @@
    ],
    "money": [
     "Monthly cost",
+    "700 €",
     "<button data-action=open data-id=marzahn aria-label=Close>",
     "</button>",
     "700 € a month, all in",
@@ -883,7 +904,7 @@
     "label": "S7 to Alex"
    },
    "safety": {
-    "value": "0.7×",
+    "value": "1.05×",
     "label": "Berlin&#39;s rate"
    },
    "food": {
@@ -916,18 +937,21 @@
   "panels": {
    "night": [
     "Night noise",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed."
    ],
    "sun": [
     "Sun",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed."
    ],
    "work": [
     "To Alexanderplatz, the city centre",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed.",
@@ -938,18 +962,21 @@
    ],
    "safety": [
     "Safety",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed."
    ],
    "food": [
     "Groceries",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed."
    ],
    "kids": [
     "Kitas and school",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed.",
@@ -957,12 +984,14 @@
    ],
    "green": [
     "Park",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed."
    ],
    "money": [
     "Monthly cost",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure: it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.",
@@ -1011,6 +1040,7 @@
   "panels": {
    "night": [
     "Night noise",
+    "40 or 62 dB",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Yard wall",
@@ -1057,6 +1087,7 @@
    ],
    "sun": [
     "Sun",
+    "0 to 0.8 h",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Which floor?",
@@ -1127,13 +1158,13 @@
    ],
    "work": [
     "To Alexanderplatz, the city centre",
+    "8 min",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Home",
     "U5",
     "Alexanderplatz",
     "city centre",
-    "8 min",
     "Tuesday, 8:30.",
     "<span data-who=public>",
     "A public source:",
@@ -1170,6 +1201,7 @@
    ],
    "safety": [
     "Safety",
+    "2.0×",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Street robbery is 2.8 times Berlin's rate. Break-ins are below Berlin's rate.",
@@ -1213,6 +1245,7 @@
    ],
    "food": [
     "Groceries",
+    "108 m",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "1",
@@ -1234,6 +1267,7 @@
    ],
    "kids": [
     "Kitas and school",
+    "7",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "1",
@@ -1262,6 +1296,7 @@
    ],
    "green": [
     "Park",
+    "44 m",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Karl-Marx-Allee 71-143: 44 m",
@@ -1277,6 +1312,7 @@
    ],
    "money": [
     "Monthly cost",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure: it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.",
@@ -1299,7 +1335,7 @@
     "label": "U5 to Alex"
    },
    "safety": {
-    "value": "2.8×",
+    "value": "2.0×",
     "label": "Berlin&#39;s rate"
    },
    "food": {
@@ -1325,6 +1361,7 @@
   "panels": {
    "night": [
     "Night noise",
+    "40 or 62 dB",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Yard wall",
@@ -1371,6 +1408,7 @@
    ],
    "sun": [
     "Sun",
+    "0 to 0.8 h",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Which floor?",
@@ -1441,13 +1479,13 @@
    ],
    "work": [
     "To Alexanderplatz, the city centre",
+    "8 min",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Home",
     "U5",
     "Alexanderplatz",
     "city centre",
-    "8 min",
     "Tuesday, 8:30.",
     "<span data-who=public>",
     "A public source:",
@@ -1484,6 +1522,7 @@
    ],
    "safety": [
     "Safety",
+    "2.0×",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Street robbery is 2.8 times Berlin's rate. Break-ins are below Berlin's rate.",
@@ -1527,6 +1566,7 @@
    ],
    "food": [
     "Groceries",
+    "108 m",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "1",
@@ -1548,6 +1588,7 @@
    ],
    "kids": [
     "Kitas and school",
+    "7",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "1",
@@ -1576,6 +1617,7 @@
    ],
    "green": [
     "Park",
+    "44 m",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Karl-Marx-Allee 71-143: 44 m",
@@ -1591,6 +1633,7 @@
    ],
    "money": [
     "Monthly cost",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure: it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.",
@@ -1613,7 +1656,7 @@
     "label": "U5 to Alex"
    },
    "safety": {
-    "value": "2.8×",
+    "value": "2.0×",
     "label": "Berlin&#39;s rate"
    },
    "food": {
@@ -1639,6 +1682,7 @@
   "panels": {
    "night": [
     "Night noise",
+    "40 or 62 dB",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Yard wall",
@@ -1685,6 +1729,7 @@
    ],
    "sun": [
     "Sun",
+    "0 to 0.8 h",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Which floor?",
@@ -1754,13 +1799,13 @@
    ],
    "work": [
     "To Alexanderplatz, the city centre",
+    "8 min",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Home",
     "U5",
     "Alexanderplatz",
     "city centre",
-    "8 min",
     "Tuesday, 8:30.",
     "<span data-who=public>",
     "A public source:",
@@ -1797,6 +1842,7 @@
    ],
    "safety": [
     "Safety",
+    "2.0×",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Street robbery is 2.8 times Berlin's rate. Break-ins are below Berlin's rate.",
@@ -1840,6 +1886,7 @@
    ],
    "food": [
     "Groceries",
+    "108 m",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "1",
@@ -1861,6 +1908,7 @@
    ],
    "kids": [
     "Kitas and school",
+    "7",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "1",
@@ -1889,6 +1937,7 @@
    ],
    "green": [
     "Park",
+    "44 m",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Karl-Marx-Allee 71-143: 44 m",
@@ -1904,6 +1953,7 @@
    ],
    "money": [
     "Monthly cost",
+    "1,108 €",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "1,108 € a month, all in",
@@ -1933,7 +1983,7 @@
     "label": "U5 to Alex"
    },
    "safety": {
-    "value": "2.8×",
+    "value": "2.0×",
     "label": "Berlin&#39;s rate"
    },
    "food": {
@@ -1966,6 +2016,7 @@
   "panels": {
    "night": [
     "Night noise",
+    "40 or 62 dB",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Yard wall",
@@ -2012,6 +2063,7 @@
    ],
    "sun": [
     "Sun",
+    "0 to 0.8 h",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Which floor?",
@@ -2081,13 +2133,13 @@
    ],
    "work": [
     "To Alexanderplatz, the city centre",
+    "8 min",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Home",
     "U5",
     "Alexanderplatz",
     "city centre",
-    "8 min",
     "Tuesday, 8:30.",
     "<span data-who=public>",
     "A public source:",
@@ -2124,6 +2176,7 @@
    ],
    "safety": [
     "Safety",
+    "2.0×",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Street robbery is 2.8 times Berlin's rate. Break-ins are below Berlin's rate.",
@@ -2167,6 +2220,7 @@
    ],
    "food": [
     "Groceries",
+    "108 m",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "1",
@@ -2188,6 +2242,7 @@
    ],
    "kids": [
     "Kitas and school",
+    "7",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "1",
@@ -2216,6 +2271,7 @@
    ],
    "green": [
     "Park",
+    "44 m",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Karl-Marx-Allee 71-143: 44 m",
@@ -2231,6 +2287,7 @@
    ],
    "money": [
     "Monthly cost",
+    "1,108 €",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "1,108 € a month, all in",
@@ -2260,7 +2317,7 @@
     "label": "U5 to Alex"
    },
    "safety": {
-    "value": "2.8×",
+    "value": "2.0×",
     "label": "Berlin&#39;s rate"
    },
    "food": {
@@ -2293,6 +2350,7 @@
   "panels": {
    "night": [
     "Night noise",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed.",
@@ -2303,6 +2361,7 @@
    ],
    "sun": [
     "Sun",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed.",
@@ -2313,6 +2372,7 @@
    ],
    "work": [
     "To Alexanderplatz, the city centre",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed.",
@@ -2327,6 +2387,7 @@
    ],
    "safety": [
     "Safety",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed.",
@@ -2337,6 +2398,7 @@
    ],
    "food": [
     "Groceries",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed.",
@@ -2347,6 +2409,7 @@
    ],
    "kids": [
     "Kitas and school",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed.",
@@ -2358,6 +2421,7 @@
    ],
    "green": [
     "Park",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure yet. Nothing here is guessed.",
@@ -2368,6 +2432,7 @@
    ],
    "money": [
     "Monthly cost",
+    "No figure",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "No figure: it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.",

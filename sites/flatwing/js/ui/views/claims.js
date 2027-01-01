@@ -3,17 +3,20 @@ import { resultWords } from "../../tasks/claim_words.js";
 import { clearable, clearUpQuestion } from "../clear_up.js";
 import { asksOwner } from "../owner_line.js";
 import { day, esc } from "./html.js";
+import { hardSign } from "../store.js";
+import { rentOf } from "../../rent_agent.js";
 
-
-function item(flat, claim, evidenceFor) {
+function item(flat, claim, evidenceFor, marks, praise) {
   const { quote, kind, place, result, source, date } = claim;
   const said = [resultWords(claim), source, date && day(date)].filter(Boolean).map(esc).join(", ");
   // No green sign at a rent: it says where the rent stands and praises nothing.
-  const tone = result === "fits" && kind !== "rent" ? ' data-tone="good"' : "";
+  const tone = praise && result === "fits" && kind !== "rent" ? ' data-tone="good"' : "";
   const done = flat.cleared?.[quote];
   const can = clearable(claim) && flat.company?.knows !== false;
   const ask = can && asksOwner(flat) && !done?.by ? `<button class="lnk" data-action="clear-up" data-id="${flat.id}" data-quote="${esc(quote)}">Clear this up</button>` : can && !asksOwner(flat) ? itself(claim, evidenceFor) : "";
-  return `<li data-place="${esc(place)}"${tone}><q>${esc(quote)}</q>${said ? `<span class="src">${said}</span>` : ""}${ask}${cleared(claim, done)}</li>`;
+  // "Is this rent normal?" (BH-315) is the rent claim's own action.
+  const rent = kind === "rent" && !rentOf(flat).missing?.includes("cold rent") ? `<button class="lnk" data-action="rent-normal">Is this rent normal?</button>${marks}` : "";
+  return `<li data-result="${esc(result)}" data-place="${esc(place)}"${tone}><q>${esc(quote)}</q>${said ? `<span class="src">${said}</span>` : ""}${ask}${rent}${cleared(claim, done)}</li>`;
 }
 
 /** Where nobody can be asked, what the data says and the question itself (BH-321). */
@@ -47,9 +50,17 @@ export function earlyView(flat) {
   return `<div class="early"><h3>Too early to ask</h3><ul>${lines.map(line).join("")}</ul><p class="src">${esc(note)}</p></div>`;
 }
 
-export function claimsView(flat, evidenceFor) {
+/** "What the listing says" (BH-355): the claims to look at first, the ones that fit folded into one line. */
+export function claimsView(flat, evidenceFor, marks = "") {
   const claims = flat?.claims ?? [];
   const why = flat?.claimsWhy ? `<p class="say" role="status">${esc(flat.claimsWhy)}</p>` : "";
   if (!claims.length && !why) return "";
-  return `<div class="claims">${why}${claims.length ? `<h3>What the listing says</h3><ul>${claims.map((claim) => item(flat, claim, evidenceFor)).join("")}</ul>` : ""}</div>`;
+  const praise = !hardSign(flat) && !flat.early?.noPraise;
+  const list = (some) => (some.length ? `<ul>${some.map((claim) => item(flat, claim, evidenceFor, marks, praise)).join("")}</ul>` : "");
+  const fit = claims.filter((c) => c.result === "fits");
+  const look = claims.filter((c) => c.result !== "fits").sort((a, b) => (b.result === "differs") - (a.result === "differs"));
+  const line = !look.length ? `${fit.length} ${fit.length === 1 ? "line of the listing fits" : "lines of the listing fit"}`
+    : `${fit.length} more ${fit.length === 1 ? "line fits" : "lines fit"}`;
+  const fold = fit.length ? `<details class="fits"><summary>${line}</summary>${list(fit)}</details>` : "";
+  return `<section id="listing-says" class="claims">${why}${claims.length ? `<h3>What the listing says</h3>${list(look)}${fold}` : ""}</section>`;
 }

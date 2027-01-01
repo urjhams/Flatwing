@@ -1,5 +1,6 @@
 // The safety panel: the police's figures for the area against Berlin's.
-import { BERLIN } from "../../../flats.js";
+import { BERLIN_ALL } from "../../../flats.js";
+import { cityOf } from "../city.js";
 import { esc } from "../html.js";
 import { line, missing, src } from "./common.js";
 
@@ -55,6 +56,13 @@ export function safety({ area, berlin } = {}) {
   return (meaning ? line(`<b>${meaning}</b>`) : "") + line(src(area)) + beside + `<div class="saf">${rows}</div>` + ten + line(`The dark mark on each bar is Berlin. Cases per 100,000 residents in the police area${name}. Areas with many visitors look worse, because the count is per resident.`);
 }
 
-export const robberies = (city) => latest(city.crime?.area)?.[ROBBERY];
-/** How often a street robbery happens here against all of Berlin. */
-export const againstBerlin = (city) => `${(robberies(city) / (latest(city.crime.berlin)?.[ROBBERY] ?? BERLIN.street_robbery)).toFixed(1)}×`;
+/** The figure of D-038 (BH-352): the area's Kieztaten per 100,000 residents against Berlin's, as { times, text, word }, or null. */
+export function timesOf(city) {
+  const mine = latest(city.crime?.area)?.Kieztaten;
+  if (mine == null) return null;
+  const times = mine / (latest(city.crime.berlin)?.Kieztaten ?? BERLIN_ALL);
+  const word = times < 0.75 ? "Below average" : times > 1.25 ? "Above average" : "About average";
+  // Two decimals close to Berlin's rate, so that an area shows how close it is.
+  return { times, text: `${times.toFixed(times >= 0.9 && times <= 1.1 ? 2 : 1)}×`, word };
+}
+export const safetyOf = (flat) => timesOf(cityOf(flat));

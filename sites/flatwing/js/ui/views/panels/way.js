@@ -30,7 +30,7 @@ export function tripLine(flat, city) {
   const { minutes, lines = [] } = figure.value;
   const source = (when) => `<small class="src">${when} ${whoWords(figure)}</small>`;
   const stop = (name, under, color, kind = "") => `<div${kind} style="--c:${esc(color)}"><b>${name}</b>${under}</div>`;
-  const goal = (after) => `<small>city centre</small>${after} min`;
+  const goal = () => "<small>city centre</small>"; // the total stands in the panel's heading (BH-351)
   const colours = new Map(legsOf(flat, city).map(([name, colour]) => [name, colour]));
   const trip = flat.sample ? PLACES[flat.id]?.trip : undefined;
   if (trip?.min !== minutes) {

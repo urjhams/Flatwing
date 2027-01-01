@@ -22,7 +22,8 @@ const flatOf = (state) => state.flats.find((f) => f.id === state.at);
 test("the question panel opens under the tabs, in the headline's place, above what the city and the owner know", () => {
   const html = flatView(openAsk(at("kreuzberg"), { fact: "pets" }));
   const panel = html.indexOf('class="pan"');
-  assert.ok(panel > html.indexOf("</nav>") && panel < html.indexOf("What the city knows"), "above the city's tiles");
+  assert.ok(panel > html.indexOf("</nav>") && panel < html.indexOf("What the city knows"), "above what the city knows");
+  assert.ok(panel > html.indexOf('aria-label="Questions about this flat"'), "under the tiles (BH-354)");
   assert.ok(panel < html.search(/(?:What o|O)nly the owner knows/), "above the owner's tiles");
   assert.ok(html.indexOf('class="lead"') > 0 && html.indexOf('class="lead"') < panel, "the headline stays in the page, before the panel");
   assert.match(readFileSync(new URL("../styles/capsule.css", import.meta.url), "utf8"), /@media\(max-height:600px\)\{\[data-plain\]\+\.lead:has\(~\.pan\) h2\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)\}\}/, "only a plain summary, on a low screen");

@@ -12,6 +12,7 @@ import { allView } from "../js/ui/views/all.js";
 import { DOCK_BOX, START_BOX } from "../js/ui/views/start.js";
 import { KARL, LEIPZIGER, soon, until, visit, words } from "./remembered_page.mjs";
 import { addText, seeing } from "./see_flat.mjs";
+import { element } from "./owner_page.mjs";
 
 const LIMIT = { timeout: 20_000 };
 const CSS = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
@@ -147,7 +148,7 @@ function added(text) {
   const flat = state.flats.find((f) => f.id === "added-1");
   return flat.query ? found(state, "added-1", [house("Oranienstraße", 25)]) : state;
 }
-const panelOf = (state, id) => /<div class="pan">[\s\S]*?(?=<h3>What the city knows)/.exec(flatView(openPanel(open(state, "added-1"), id)))?.[0] ?? "";
+const panelOf = (state, id) => element(flatView(openPanel(open(state, "added-1"), id)), /<div class="pan"/); // it stands among the tiles (BH-084)
 
 test("the Monthly cost card of a flat added by address has one button that asks for this flat's listing", LIMIT, () => {
   for (const address of ["Oranienstraße 25", "Karl-Marx-Allee 90", "Leipziger Straße 47, 10117"]) {

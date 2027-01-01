@@ -199,7 +199,9 @@ test("a rent above the official range is said by the headline before the bedroom
   const state = placed(dear(YARD));
   const over = /asked rent is (\d[\d,]*)(?:&nbsp;| )€ a month above/.exec(flatView(store.openPanel(state, "rent")))[1];
   const [lead, head] = headline(state);
-  assert.equal(head, `The rent is ${over} € a month above the official range. The listing says the bedroom faces the yard.`);
+  // BH-354: the headline is one short line; the rent's sentence stands in the lines under it.
+  assert.equal(head, "The listing says the bedroom faces the yard.");
+  assert.ok(lead.includes(`The rent is ${over} € a month above the official range.`), lead);
   assert.match(lead, /Berliner Mietspiegel 2026/);
   assert.match(lead, /A reason to ask, never a verdict/);
   const inside = placed(addText(createState(), `Karl-Marx-Allee 90\nKaltmiete: 400 €\n60 m²\nBaujahr: 1960`));

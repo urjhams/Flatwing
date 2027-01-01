@@ -54,6 +54,10 @@ export function noDataAnswer(fact) {
   return `<p><b>${a.head}</b> ${a.why}</p><div class="general"><b>In general, not about this flat</b><p>${a.general}</p>${source}</div><p>${a.confirm}</p>${ADD_LISTING}<p class="src">${a.then}</p>`;
 }
 
+// Picture 04: an answered line has a check, an open one an empty ring.
+const mark = (kind) => `<i class="mark ${kind}" aria-hidden="true"></i>`;
+export const RING = mark("ring");
+
 // The amber bird of the prototype: a question Flatwing can take to the owner.
 const BIRD = (size) => `<svg class="bd" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 13c9-1 14 3 17 10 3-7 8-11 17-10-3 9-8 14-17 20C11 27 6 22 3 13z" fill="#ffb52e"/></svg>`;
 
@@ -156,7 +160,7 @@ function said(flat) {
     // A side the plan shows is nobody's word, so it is no line here.
     if (!got || got.source === "listing" || got.source === "plan" || (fact === "genuine" && got.value === "yes" && got.source !== "site")) return [];
     const who = got.source === "message" && got.by === "the owner, by message" ? `from the owner's reply, ${fullDay(got.date)}` : saidBy(got);
-    return [`<li><button class="tile a${refuses(got.value) ? " refused" : ""}" data-action="${fact === "genuine" ? "offer" : "ask"}" data-id="${fact}" aria-label="${esc(`${question} ${got.value}, ${who}`)}">${icon(glyph)}<b>${esc(words[got.value] ?? got.value)}</b><em>${esc(who)}</em></button></li>`];
+    return [`<li><button class="tile a${refuses(got.value) ? " refused" : ""}" data-action="${fact === "genuine" ? "offer" : "ask"}" data-id="${fact}" aria-label="${esc(`${question} ${got.value}, ${who}`)}">${mark("check")}<b>${esc(words[got.value] ?? got.value)}</b><em>${esc(who)}</em></button></li>`];
   });
   return lines.length ? `<ul id="owner-said">${lines.join("")}</ul>` : "";
 }
@@ -172,7 +176,7 @@ function genuineButton(flat, why) {
   return `<button class="tile q${hard ? " bad" : ""}" data-action="offer" data-id="genuine" aria-label="${esc(label)}">${BIRD(26)}<b>${GENUINE}</b>${under ? `<em>${esc(under)}</em>` : ""}</button>`;
 }
 
-const offeredItem = (flat) => (one) => `<li data-offered>${one.fact === "genuine" ? genuineButton(flat, one.why)
+const offeredItem = (flat) => (one) => `<li data-offered>${RING}${one.fact === "genuine" ? genuineButton(flat, one.why)
   : `<button class="tile" data-action="ask-offered" data-id="${esc(one.question)}"><b>${esc(one.question)}</b></button>${one.why ? `<p class="src">${esc(one.why)}</p>` : ""}`}</li>`;
 
 /** The field for a pasted reply, and what was read in it, which counts only after the visitor's yes. */
