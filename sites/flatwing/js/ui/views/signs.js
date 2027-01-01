@@ -48,7 +48,7 @@ export const signRow = (flat) => (s) => {
   const [head, rest] = sentences(s);
   // The rent sign's figures carry their own sources, so its one line of sources is not said twice.
   const figures = s.check === "rent_low" ? rentFigures(flat) : "";
-  return `<div class="${hard ? "no" : "hm"}">${icon(hard ? "no" : "hm")}<span><b>${esc(head)}</b>${rest ? `<small>${esc(rest)}</small>` : ""}${quoted(s.quote)}${figures || `<small>${whoWords({ source: from }, source)}</small>`}${hard ? button("dismiss", s.id, "That is not what it says") : ""}</span></div>`;
+  return `<div class="${hard ? "no" : "hm"}">${icon(hard ? "no" : "hm")}<ul class="row"><li><b>${esc(head)}</b>${rest ? `<small>${esc(rest)}</small>` : ""}${quoted(s.quote)}${figures || `<small>${whoWords({ source: from }, source)}</small>`}${hard ? button("dismiss", s.id, "That is not what it says") : ""}</li></ul></div>`;
 };
 
 export const SAMPLES_NOTE = `<details class="samples"><summary class="lnk">Samples</summary><p class="src">${SAMPLES_WORDS}</p></details>`;

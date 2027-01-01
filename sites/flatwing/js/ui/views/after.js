@@ -54,16 +54,11 @@ export function registerPanel(state) {
   return `<div class="pan">${now}</div>`;
 }
 
-// Where the row stands: at the end of a flat's questions (views/flat.js), and before the last lines of All flats (views/list.js).
+// The row under a flat and under All flats is gone (BH-314): the flat's page has "Can I register here?". What is left here
+// is the card and the answer of the assistant's tool, which stand where the row stood.
 const PLACES = ['<button class="lnk" data-action="remove"', '<details class="samples">'];
-/**
- * The way to the guide for every flat from the start: a quiet row that opens the two choices, in the HTML of a screen. A screen
- * that shows the choices already has no second one. On a flat the card and the answer stand under the row, where they were asked for.
- */
 export function withGuide(html, state) {
-  const place = html.includes('data-action="register"') ? undefined : PLACES.find((one) => html.includes(one));
-  if (!place) return html;
-  const words = state.at === "list" ? "After you have chosen a flat: what you need to register there." : "After you have chosen: what you need to register at this address.";
-  const row = `<details class="guide"><summary><span>${words}</span> <small>Asks the ${GUIDE}, a site by another team.</small></summary>${registerForm(state)}</details>${registerPanel(state)}`;
-  return html.replace(place, () => row + place);
+  const panel = html.includes('data-action="register"') ? "" : registerPanel(state);
+  const place = panel && PLACES.find((one) => html.includes(one));
+  return place ? html.replace(place, () => panel + place) : html;
 }

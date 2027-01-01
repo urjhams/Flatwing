@@ -2,13 +2,20 @@
 import { wallNames } from "../noise.js";
 import { PLAN_PANEL } from "../plan.js";
 import { span } from "../../cost.js";
-import { rentVerdict, sourceOf as rentSource, span as rentSpan } from "../../rent_agent.js";
+import { rentOf, rentVerdict, sourceOf as rentSource, span as rentSpan } from "../../rent_agent.js";
+import { rentMarksView } from "./rent_marks.js";
 import { checkFlat, floorOf, hardSign, listed, listedSide, OFFLINE, ranking, unclearMonth } from "../store.js";
 import { cityPanel } from "./city.js";
 import { claimsView, earlyView, toAsk } from "./claims.js";
+import { consentCardView } from "./consent_card.js";
+import { evidence } from "../../listing/check/which_fits.js";
+import { claimData } from "../claim_data.js";
+import { signsState } from "../../tasks/register.js";
 import { day, esc, eur } from "./html.js";
 import { ladderView } from "./ladder.js";
-import { ownerView } from "./owner.js";
+import { openOn, ownerView } from "./owner.js";
+import { offeredQuestions } from "../../tasks/questions.js";
+import { listedSigns } from "./signs.js";
 import { questionRow } from "./questions.js";
 import { rentPanel } from "./rent.js";
 import { SAMPLES_NOTE } from "./signs.js";
@@ -48,6 +55,11 @@ function headline(state, flat, check) {
   // D-017: a red flat gets its warning, never praise. The floor, the sign the house itself shows, goes first.
   const red = check?.signs.filter((s) => s.kind === "hard") ?? [];
   if (red.length) return tell(red.some((s) => s.check === "floor") ? "The listing names a floor that isn't there." : red[0].says);
+  const signs = signsState(flat.signs);
+  if (signs.state === "does not") {
+    return tell(signs.by === "from the owner's reply" ? `The owner will not sign the Wohnungsgeberbestätigung, from the owner's reply, ${day(signs.as_of)}.`
+      : `${signs.by?.split(" ")[0] ?? "The owner"} will not sign the Wohnungsgeberbestätigung (${[signs.by, signs.as_of && day(signs.as_of)].filter(Boolean).join(", ")}).`);
+  }
   if (toAsk(flat)) return tell(toAsk(flat));
   if (flat.early?.noPraise) return tell("Read what the listing asks for first.");
   const night = flat.facts.night_db?.value;
@@ -114,7 +126,22 @@ const DRAWING = `<p class="drawing">Drawing the house...</p>`;
 const pictureSource = (flat, no3d) => (flat.sample || no3d !== null ? ""
   : `<p class="src">The houses in the 3D: Berlin city register of buildings (ALKIS), read ${day(flat.city.house.date)}. A house is drawn 3.2 m high plus 2.8 m a floor.</p>`);
 
-export function flatView(state) {
+/** "Is this rent normal?" (BH-315): on a flat with an asked rent. The press asks no site. */
+function rentNormal(state, flat) {
+  const { missing } = rentOf(flat);
+  if (missing?.includes("cold rent")) return "";
+  const marks = state.marks?.flat === flat.id ? rentMarksView(state.marks.result) : "";
+  return `<button class="big" data-action="rent-normal">Is this rent normal?</button>${marks}`;
+}
+
+/** Lane tasks' offer for this flat (BH-283, BH-243). */
+function offered(flat) {
+  const check = checkFlat(flat);
+  const open = openOn(flat).some(([fact]) => fact === "genuine");
+  return offeredQuestions({ ref: flat.ref, text: flat.text, claims: flat.claims ?? [], offer: { open, signs: check?.level === "hard" ? listedSigns(check).length : 0 } });
+}
+
+export function flatView(state, { questions = offered } = {}) {
   const flat = state.flats.find((f) => f.id === state.at);
   const sub = facts(flat);
   const hard = checkFlat(flat);
@@ -123,16 +150,18 @@ export function flatView(state) {
   const head = over ? `${over} ${says.replace("The cheapest. But where", "Where")}` : says;
   const summary = plain && !over;
   const table = over ? `<p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
+  const data = flat.claims?.length ? claimData(state, flat, { claims: flat.claims }) : null;
+  const evidenceFor = (claim) => data && evidence(claim, data);
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
-  return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
+  const card = state.consent && state.consent.at === state.at ? `<div id="ask-card" class="pan">${consentCardView(state.consent.card)}</div>` : "";
+  return `${tabs(state)}${card}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
 ${plain ? "" : "<i hidden data-says></i>"}${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${summary ? "<i hidden data-plain></i>" : ""}<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${table}</div>${guess}${noPicture(flat, state.no3d)}${choice(state)}
 ${flat.matches ? "" : questionRow(state.panel)}
 ${state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || ""}
 <h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : ""}
 ${pictureSource(flat, state.no3d)}
-${claimsView(flat)}${earlyView(flat)}
-${ownerView(flat)}
-${viewingView(state, flat)}
+${claimsView(flat, evidenceFor)}${earlyView(flat)}${rentNormal(state, flat)}
+${ownerView(flat, state, { questions, evidenceFor, list: (entries) => viewingView(state, flat, [], entries) })}
 <button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}
 ${SAMPLES_NOTE}`;
 }

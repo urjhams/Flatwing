@@ -1,19 +1,25 @@
 // The claims of a listing on the page (F1, BH-281, BH-282): (flat) -> HTML. Every word is text, never markup.
 import { resultWords } from "../../tasks/claim_words.js";
-import { ownerOf } from "../owner_line.js";
+import { clearable, clearUpQuestion } from "../clear_up.js";
+import { asksOwner } from "../owner_line.js";
 import { day, esc } from "./html.js";
 
-/** The claim lane check can make evidence of and that may go to the owner (BH-285). */
-const clearable = (claim) => claim.result === "differs" && claim.source !== "your wish" && claim.place !== "about you" && claim.kind !== "rent";
 
-function item(flat, claim) {
+function item(flat, claim, evidenceFor) {
   const { quote, kind, place, result, source, date } = claim;
   const said = [resultWords(claim), source, date && day(date)].filter(Boolean).map(esc).join(", ");
   // No green sign at a rent: it says where the rent stands and praises nothing.
   const tone = result === "fits" && kind !== "rent" ? ' data-tone="good"' : "";
   const done = flat.cleared?.[quote];
-  const ask = clearable(claim) && ownerOf(flat) && !done?.by ? `<button class="lnk" data-action="clear-up" data-id="${flat.id}" data-quote="${esc(quote)}">Clear this up</button>` : "";
+  const can = clearable(claim) && flat.company?.knows !== false;
+  const ask = can && asksOwner(flat) && !done?.by ? `<button class="lnk" data-action="clear-up" data-id="${flat.id}" data-quote="${esc(quote)}">Clear this up</button>` : can && !asksOwner(flat) ? itself(claim, evidenceFor) : "";
   return `<li data-place="${esc(place)}"${tone}><q>${esc(quote)}</q>${said ? `<span class="src">${said}</span>` : ""}${ask}${cleared(claim, done)}</li>`;
+}
+
+/** Where nobody can be asked, what the data says and the question itself (BH-321). */
+function itself(claim, evidenceFor) {
+  const found = evidenceFor?.(claim);
+  return found ? `<p class="src">${esc(found.data)}</p><p class="ask-this">${esc(clearUpQuestion(found))}</p>` : "";
 }
 
 const FITS = { "the listing": "The data fits the listing.", "the owner": "The data fits the owner.", neither: "The data fits neither.", "not known": "The data does not say which one is right." };
@@ -41,9 +47,9 @@ export function earlyView(flat) {
   return `<div class="early"><h3>Too early to ask</h3><ul>${lines.map(line).join("")}</ul><p class="src">${esc(note)}</p></div>`;
 }
 
-export function claimsView(flat) {
+export function claimsView(flat, evidenceFor) {
   const claims = flat?.claims ?? [];
   const why = flat?.claimsWhy ? `<p class="say" role="status">${esc(flat.claimsWhy)}</p>` : "";
   if (!claims.length && !why) return "";
-  return `<div class="claims">${why}${claims.length ? `<h3>What the listing says</h3><ul>${claims.map((claim) => item(flat, claim)).join("")}</ul>` : ""}</div>`;
+  return `<div class="claims">${why}${claims.length ? `<h3>What the listing says</h3><ul>${claims.map((claim) => item(flat, claim, evidenceFor)).join("")}</ul>` : ""}</div>`;
 }

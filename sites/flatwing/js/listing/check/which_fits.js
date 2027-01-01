@@ -17,7 +17,7 @@ const SENTENCE = {
  */
 export function evidence(claim, data) {
   const { quote, kind, place, result, source, date } = claim;
-  if (result !== "differs" || source === "your wish" || place === "about you" || !SENTENCE[kind]) return null;
+  if (result !== "differs" || source === "your wish" || place === "about you" || !SENTENCE[kind] || (!data.plan && (kind === "rooms" || kind === "size"))) return null;
   return { quote, kind, data: SENTENCE[kind](quote, data), source, date };
 }
 

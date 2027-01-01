@@ -8,6 +8,8 @@ import { day, esc, unitIn } from "./html.js";
 import { aboutSite } from "./ladder.js";
 import { NO_HOUSE, officialRent, rentOf } from "../../rent_agent.js";
 import { noDataAnswer, offerLine } from "./owner.js";
+import { asksOwner } from "../owner_line.js";
+import { consentCardView } from "./consent_card.js";
 import { ASKING_DESK, askingLine } from "../asking.js";
 import { LEFT_OUT, whoLine, whoTag } from "./who.js";
 import { askRow, button, icon, listedSigns, SAMPLES_NOTE, signRow, verdict } from "./signs.js";
@@ -90,7 +92,12 @@ function verdictOf(state, flat, checked) {
 <p class="say"><b>${esc(STEP[asked.check])}</b></p>${rest.length ? `<div class="fit">${rest.map(askRow).join("")}</div>` : ""}`;
 }
 
-const ASK = `<button class="big a" data-action="ask" data-id="genuine">Ask the owner</button>`;
+const BUTTON = `<button class="big a" data-action="ask" data-id="genuine">Ask the owner</button>`;
+// BH-326: where the owner has an agent, the card stands open in the panel. What it sends is the flat's number.
+function askFor(flat) {
+  const line = asksOwner(flat);
+  return line ? consentCardView({ to: { name: line.name, domain: line.domain }, sends: { domain: line.domain, ref: flat.ref } }) : BUTTON;
+}
 
 // BH-036: an added address is compared with the official range. Where that is not known, the page says so.
 const COMPARED = `<p class="src">${whoTag("table")} The rent is compared with the official range of the Berliner Mietspiegel 2026.</p><button class="lnk" data-action="panel" data-id="rent">See the rent check</button>`;
@@ -109,11 +116,11 @@ function noListing(state, flat) {
   const result = checkFlat(flat);
   const found = result && (result.signs.length || result.ask.length) ? verdictOf(state, flat, result) : "";
   if (!found && noData(flat, "genuine")) return `${noDataAnswer("genuine")}${undoButton(state)}${deskPart(state, flat)}`;
-  return `${found}${offerLine(flat)}${ASK}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}${deskPart(state, flat)}`;
+  return `${found}${offerLine(flat)}${askFor(flat)}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}${deskPart(state, flat)}`;
 }
 
 function check(state, flat) {
-  return `${verdictOf(state, flat, checkFlat(flat))}${offerLine(flat)}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? rentSaid(flat) : ""}${undoButton(state)}
+  return `${verdictOf(state, flat, checkFlat(flat))}${offerLine(flat)}${askFor(flat)}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? rentSaid(flat) : ""}${undoButton(state)}
 ${deskPart(state, flat)}<h3>Read from the listing</h3><p class="src">Wrong? Correct it here.</p>${fieldRows(flat)}`;
 }
 

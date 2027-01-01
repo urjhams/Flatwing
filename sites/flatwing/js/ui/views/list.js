@@ -7,7 +7,7 @@ import { saidLine } from "../../who_said.js";
 import { saidOf } from "../remember.js";
 import { isKnown, sidesOf } from "../noise.js";
 import { floorOf, goesLast, hardSign, listed, openQuestions, ranking, stillAsked, unclearMonth } from "../store.js";
-import { askedHere, registerForm, registerPanel } from "./after.js";
+import { askedHere, registerPanel } from "./after.js";
 import { allView, askForm } from "./all.js";
 import { tabs, undoButton } from "./flat.js";
 import { esc, eur } from "./html.js";
@@ -29,7 +29,8 @@ const look = (flat) => `<button class="big" data-action="open" data-id="${flat.i
 // goes away once it was used.
 const FROM_OTHERS = ["site", "card", "message"];
 const answered = (state) => askedHere(state) || listed(state).some((f) => Object.values(f.got ?? {}).some((g) => FROM_OTHERS.includes(g.source)));
-const moveIn = (state) => (answered(state) ? `<div class="pan"><p><b>Moving in?</b></p>${registerForm(state)}</div>${registerPanel(state)}` : "");
+// The registering itself is one flat's (BH-314). What stays here is the assistant's card and answer.
+const moveIn = (state) => (answered(state) ? registerPanel(state) : "");
 
 const checkThere = (state, flat) => viewingView(state, flat, ["See the flat and meet the owner before you pay any money."]);
 
@@ -43,7 +44,7 @@ function goAndSee(state, flat) {
   const title = goTitle(flat);
   if (!answered(state)) return { up: "", after: `<div class="pan"><p><b>${title}</b></p>${says}</div>` };
   // With a real answer the registration step is there (BH-025): one folded line above the ranking.
-  return { up: `<details class="guide"><summary><b>${title}</b></summary>${says}${registerForm(state)}</details>`, after: registerPanel(state) };
+  return { up: `<details class="guide"><summary><b>${title}</b></summary>${says}</details>`, after: registerPanel(state) };
 }
 
 /** The line above the ranking, and the large cards that come after it. */
@@ -82,7 +83,7 @@ function note(state, flatOf) {
     return parts(short("Don't pay and don't send your ID", "<p>Every flat left here has a red warning, so none of them is first.</p>"), moveIn(state));
   if (!top) return parts(short("No flat is left", `<p>${flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p>`));
   const flat = flatOf(top.id);
-  return parts(short(goTitle(flat), `<p>${alone ? "" : "No open question can move it from first place."}</p><details><summary>Before you go</summary>${checkThere(state, flat)}</details>${look(flat)}`), `<div class="pan">${registerForm(state)}</div>${registerPanel(state)}`);
+  return parts(short(goTitle(flat), `<p>${alone ? "" : "No open question can move it from first place."}</p><details><summary>Before you go</summary>${checkThere(state, flat)}</details>${look(flat)}`), registerPanel(state));
 }
 
 const want = (state) => ([key, weight]) => `<button class="pill" data-action="want" data-id="${key}" aria-pressed="${weight > 0}">${DEMANDS[key].label}</button>`;

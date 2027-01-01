@@ -13,6 +13,7 @@ import { ASKING_CARD, askingLine, askingSites } from "../asking.js";
 import { whoLine } from "./who.js";
 import { noDataAnswer, QUESTIONS } from "./owner.js";
 import { ownerAnswerView } from "./owner_answer.js";
+import { asksOwner } from "../owner_line.js";
 import { askRow, signRow, verdict } from "./signs.js";
 
 const src = (text) => `<p class="src">${esc(text)}</p>`;
@@ -170,6 +171,6 @@ export function ladderView(state, flat) {
 <button class="big" data-action="read">Read it</button>`;
   return `${header}
 ${showsRefusal(state, flat) ? verdict(checkFlat(flat)) : ""}${answer}${first ? src(`Check at the viewing: ${title}`) : ""}${rentBack(flat, fact)}${asOwner}${replied(flat, fact, card.heard)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status"${card.heard === "sentence" ? " data-reply" : ""}>${esc(card.said)}</p>` : ""}${heardView(state, flat, fact)}${site}
-${site ? "" : codeBox(flat, card)}
+${site || (asksOwner(flat) && !card.code && !card.sending) ? "" : codeBox(flat, card)}
 ${first && !card.unloaded ? `<span class="lab">Paste the reply here</span>${reply}` : fold("Paste the reply here", flat.replies?.some((r) => r.fact === fact), reply)}</div>`;
 }

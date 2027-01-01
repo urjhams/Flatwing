@@ -25,6 +25,17 @@ import { answerTo, askedOf, usedUpView } from "./views/answers.js";
 import { flatLines } from "./answer_first.js";
 import { deskLine, DESK, fitView, NOT_PUBLIC } from "./views/fit.js";
 import { GUIDE, withGuide } from "./views/after.js";
+import { askPeer } from "../peer.js";
+import { settle } from "../settle.js";
+import { evidence, whichFits } from "../listing/check/which_fits.js";
+import { signsState } from "../tasks/register.js";
+import { rentMarks } from "../tasks/rent_marks.js";
+import { rentOf } from "../rent_agent.js";
+import { HEATING } from "../tasks/questions.js";
+import { askOwner, replyOwner } from "./ask_owner.js";
+import { askGuide, askPapers, askSigns } from "./ask_register.js";
+import { clearUp } from "./clear_up.js";
+import { ownerOf } from "./owner_line.js";
 import { flatView, tabs } from "./views/flat.js";
 import { keepView } from "./views/keep.js";
 import { day, esc } from "./views/html.js";
@@ -40,7 +51,7 @@ import { send as askModel } from "./read_send.js";
 import { checkClaims } from "../listing/check/check_claims.js";
 import { earlyOf, joined } from "./early.js";
 import { claimData } from "./claim_data.js";
-import { addSamples, askOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, seeFlat, stepRow, stopRow } from "./rows.js";
+import { addSamples, askOwner as askRowOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, search, seeFlat, stepRow, stopRow } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, seeButton, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -1390,11 +1401,12 @@ function typeNumber() {
 }
 
 function readReply() {
-  const { fact } = state.card;
+  const fact = state.card?.fact;
   const flat = openFlat();
   const text = $("reply").value;
   if (!text.trim()) return say("Paste the reply first.");
   $("reply").value = "";
+  if (state.panel !== "ask") return readSectionReply(flat, text);
   const done = hear(replies, flat.id, fact, text, { ask: false }); // nothing goes to a model before the visitor's press
   const read = read_reply(text, { flat: flat.id, fact, date: today(), company: flat.company });
   const marked = read.why && (read.signs.length || read.ask.length); // a warning sign or a question was added
@@ -1404,15 +1416,120 @@ function readReply() {
   earlyOf(text, false).then((early) => early && keepTyping({ ...state, flats: state.flats.map((f) => (f.id === flat.id ? { ...f, early: joined(f.early, early) } : f)) }));
   return done;
 }
+
+// ---- "Only the owner knows": every request waits for a yes on its card (BH-311, BH-324, BH-325) ----
+const onFlat = (id, more) => keepTyping({ ...state, flats: state.flats.map((f) => (f.id === id ? { ...f, ...(typeof more === "function" ? more(f) : more) } : f)) });
+let answerCard = null;
+const closeCard = (yes) => {
+  const done = answerCard;
+  answerCard = null;
+  if (state.consent) keepTyping({ ...state, consent: null });
+  done?.(yes);
+};
+/** The page's consent card as a promise: true after "Send it". A newer card says no to the one before it. */
+async function consent(card) {
+  await checkedList(); // the card's fold is the directory's line
+  closeCard(false);
+  return new Promise((done) => {
+    answerCard = done;
+    keepTyping({ ...state, consent: { at: state.at, card } });
+    reveal("#ask-card", { block: "nearest" });
+  });
+}
+const ownerAsk = (flat, tool) => (sends) => askPeer(ownerOf(flat), tool, sends);
+
+/** What an owner's agent said to a question, or why nothing came, on the flat. `question` is the words the visitor saw. */
+function ownerSaid(id, question, answer) {
+  if (answer.silent) return onFlat(id, (f) => ({ silent: answer, asked: null, sentWords: [...(f.sentWords ?? []), question] }));
+  if (!answer.sent && answer.sentence) return onFlat(id, { asked: { sentence: answer.sentence } });
+  onFlat(id, { asked: { question, answer } });
+  const value = question === HEATING && ({ yes: "yes", "yes if": "yes", no: "no" })[answer.answer];
+  if (value) keepTyping(settle(state, { flat: id, fact: "heating", value, source: "site", by: answer.by, date: answer.as_of ?? today() }));
+}
+async function askTheOwner(question) {
+  const flat = openFlat();
+  if (!question.trim()) return say("Write your question first.");
+  ownerSaid(flat.id, question, await askOwner(flat, question, { consent, ask: ownerAsk(flat, "answer_question") }));
+}
+async function replyToOwner() {
+  const flat = openFlat(), question = flat.asked?.answer?.question, reply = $("owner-reply").value;
+  if (!question || !reply.trim()) return say("Write your reply first.");
+  ownerSaid(flat.id, question, await replyOwner(flat, question, reply, { consent, ask: ownerAsk(flat, "answer_question") }));
+}
+async function askToSign() {
+  const flat = openFlat();
+  const answer = await askSigns(flat, { consent, ask: ownerAsk(flat, "answer_question") });
+  if (answer.silent) return onFlat(flat.id, { silent: answer });
+  if (answer.sent === false || answer.known === undefined) return say(answer.sentence ?? "The owner's answer has another shape. Nothing changed.");
+  onFlat(flat.id, { signs: answer });
+}
+async function clearClaim(id, quote) {
+  const flat = state.flats.find((f) => f.id === id);
+  const data = claimData(state, flat, { claims: flat.claims });
+  const done = await clearUp(state, id, quote, { consent, ask: ownerAsk(flat, "answer_claim"), evidenceFor: (claim) => evidence(claim, data), whichFits: (claim, answer) => whichFits(claim, answer, data) });
+  const { cleared, silent, sentWords } = done.flats.find((f) => f.id === id);
+  onFlat(id, { cleared, silent, sentWords });
+}
+async function askForPapers(group) {
+  const flat = openFlat();
+  if (offline()) return keepTyping({ ...state, register: { flat: flat.id, said: NEEDS_CONNECTION } });
+  // The date is not sent. It may be typed before or after the button, and the card draws the page again, so it is kept.
+  const typed = () => $("move-in")?.value || undefined;
+  let date = typed() ?? state.register?.moveIn;
+  const about = { group, get moveIn() { return date; } };
+  const result = await askPapers(about, {
+    consent: async (card) => {
+      const yes = await consent(card);
+      date = typed() ?? date;
+      return yes;
+    },
+    askTool: (request) => partners.register(request), signs: signsState(flat.signs),
+  });
+  if (state.register?.flat !== flat.id) return;
+  keepTyping({ ...state, register: { flat: flat.id, moveIn: date, ...(result.sent === false ? { said: result.sentence } : { result }) } });
+}
+async function askTheGuide(text) {
+  const flat = openFlat(), onGuide = (guide) => state.register?.flat === flat.id && keepTyping({ ...state, register: { ...state.register, guide } });
+  const answer = await askGuide(text, {
+    consent: async (card) => {
+      const yes = await consent(card);
+      if (yes) onGuide({ said: "Asking the Ankommen guide. This may take some seconds." });
+      return yes;
+    },
+    askAgent: ({ request }) => AssistantMount.partner(GUIDE_URL, request),
+  });
+  onGuide(answer.sentence ? { said: answer.sentence } : answer);
+}
+const GUIDE_URL = "https://ankommen-registration.pages.dev/registration_desk";
+
+// A reply pasted into the field of the section fills in every open question it answers, after the visitor's yes (BH-320).
+const signsReply = (text) => (!/wohnungsgeber|landlord'?s? confirmation/i.test(text) || text.includes("?") ? null
+  : /(?<!\p{L})(nein|nicht|kein\w*|no|not|won't)(?!\p{L})/iu.test(text) ? "no" : /(?<!\p{L})(ja|yes|unterschreibe|sign)(?!\p{L})/iu.test(text) ? "yes" : null);
+function readSectionReply(flat, text) {
+  const found = [], signs = [];
+  for (const fact of ["side", "pets", "heating", "viewings", "genuine"]) {
+    const read = read_reply(text, { flat: flat.id, fact, date: today(), company: flat.company });
+    if (read.settle) found.push({ words: read.quote, read });
+    else if (read.signs.length || read.ask.length) signs.push({ fact, read });
+  }
+  const sign = signsReply(text);
+  if (sign) found.push({ words: text.trim(), signs: { reply: sign, date: today() } });
+  if (signs.length) keepTyping(replied(state, flat.id, signs[0].fact, { ...signs[0].read, settle: null }, today())); // BH-035: the lines are marked
+  onFlat(flat.id, { replyRead: { found, why: found.length ? null : "This reply answers no open question, so nothing changed." } });
+  earlyOf(text, false).then((early) => early && onFlat(flat.id, (f) => ({ early: joined(f.early, early) })));
+}
+function applyReply(yes) {
+  const flat = openFlat(), { found = [] } = flat.replyRead ?? {};
+  if (yes) for (const one of found) {
+    if (one.read) keepTyping(replied(state, flat.id, one.read.settle.fact, one.read, today()));
+    else onFlat(flat.id, { signs: one.signs });
+  }
+  onFlat(flat.id, { replyRead: null });
+}
 /** The page as hear() sees it: the second reader is the assistant's listing_reader (ui/assistant.js). */
 const replies = { get: () => state, update: (next) => update(next), read: (request) => AssistantMount.reader(request), get keyed() { return AssistantMount.keyed; } };
 
 // What a move needs, from the registration guide (BH-021). Only the three choices leave.
-const askGuide = () => {
-  update(onAfter(state, { group: $("group").value || "non_eu", activity: $("activity").value || "employee", at: state.at }));
-  needList(); // the card says whose site it is
-};
-
 async function sendGuide() {
   if (sending) return say("A question is still on its way.");
   if (!state.after) return;
@@ -1804,6 +1921,8 @@ async function submitted(event) {
   if (fromAssistant(event)) return;
   if (event.target?.id === "key-form") return saveKey("ai");
   if (event.target?.id === "free-key-form") return saveKey("free");
+  if (event.target?.id === "ask-owner") return askTheOwner($("owner-question").value);
+  if (event.target?.id === "ask-guide") return askTheGuide($("guide-question").value);
   suggest.close();
   if (event.target?.id === "add-bar") return addFromForm("street");
   if (event.target?.id === "add-more") return addFromForm("text");
@@ -1866,7 +1985,7 @@ async function searchRows() {
     return add(row.text);
   }
   const owned = state.rows.find((r) => r.owner);
-  if (owned) return update(askOwner(state, owned.owner.domain, aboutSite(owned.owner))); // the card comes before anything is sent (BH-014)
+  if (owned) return update(askRowOwner(state, owned.owner.domain, aboutSite(owned.owner))); // the card comes before anything is sent (BH-014)
   return fly();
 }
 /** "Send it" or "Do not send" on a row's card. */
@@ -1908,7 +2027,8 @@ async function fly(checkUnit) {
   if (!next.flying) return update(next); // the row's line says what to do
   // A bare address opens when the register has answered; there is nothing to read at it (BH-280).
   awaited = next.waiting;
-  const fresh = next.flats.filter((f) => f.text && (f.id === next.flying || !state.flats.some((g) => g.id === f.id)));
+  // A sample that stood in the box is read too, also where another flat is flown to (BH-323).
+  const fresh = next.flats.filter((f) => f.text && (f.id === next.flying || state.rows.some((r) => r.sample === f.id) || !state.flats.some((g) => g.id === f.id)));
   const read = Boolean(next.flats.find((f) => f.id === next.flying).text);
   update(next.waiting || read ? next : open(next, next.flying));
   fresh.forEach((f) => readFlat(f.id));
@@ -2028,7 +2148,17 @@ function clicked(event) {
   else if (action === "samples") update(addSamples(state));
   else if (action === "see-flat") see(id);
   // ponytail: no owner's agent offers a tool for a claim yet, so the press says so and nothing goes out
-  else if (action === "clear-up") say("The owner's agent cannot be asked this yet. Nothing was sent.");
+  else if (action === "clear-up") clearClaim(id, button.dataset.quote);
+  else if (action === "ask-offered") askTheOwner(id);
+  else if (action === "owner-reply") replyToOwner();
+  else if (action === "register-owner") askToSign();
+  else if (action === "register-papers") keepTyping({ ...state, register: { flat: state.at } });
+  else if (action === "register-group") askForPapers(id);
+  else if (action === "consent-yes" && answerCard) closeCard(true);
+  else if (action === "consent-yes" && state.panel === "offer") openLadder("genuine").then(send);
+  else if (action === "consent-no") { if (answerCard) closeCard(false); say("Nothing was sent."); }
+  else if (action === "confirm" && id === "reply") applyReply(true);
+  else if (action === "heard" && openFlat()?.replyRead) applyReply(id === "yes");
   else if (action === "row-send" || action === "row-decline") answerRow(id, action === "row-send");
   else if (action === "list") {
     update(open(state, "list"));
@@ -2112,13 +2242,16 @@ function clicked(event) {
   else if (action === "floor") update(setFloor(state, state.at, Number(id)));
   else if (action === "send") { send(); showLine(); }
   else if (action === "decline") { update(onCard(state, { declined: true, said: "Nothing was sent." })); showLine(); }
-  else if (action === "register") askGuide();
   else if (action === "register-send") { sendGuide(); showSaid(); }
   else if (action === "register-decline") { update(onAfter(state, { ...state.after, said: "Nothing was sent." })); showSaid(); }
   else if (action === "desk") openDesk(Number(id));
   else if (action === "desk-send") sendDesk();
   else if (action === "desk-decline") update(onDesk(state, { ...state.desk, said: "Nothing was sent." }));
-  else if (action === "code") typeCode();
+  else if (action === "code" && state.panel !== "ask") { // the fold of the section (BH-319): the card opens with its panel
+    const code = $("code").value.trim().toUpperCase();
+    if (CARD_CODE.test(code)) openLadder("heating", code);
+    else say("A code looks like FW-7K2M. Nothing was sent.");
+  } else if (action === "code") typeCode();
   else if (action === "card-send") sendCode();
   else if (action === "card-decline") update(onCard(state, { code: null, said: "Nothing was sent." }));
   else if (action === "adno") typeNumber();
@@ -2143,6 +2276,7 @@ function clicked(event) {
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));
   else if (action === "confirm") update(confirm(state, state.at, id));
   else if (action === "dismiss") update(dismiss(state, state.at, id));
+  else if (action === "rent-normal") keepTyping({ ...state, marks: { flat: state.at, result: rentMarks(rentOf(openFlat()).check, state.rents?.[state.at]?.rents ?? null) } });
   else if (action?.startsWith("rent-")) rentDesk.press(action, $("rent-year"));
 }
 document.addEventListener("change", (event) => {
