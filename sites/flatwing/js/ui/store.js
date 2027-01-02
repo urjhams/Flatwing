@@ -9,7 +9,7 @@ import { grossOnly, possible, sumOf } from "../cost.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
-import { BERLIN_ONLY, elsewhere, parseAddress, STREET_WORD } from "../berlin.js";
+import { awayReason, elsewhere, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { normalise, split, suggest } from "../streets.js";
 import { districtsOf } from "./suggest.js";
@@ -370,7 +370,8 @@ export function placeAt(state, flatId, typed) {
   const flat = state.flats.find((f) => f.id === flatId);
   if (!flat || flat.sample || flat.address || flat.looking) return state;
   const line = typedForm(String(typed).trim()).line;
-  if (elsewhere(line)) return show(state, { notice: refusal(line, BERLIN_ONLY) });
+  const town = elsewhere(line);
+  if (town) return show(state, { notice: awayReason(line, town) });
   const at = parseAddress(line);
   if (!at || !/\p{L}/u.test(at.street)) return show(state, { notice: NOT_AN_ADDRESS });
   const street = `${at.street} ${at.number}${at.suffix || ""}`;
@@ -429,7 +430,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
   // A number over 999 is read as a year in a listing. Typed behind a street, it is a house the register cannot have.
   const big = !listed && !place.address && kind === "text" && !typed.includes("\n") && parseAddress(tidied.line);
   if (big && big.number > 999 && STREET_WORD.test(big.street)) return show(state, { notice: refusal(readBack(typed), NO_ADDRESS) });
-  if (place.elsewhere) return show(state, { notice: refusal(readBack(typed, place.elsewhere), BERLIN_ONLY) });
+  if (place.elsewhere) return show(state, { notice: awayReason(readBack(typed, place.elsewhere), place.elsewhere) });
   if (place.outside && !at) return show(state, { notice: refusal(`the map pin ${place.coords.join(", ")}`, OUTSIDE) });
   if (!at && !listed && !place.coords) {
     const street = kind === "text" && !ASKS.test(typed) ? houseless(typed) : undefined;

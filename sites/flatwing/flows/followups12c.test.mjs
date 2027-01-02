@@ -34,7 +34,7 @@ test("a flat's own address outside Berlin refuses the listing, whatever else nam
   ]) {
     for (const text of [listing(address, line), [address, line].join("\n")]) {
       const state = addText(createState(), text);
-      assert.match(state.notice ?? "", /Berlin only/, text);
+      assert.match(state.notice ?? "", /only know Berlin|Berlin only/, text);
       assert.equal(state.flats.length, 3, text);
     }
   }
@@ -45,7 +45,7 @@ test("another town named in a sentence refuses nothing, with a Berlin address or
   for (const text of [listing("Karl-Marx-Allee 90, 10243 Berlin", "Blick bis Potsdam"), listing("Vom Balkon sieht man bis nach Potsdam.")]) {
     const state = addText(createState(), text);
     assert.equal(state.flats.length, 4, text);
-    assert.doesNotMatch(state.notice ?? "", /Berlin only/, text);
+    assert.doesNotMatch(state.notice ?? "", /only know Berlin|Berlin only/, text);
   }
 });
 
@@ -54,7 +54,7 @@ test("an office's address elsewhere refuses nothing in a text that names Berlin"
   for (const label of ["Büro", "Office", "Hausverwaltung", "Kontakt"]) {
     const state = addText(createState(), listing("Wohnen in Berlin", `${label}: Hauptstr. 3, 80331 München`));
     assert.equal(state.flats.length, 4, label);
-    assert.doesNotMatch(state.notice ?? "", /Berlin only/, label);
+    assert.doesNotMatch(state.notice ?? "", /only know Berlin|Berlin only/, label);
   }
 });
 

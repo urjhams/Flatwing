@@ -48,7 +48,8 @@ test("a house number stuck to Str. is read", () => {
   assert.deepEqual(parseAddress("Turmstr.21, 10559 Berlin"), { street: "Turmstraße", number: 21, suffix: null, plz: "10559" });
 });
 
-const BERLIN_ONLY = /^I read: .+\. Flatwing knows Berlin only for now\.$/;
+// The town is named (ANSWERS-7 section 4); a postcode alone names none, so the older sentence stays for it.
+const BERLIN_ONLY = /^(?:This flat is in (?:München|Potsdam|Schönefeld)\. I only know Berlin\.|I read: Marienplatz 1, 80331\. Flatwing knows Berlin only for now\.)$/;
 
 // BH-017
 test("an address in another city is refused before any lookup, and the refusal says what was read", async () => {
@@ -61,7 +62,7 @@ test("an address in another city is refused before any lookup, and the refusal s
     assert.equal(flat, undefined, text);
     assert.match(notice, BERLIN_ONLY, text);
   }
-  assert.equal(typed("Marienplatz 1, 80331 München").notice, "I read: Marienplatz 1, 80331 München. Flatwing knows Berlin only for now.");
+  assert.equal(typed("Marienplatz 1, 80331 München").notice, "This flat is in München. I only know Berlin.");
 });
 
 test("a Berlin postcode with Berlin, a district or nothing after it is not refused", () => {
@@ -85,7 +86,7 @@ test("a company's address in another city does not refuse a Berlin listing", () 
   for (const lines of [["Turmstr. 21, 10559 Berlin", "Sample Wohnen AG", "Am Markt 2, 44803 Bochum"], ["10559 Berlin", "Sample Wohnen AG", "Am Markt 2", "44803 Bochum"]]) {
     const { flat, notice } = typed(listing(...lines));
     assert.ok(flat, lines.join("/"));
-    assert.equal(notice?.includes("Berlin only") ?? false, false, lines.join("/"));
+    assert.equal(/Berlin only|only know Berlin/.test(notice ?? ""), false, lines.join("/"));
   }
 });
 
