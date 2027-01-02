@@ -1168,7 +1168,7 @@ const update = (next) => {
   askTheCity();
   askHints();
   if (state.panel === "offer" && openFlat() && deskOffers(openFlat()).length) needList(); // is the desk public?
-  if (!directory.lines && state.flats.some((f) => Object.values(f.got ?? {}).some((got) => got.source === "site"))) needList(); // whether that site is a demo company
+  if (!directory.lines && (state.panel === "offer" || state.flats.some((f) => Object.values(f.got ?? {}).some((got) => got.source === "site")))) needList(); // whether that site is a demo company
   offerForget();
 };
 // The rent check of the page (rent_desk.js).
@@ -1460,7 +1460,8 @@ function waitFor(flat, tool, shows, more = []) {
   const ask = (sends) => {
     mine = { at: flat.id, by, shows, state: "asking", steps: ["Flatwing", by, ...more], since: Date.now() };
     keepTyping({ ...state, wait: mine });
-    return askPeer(line, tool, sends);
+    rest($("pages").querySelector?.(".waiting")); // its clock is its top edge: not under a headline that sticks
+    return askPeer(ownerOf(flat), tool, sends); // not `line`: his yes has read the directory since
   };
   const end = (answer) => {
     if (!mine || state.wait !== mine) return;
