@@ -34,3 +34,18 @@ test("BH-171 a phone number written with dots goes too, and a date stays", async
   assert.equal(hasContact("Tel 030.1234567"), true);
   assert.equal(hasContact(cleaned), false);
 });
+
+test("BH-171 a phone number with spaces around a dash, an en dash, brackets or a no-break space goes, and dates and year ranges stay", async () => {
+  const { clean, hasContact } = await import("./clean.js");
+  const numbers = ["030 - 123 45 67", "0176\u20131234567", "030\u00a0123\u00a045\u00a067", "+49 (0) 176 - 1234567"];
+  for (const number of numbers) {
+    const cleaned = clean(`Besichtigung unter ${number} möglich`);
+    assert.doesNotMatch(cleaned, /\d/, `left of ${number}: ${cleaned}`);
+    assert.equal(hasContact(`Besichtigung unter ${number}`), true, number);
+  }
+  const stay = ["Baujahr 1965 \u2013 1972", "Baujahr: 2019-2024", "Frei ab 01.06.2029 - 31.12.2029", "Fertigstellung 06/2027 \u2013 12/2027", "Etage: 0 von 4, 60 m², 2 Zimmer, 10179 Berlin", "Kaltmiete 1.050,00 € - 1.200,00 €"];
+  for (const line of stay) {
+    assert.equal(clean(line), line);
+    assert.equal(hasContact(line), false, line);
+  }
+});
