@@ -435,3 +435,23 @@ D-036 to D-058 as they stand on dev (2887bc1b), by reading the code; no browser 
 Left out (order nothing for the page): none; each of D-036 to D-058 has a row. A-001 (rulings of the lead) is not a D- decision and has no row.
 
 Built in the phase of 31 December (items 3 and 4 of Quân's order), so not waiting for the next prompt: the rows of D-036 about the prepared message and the write tool, the rows of D-045 about "Show me in 30 seconds", the sample tiles and "Try it as the owner", and the rows of D-048, D-050 and D-051 about reading a PDF or a picture on the start page. Real streets and trees and sample furniture (D-053, D-056, D-057) pause until 6 January 2027.
+
+## The checkpoint of 2 January 2027 (part 3 and real-print-2), left open
+
+- `sites/flatwing/js/ui/dom.js:1496-1501`: seen() does not check that the open flat is the one asked (BH-361); askToSign's rest() does the same. Fix: return when state.at !== wait.at.
+- `sites/flatwing/js/ui/views/stand.js:33-35,109`: with more than 3 flats and no question, Keep on every 'can go' row leaves no rows, no comparison and no 'Compare now' (read in the code, not run).
+- `sites/flatwing/js/ui/dom.js:2318`: the rent limit strips every non-digit, so '900,00' is 90000.
+- `sites/flatwing/js/ui/ask_owner.js:24-28`: 'Stop waiting' of an earlier wait can abort a consent card still open: take stopper.signal after consent.
+- `sites/flatwing/js/listing/read/second_reader.js:19`: SAYS.warm matches 'Warmwasser'.
+- `sites/flatwing/js/listing/read/second_reader.js:160`: a price per m² without its unit on the line passes as cold rent; drop a rent or warm claim under about 100.
+- `sites/flatwing/js/listing/read/second_reader.js:160`: 'Nebenkosten inkl. Heizkosten' is accepted as a heating figure.
+- `sites/relay/src/worker.js listing() LISTING_MS`: the fallback cannot reach the page when the first model is slow (latent while LISTING_MODEL is empty).
+- `sites/flatwing/flows/parts_cases_test.mjs:71`: the overlap audit skips every pair where one control is in .chips.asks; BH-370's covering case too.
+- `sites/flatwing/flows/capsule_cases_test.mjs:883`: 'the opened answer comes into view' passes when no answer opened.
+- `sites/flatwing/flows/flight_cases_test.mjs:191`: the haze case no longer measures the default closed-tiles flight.
+- `sites/flatwing/js/listing/read/second_reader.js:190`: every dropped PDF with text is sent, also one that is no listing; send only with a rent and a size or rooms.
+- `sites/flatwing/styles/parts.css:46`: '1 set aside' is squeezed to one word a line; .asided p{margin:0;flex:1 0 auto}.
+- `sites/flatwing/js/ui/views/register_here.js:18`: 'not asked yet' stands above 'did not answer'.
+- `sites/flatwing/js/ui/dom.js:1121`: without a sticking headline a strip of the tiles shows above the opened answer.
+- `sites/flatwing/js/ui/views/claims.js:70`: the AI model's failure message stands above the claims card's title.
+- `sites/flatwing/js/ui/views/list.js:190`: DS-05 and DS-07: map and cards now stand above 'Your ranking'; rehearse the scroll and note it in live-demo.md.
