@@ -3,6 +3,7 @@
 // Simple boxes of real sizes, placed by rules from the plan alone (D-053, D-057). Only a room whose name says its type is
 // furnished, any other stays empty. Every piece stands with its back to a wall and has free floor in front; none stands in
 // a wall or in the way of a door, and nothing tall before a window. What does not fit is taken smaller or left out.
+// Few boxes a piece: no more in a house than the prototype's furniture had (16 and 21), so the picture costs no more.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { KREUZBERG_FLAT } from "./sample_flat.js";
@@ -13,14 +14,14 @@ const SILL = 1; // from this height on a piece is tall: the walls are cut at 1.5
 const STEP = 0.1, NEAR = 0.06; // metres: between two places that are tried; how far a wall's drawn edge may lie behind a back
 
 // A piece: [name, x, y, width, depth, ...boxes], in metres along the wall and away from it. A box: [kind (flat.js), x, y,
-// width, depth, height, from the floor]. A group is one size of what belongs together: { w, d, front, pieces }.
-const bed = (x, w) => ["Bed", x, 0, w, 2, ["l", 0, 0.05, w, 1.95, 0.5], ["w", 0, 0, w, 0.05, 1], ...(w > 1.2 ? [0.1, w / 2 + 0.05] : [0.1]).map((at) => ["p", at, 0.12, (w > 1.2 ? w / 2 : w) - 0.15, 0.4, 0.12, 0.5])];
+// width, depth, height, from the floor]. A group is one size of what belongs together: { w, d, pieces }.
+const bed = (x, w) => ["Bed", x, 0, w, 2, ["l", 0, 0, w, 2, 0.5], ["p", 0.1, 0.1, w - 0.2, 0.4, 0.12, 0.5]];
 const box = (name, kind, w, d, high, x = 0, y = 0) => [name, x, y, w, d, [kind, 0, 0, w, d, high]];
 const sofa = (w, x = 0) => ["Sofa", x, 0, w, 0.95, ["s", 0, 0.24, w, 0.71, 0.42], ["s", 0, 0, w, 0.24, 0.85]];
-const table = (name, w, d) => ({ w, d: d + 0.45, pieces: [box(name, "w", w, d, 0.74), box("Chair", "s", 0.45, 0.45, 0.46, w / 2 - 0.225, d)] });
-const counter = (w) => ["Kitchen counter", 0, 0, w, 0.6, ["s", 0, 0, w, 0.6, 0.9], ["w", 0.15, 0.06, 0.55, 0.48, 0.02, 0.9], ["l", w - 0.75, 0.08, 0.6, 0.44, 0.02, 0.9]];
 const one = (...pieces) => ({ w: Math.max(...pieces.map((p) => p[1] + p[3])), d: Math.max(...pieces.map((p) => p[2] + p[4])), pieces });
+const table = (name, w, d) => one(box(name, "w", w, d, 0.74));
 const NIGHT = (x) => box("Bedside table", "w", 0.45, 0.4, 0.45, x);
+const DINING = [table("Dining table", 1.4, 0.8), table("Dining table", 0.8, 0.8)]; // in the kitchen, or without one in the living room
 /** What a room gets, one after the other: each time the first size that has a place. */
 const ROOMS = {
   Bedroom: [
@@ -30,13 +31,13 @@ const ROOMS = {
   "Living room": [
     [one(sofa(2.2), box("Low table", "w", 1.1, 0.6, 0.36, 0.55, 1.35)), one(sofa(2.2)), one(sofa(1.6))],
     [1.6, 1.2].map((w) => ({ ...one(box("TV board", "w", w, 0.4, 0.5)), faces: true })),
-    [table("Dining table", 1.4, 0.8), table("Dining table", 0.8, 0.8)],
+    DINING,
   ],
-  Kitchen: [[2.4, 1.8].map((w) => one(counter(w))), [table("Dining table", 1.2, 0.8), table("Dining table", 0.8, 0.8)]],
+  Kitchen: [[2.4, 1.8].map((w) => one(box("Kitchen counter", "s", w, 0.6, 0.9))), DINING],
   Bath: [
     [0.9, 0.8].map((w) => one(box("Shower", "l", w, w, 0.12))),
     [one(box("Basin", "l", 0.6, 0.45, 0.85))],
-    [one(["WC", 0, 0, 0.4, 0.65, ["l", 0, 0.18, 0.4, 0.47, 0.42], ["l", 0, 0, 0.4, 0.18, 0.9]])],
+    [one(box("WC", "l", 0.4, 0.65, 0.42))],
   ],
   Study: [[table("Desk", 1.4, 0.7), table("Desk", 1, 0.6)], [1.2, 0.8].map((w) => one(box("Shelf", "w", w, 0.35, 1.4)))],
 };
@@ -100,7 +101,8 @@ function furnishRoom(room, groups, walls, windows, doors) {
 // for names the reader is sure of.
 export function furnitureOf({ walls, rooms, open = [] }) {
   const thick = walls.filter((r) => r[2] - r[0] > 0.03 && r[3] - r[1] > 0.03), windows = open.filter((o) => o.kind === "window").map((o) => o.r), doors = open.filter((o) => o.kind !== "window");
-  return rooms.flatMap((room) => (Object.hasOwn(ROOMS, room.name) && room.floor ? furnishRoom(room, ROOMS[room.name], thick, windows, doors) : []));
+  const groups = ({ name }) => ROOMS[name].filter((sizes) => sizes !== DINING || name === "Kitchen" || !rooms.some((r) => r.name === "Kitchen"));
+  return rooms.flatMap((room) => (Object.hasOwn(ROOMS, room.name) && room.floor ? furnishRoom(room, groups(room), thick, windows, doors) : []));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) for (const [name, plan] of [["./sample_flat.js", KREUZBERG_FLAT], ["../marzahn_flat.js", MARZAHN_FLAT]]) {

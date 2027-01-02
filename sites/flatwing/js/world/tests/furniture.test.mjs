@@ -57,6 +57,10 @@ for (const [name, plan] of PLANS) {
   });
 }
 
+test("no house has more boxes than the prototype's furniture had: the picture costs no more", () => {
+  assert.deepEqual([KREUZBERG_FLAT.things.length <= 16, MARZAHN_FLAT.things.length <= 21], [true, true]);
+});
+
 test("only a room whose name says its type is furnished", () => {
   const furnished = (plan) => [...new Set(plan.things.map((t) => roomOf(plan, t).name))].sort();
   assert.deepEqual(furnished(KREUZBERG_FLAT), ["Bath", "Bedroom", "Kitchen", "Living room", "Study"]);
