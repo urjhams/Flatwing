@@ -49,6 +49,18 @@ function standIns({ pdf = { no: null, pages: [textPage()] }, listed = listing(),
 }
 const readWith = async (input, given) => (await readers()).readFlatFile(input, given);
 
+test("BH-250 a word of the description or the size of a terrace is no fact of the flat", async () => {
+  const read = (...lines) => readWith(file("print.pdf", "application/pdf"), standIns({ pdf: { no: null, pages: [{ ...textPage(), words: lines.map((text, i) => ({ text, box: [0, i * 20, 100, i * 20 + 10], confidence: 100 })) }] } }));
+  for (const lines of [["Im EG ist eine Bäckerei.", "Terrasse 15 m²"], ["Balkon ca. 6 m²", "Im Erdgeschoss ist ein Café."], ["Schlafzimmer mit 14 m²", "15 m² Terrasse"], ["Keller: 5 m²"]]) {
+    const { facts } = await read(...lines);
+    assert.deepEqual([facts.floor, facts.size], [undefined, undefined], lines.join(" / "));
+  }
+  for (const [lines, floor, size] of [[["Etage: EG", "Wohnfläche: 64 m²"], 0, 64], [["Erdgeschosswohnung im EG mit Terrasse 15 m²", "2 Zimmer, 56 m²"], 0, 56], [["56 m² Wohnung mit Balkon"], undefined, 56], [["Balkon Wohnfläche: 71 m²"], undefined, 71], [["Etage", "Erdgeschoss"], 0, undefined]]) {
+    const { facts } = await read(...lines);
+    assert.deepEqual([facts.floor, facts.size], [floor, size], lines.join(" / "));
+  }
+});
+
 test("BH-250 one function takes a file and gives the facts, the streets, the floor plan picture and the reason", async () => {
   const text = standIns({ listed: listing({ flat: { rent: 700, size: 60 }, streets: ["Karl-Marx-Allee 90, 10243 Berlin"] }) });
   const first = await readWith(file("listing.pdf", "application/pdf"), text);

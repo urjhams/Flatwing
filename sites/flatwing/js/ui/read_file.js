@@ -84,6 +84,13 @@ function textOf({ words = [] }) {
     .join("\n").replace(NEXT_PAIR, "\n").replace(/ ²/g, "²"); // "72 m ²", as a print cuts it
 }
 
+// A floor field, or the flat's own word for the ground floor.
+const GROUND = /^(?:Etage|Geschoss|Stockwerk|floor)\s*:?\s*(?:EG|Erdgeschoss|ground|0)(?![\p{L}\d])|Erdgeschoss-?wohnung/imu;
+// The area of a balcony, a terrace, a cellar or a room, never the flat's size: the word and its figure, on one line.
+const PART = "(?:(?<!\\p{L})(?:\\p{L}*(?:balkon|terrasse|loggia|keller|garten|küche|\\p{L}zimmer)|abstell\\p{L}*|nutzfläche|bad|flur|diele|balcony|terrace|cellar|bedroom|kitchen)(?!\\p{L}))";
+const AREA = "\\d+(?:[.,]\\d+)?\\s*(?:m²|m2|qm)";
+const PART_AREA = new RegExp(`${PART}(?:ca\\.|(?!wohnfl)[^\\d\\n.,;]){0,20}${AREA}|${AREA}[^\\S\\n]*(?:große[rsn]?[^\\S\\n]+)?${PART}`, "giu");
+
 // What the text of a file may add to the strict reader's facts.
 const FROM_TEXT = ["rent", "service", "heat", "warm", "size", "rooms", "floor", "floors", "ready"];
 
@@ -155,7 +162,9 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
       out.facts = { ...listing.flat };
       out.unsure = listing.both;
       // What the strict reader did not find is read from the text, as a pasted listing is. Two values: not sure.
-      const own = thisFlat(out.text), said = readInput(own).flat;
+      const own = thisFlat(out.text), said = readInput(own.replace(PART_AREA, "")).flat;
+      // A "EG" somewhere in the description is the bakery's as often as the flat's.
+      if (said.floor === 0 && !GROUND.test(own)) delete said.floor;
       const second = { ...Object.fromEntries(FROM_TEXT.map((name) => [name, said[name]])), year: (await import("../rent_agent.js")).listedYear(own) };
       for (const [name, value] of Object.entries(second)) {
         if (value === undefined || name in out.unsure) continue;
