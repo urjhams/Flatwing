@@ -2419,9 +2419,11 @@ function clicked(event) {
   else if (action === "confirm") update(confirm(state, state.at, id));
   else if (action === "dismiss") update(dismiss(state, state.at, id));
   else if (action === "rent-normal") {
-    if (id && state.at !== id) see(id); // on the start page after Search
+    const came = id && state.at !== id; // from the start page after Search
+    if (came) see(id);
     const { words, now } = rentVerdict(openFlat()); // without a check the flat's view says the verdict's one sentence
     keepTyping({ ...state, marks: { flat: state.at, result: words ? rentMarks(now.check, state.rents?.[state.at]?.rents ?? null) : null } });
+    if (came) reveal(".marks", { block: "center" }); // the answer stands far down the flat's page
   }
   else if (action?.startsWith("rent-")) rentDesk.press(action, $("rent-year"));
 }
