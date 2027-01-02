@@ -101,6 +101,13 @@ test("BH-371 All flats asks the one question that can decide, with two equal but
   assert.match(view(none), /id="compare"/);
 });
 
+test("BH-371 a scam flat in the list does not take the one question away", () => {
+  const { kreuzberg, marzahn, karlshorst } = samples();
+  const html = view([copy(kreuzberg, "added-1", "Anton"), copy(marzahn, "added-2", "Berta"), copy(kreuzberg, "added-3", "Caesar"), copy(marzahn, "added-4", "Dora"), karlshorst]);
+  assert.ok(element(html, /<[a-z]+\b[^>]*id="decide"/), "the question");
+  assert.ok(buttons(html).some((b) => b.text === "Compare now"));
+});
+
 test("BH-372 All flats compares up to three side by side and says which to see first", () => {
   const { kreuzberg, marzahn } = samples();
   const three = [copy(kreuzberg, "added-1", "Anton"), copy(marzahn, "added-2", "Berta"), copy(kreuzberg, "added-3", "Caesar", 0.3)];

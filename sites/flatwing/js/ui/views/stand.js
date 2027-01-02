@@ -105,7 +105,7 @@ export function standView(state) {
   const warned = flats.filter(hardSign).map(scam).join("");
   const aside = all.filter((f) => state.setAside?.includes(f.id));
   const gone = aside.length ? `<div class="asided"><p>${aside.length} set aside</p>${button("unaside", "Undo")}${aside.map((f) => button("unaside", `Bring back ${esc(f.name)}`, f.id)).join("")}</div>` : "";
-  const ask = question && flats.length - warned.length > 0 && found.ranks.length > 3 && !state.compareNow ? decideView(found) : "";
+  const ask = question && found.ranks.length > 3 && !state.compareNow ? decideView(found) : "";
   const body = canGo.length && !state.compareNow ? canGoView(found) : ask || compareView(state, found);
   return map(all, ranks) + warned + gone + body;
 }
