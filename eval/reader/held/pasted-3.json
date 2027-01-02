@@ -1,0 +1,18 @@
+{
+ "id": "pasted-3",
+ "kind": "pasted",
+ "note": "office address in the text, letter in the house number",
+ "text": "Anbieter: Muster Wohnen GmbH, Büro: Turmstraße 21, 10559 Berlin\nObjekt: Greifswalder Straße 33B, 10405 Berlin\nNettokaltmiete 815,40 €\nBetriebskosten 142,10 €\nHeizkosten 76,50 €\nGesamtmiete 1.034,00 €\nWohnfläche ca. 49,80 m²\nZimmer 2\nEtage 4 von 6\nBaujahr: 1973",
+ "expected": {
+  "rent": 815.4,
+  "service": 142.1,
+  "heat": 76.5,
+  "warm": 1034,
+  "size": 49.8,
+  "rooms": 2,
+  "floor": 4,
+  "floors": 6,
+  "year": 1973,
+  "address": "Greifswalder Straße 33B, 10405 Berlin"
+ }
+}

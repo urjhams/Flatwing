@@ -1,0 +1,19 @@
+{
+ "id": "pasted-2",
+ "kind": "pasted",
+ "note": "old rent and new rent, figures inside sentences",
+ "text": "Wir vermieten zum 1. Juni 2027 unsere Wohnung in der Danziger Straße 101, 10405 Berlin.\nSie liegt im 2. OG eines Hauses von 1895 mit vier Etagen und hat drei Zimmer auf 78 Quadratmetern.\nBisher kostete sie 990 Euro kalt, ab Neuvermietung sind es 1.240 Euro kalt.\nDazu kommen 210 Euro Nebenkosten und 120 Euro Heizkosten, zusammen also 1.570 Euro im Monat.",
+ "expected": {
+  "rent": 1240,
+  "service": 210,
+  "heat": 120,
+  "warm": 1570,
+  "size": 78,
+  "rooms": 3,
+  "floor": 2,
+  "floors": 4,
+  "year": 1895,
+  "ready": "2027-06-01",
+  "address": "Danziger Straße 101, 10405 Berlin"
+ }
+}

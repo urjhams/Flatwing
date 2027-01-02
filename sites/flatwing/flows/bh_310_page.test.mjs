@@ -190,17 +190,17 @@ const earlyWalk = async (t, lanes) => {
   return { early, flat, page };
 };
 
-// Parked, it runs and is reported as todo: it waits for Quân's ruling on BH-313 against BH-039. BH-313 hands a pasted
-// reply to the model, BH-039 keeps a pasted reply on the device. Until he rules the reply stays on the device, so this
-// case fails at the reply's model. The other cases of BH-313 pass, and the id is off the waiting list for them.
-test("BH-313 a model of Too early to ask gets only the cleaned text", { todo: "parked: waits for a ruling, BH-313 against BH-039" }, async (t) => {
+// Ruled by Quân's addition 4 of 1 January 2027 (part F, with BH-039 and BH-320): a pasted reply stays on the device.
+// The model of F4 gets the listing's cleaned text; the reply is read by the page's own word list, with no model.
+test("BH-313 a model of Too early to ask gets only the listing's cleaned text, and a pasted reply gets no model", async (t) => {
   const { early } = await earlyWalk(t);
   assert.equal(early.length, 2, "the listing and the pasted reply");
-  for (const [text, options] of early) {
-    assert.match(text, /Kopie Ihres Ausweises/);
-    assert.doesNotMatch(text, PRIVATE);
-    assert.equal(typeof options.model, "function");
-  }
+  const [[listing, first], [reply, second]] = early;
+  assert.match(listing, /Kopie Ihres Ausweises/);
+  assert.doesNotMatch(listing, PRIVATE);
+  assert.equal(typeof first.model, "function");
+  assert.match(reply, /Kopie Ihres Ausweises/);
+  assert.equal(second?.model, undefined, "the reply is sent to no model");
 });
 
 test("BH-313 with the switch off or a failed cleaning Too early to ask runs without a model", async (t) => {

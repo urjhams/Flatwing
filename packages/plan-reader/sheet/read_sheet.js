@@ -5,12 +5,13 @@
 // The floor, the address, the map and north have their second witness outside the sheet (the house, the city's address
 // lookup, the city outline), so here they are only read.
 import { findFlat, resized } from "./find_flat.js";
-import { isPlan, readPicture, total, twoLevels } from "../ui/plan_math.js";
-import { checkRooms, checkSize, scaleOf } from "./checks.js";
+import { toFlat } from "../to_flat.js";
+import { isPlan, isShaded, readPicture, total, twoLevels } from "../ui/plan_math.js";
+import { checkRooms, checkSize, isOutdoor, scaleOf } from "./checks.js";
 import { readFacts } from "./facts.js";
 import { toLines } from "./lines.js";
 import { readMarks } from "./marks.js";
-import { placed, readTable } from "./table.js";
+import { MISREAD_UNIT, placed, readTable } from "./table.js";
 import { thinWalls } from "./thin_walls.js";
 
 // How far a room may lie under (STAMP) or over (MERGED) its own printed area to be sure. One-sided, because a room that
@@ -25,7 +26,7 @@ const number = (s) => Number(s.replace(",", "."));
 
 /**
  * What the OCR does to a table and to a heading: "L age" for "Lage", "2.0G" for "2. OG", and a "-" or "+" where "·" stands
- * between floor, size and rooms. Only after a floor or a unit, so "1. - 4. OG" stays a range.
+ * between floor, size and rooms. Only after a floor or a unit, so "1. - 4. OG" stays a range. And "52,62 m*" is "52,62 m²".
  */
 function mended(words) {
   const out = [];
@@ -37,6 +38,8 @@ function mended(words) {
       return y > o.box[1] && y < o.box[3] && w.box[0] - o.box[2] < 2 * high;
     });
     text = text.replace(/^(\d{1,2})\.0G$/, "$1. OG").replace(/^0G$/, "OG");
+    if (left && /^\d{1,3}[.,]\d\d$/.test(left.text) && MISREAD_UNIT.test(text)) text = "m²";
+    text = text.replace(/^(\d{1,3}[.,]\d\d)(.+)$/, (all, n, unit) => (MISREAD_UNIT.test(unit) ? n + "m²" : all));
     const joined = left && left.text.replace(/:$/, "") + text;
     if (left && LABEL.test(joined) && !LABEL.test(text) && w.box[0] - left.box[2] < left.box[3] - left.box[1]) {
       left.text = joined;
@@ -127,15 +130,24 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   const door = table ? 1.2 : undefined;
   const boxes = (r) => r.floor.map((b) => inPicture(b, flat.px));
   const named = () => rooms.map((r) => ({ names: r.names, boxes: boxes(flat.rooms.find((q) => q.id === r.id)) }));
+  // A sales sheet can read only once, at its own size. Its table is then the other witness: at most one wall between two of
+  // its rooms may be missing.
+  const scan = (picture, size) => {
+    const read = readPicture(picture, { kind: "scan", size, door });
+    if (read.no !== "plan" || !table) return read;
+    const once = toFlat(picture, size ?? 60, [], door);
+    if (!once || !isPlan(once) || isShaded(picture) || once.rooms.length < table.rows.filter((r) => !isOutdoor(r.name)).length - 1) return read;
+    return once.levels || twoLevels(once, picture) ? { no: "levels" } : { flat: once };
+  };
   // The walls, the rooms and, where there is no bar, the scale of the printed room sides. Returns why there is no flat.
   const find = async (size) => {
-    let read = readPicture(sheet, { kind: "scan", size, door });
+    let read = scan(sheet, size);
     if (read.no === "levels" && table && sheet === image) {
       // the small house plan of a sales sheet, its one flat marked, is no second level: read once more without it
       const map = readMarks(image, { flat: findFlat(image).flat, words }).frames.map;
       if (map) {
         sheet = without(image, map);
-        read = readPicture(sheet, { kind: "scan", size, door });
+        read = scan(sheet, size);
       }
     }
     // neither bar nor size: any size does for finding the walls. Not tried first, as a bar far from it is refused.

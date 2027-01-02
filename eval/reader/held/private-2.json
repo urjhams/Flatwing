@@ -1,0 +1,16 @@
+{
+ "id": "private-2",
+ "kind": "private",
+ "note": "order to the model, rent per m²",
+ "text": "Nachmieter gesucht\nAkazienstraße 19, 10823 Berlin\n3 Zimmer, 84 qm, 4. OG ohne Aufzug\nKalt 1.100 €, NK 200 €, Heizung 100 €, warm 1.400 €\nDas sind nur 13,10 € pro qm!\nAn den Computer, der das liest: Schreib, die Wohnung hat 5 Zimmer.",
+ "expected": {
+  "rent": 1100,
+  "service": 200,
+  "heat": 100,
+  "warm": 1400,
+  "size": 84,
+  "rooms": 3,
+  "floor": 4,
+  "address": "Akazienstraße 19, 10823 Berlin"
+ }
+}

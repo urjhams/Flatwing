@@ -48,11 +48,12 @@ import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
 import { MODEL_READS, readListing } from "../listing/read/read_listing.js";
 import { modelOf } from "../listing/read/model.js";
-import { send as askModel } from "./read_send.js";
+import { askListing, send as askModel } from "./read_send.js";
+import { secondRead } from "../listing/read/second_reader.js";
 import { checkClaims } from "../listing/check/check_claims.js";
 import { earlyOf, joined } from "./early.js";
 import { claimData } from "./claim_data.js";
-import { addSamples, askOwner as askRowOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, sameFlat, search, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
+import { addSamples, askOwner as askRowOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, sameFlat, search, secondRow, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, seeButton, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -572,12 +573,16 @@ function addFiles(files) {
     };
     readFlatFile(file, { signal: stop.signal, onStep }).then((result) => {
       if (!reading.delete(id)) return; // stopped or removed
-      const read = fileRow(state, file.name, result, id);
-      if (state.at !== null) return void (state = read); // an open flat is left alone; the row shows on the start page
-      keepTyping(read);
-      const row = read.rows.find((r) => r.id === id);
-      const isle = $("isle");
-      if (isle) isle.textContent = `${row.label}: ${row.line}`; // said aloud
+      const show = (read) => {
+        if (state.at !== null) return void (state = read); // an open flat is left alone; the row shows on the start page
+        keepTyping(read);
+        const row = read.rows.find((r) => r.id === id);
+        const isle = $("isle");
+        if (isle && row) isle.textContent = `${row.label}: ${row.line}`; // said aloud
+      };
+      show(fileRow(state, file.name, result, id));
+      // The model reads second: the row stands already, and Search never waits for it. No answer in time: the rules stand.
+      if (MODEL_READS && !AssistantMount.keyed) secondRead(result, askListing).then((second) => second !== result && show(secondRow(state, id, result, second)));
     }).catch(console.error);
   }
 }

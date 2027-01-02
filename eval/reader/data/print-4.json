@@ -1,0 +1,567 @@
+{
+ "id": "print-4",
+ "kind": "print",
+ "note": "year of the works is not the year built",
+ "expected": {
+  "rent": 1520,
+  "service": 232.5,
+  "heat": 142,
+  "warm": 1894.5,
+  "size": 93,
+  "rooms": 2.5,
+  "floor": 3,
+  "floors": 5,
+  "year": 1904,
+  "ready": "2027-05-15",
+  "address": "Stargarder Straße 8, 10437 Berlin"
+ },
+ "pages": [
+  {
+   "width": 1800,
+   "height": 7400,
+   "text": true,
+   "words": [
+    [
+     "Impressum",
+     280,
+     7274,
+     364,
+     7292
+    ],
+    [
+     "Datenschutz",
+     480,
+     7274,
+     583,
+     7292
+    ],
+    [
+     "AGB",
+     680,
+     7274,
+     708,
+     7292
+    ],
+    [
+     "Kontakt",
+     880,
+     7274,
+     946,
+     7292
+    ],
+    [
+     "Suchen",
+     280,
+     55,
+     342,
+     75
+    ],
+    [
+     "Merkzettel",
+     470,
+     55,
+     574,
+     75
+    ],
+    [
+     "Nachrichten",
+     660,
+     55,
+     774,
+     75
+    ],
+    [
+     "Anbieten",
+     850,
+     55,
+     933,
+     75
+    ],
+    [
+     "angemeldet als Lena Vorlage",
+     1300,
+     55,
+     1581,
+     75
+    ],
+    [
+     "Beschreibung",
+     280,
+     3048,
+     455,
+     3076
+    ],
+    [
+     "Das Haus wurde 2019 saniert, die Wohnung hat Stuck und Flügeltüren.",
+     280,
+     3100,
+     977,
+     3120
+    ],
+    [
+     "Der Balkon zeigt zum ruhigen Hof.",
+     280,
+     3134,
+     623,
+     3154
+    ],
+    [
+     "Lage",
+     280,
+     3320,
+     338,
+     3348
+    ],
+    [
+     "Stargarder Straße 8, Prenzlauer Berg, 10437 Berlin",
+     280,
+     3357,
+     800,
+     3377
+    ],
+    [
+     "Altbau mit hohen Decken",
+     280,
+     700,
+     758,
+     740
+    ],
+    [
+     "Stargarder Straße 8, Prenzlauer Berg, 10437 Berlin",
+     280,
+     780,
+     904,
+     804
+    ],
+    [
+     "Karte",
+     1100,
+     780,
+     1162,
+     804
+    ],
+    [
+     "1.520 €",
+     280,
+     850,
+     426,
+     890
+    ],
+    [
+     "Kaltmiete",
+     280,
+     906,
+     364,
+     924
+    ],
+    [
+     "2,5",
+     620,
+     850,
+     682,
+     890
+    ],
+    [
+     "Zi.",
+     620,
+     906,
+     648,
+     924
+    ],
+    [
+     "93 m²",
+     960,
+     850,
+     1064,
+     890
+    ],
+    [
+     "Wohnfläche",
+     960,
+     906,
+     1054,
+     924
+    ],
+    [
+     "1.894,50 €",
+     1300,
+     850,
+     1508,
+     890
+    ],
+    [
+     "Warmmiete",
+     1300,
+     906,
+     1384,
+     924
+    ],
+    [
+     "16,34 €/m²",
+     376,
+     906,
+     470,
+     924
+    ],
+    [
+     "Kaltmiete:",
+     280,
+     1968,
+     384,
+     1988
+    ],
+    [
+     "1.520 €",
+     470,
+     1968,
+     543,
+     1988
+    ],
+    [
+     "Nebenkosten:",
+     280,
+     1999,
+     405,
+     2019
+    ],
+    [
+     "+ 232,50 €",
+     470,
+     1999,
+     574,
+     2019
+    ],
+    [
+     "Heizkosten:",
+     280,
+     2030,
+     394,
+     2050
+    ],
+    [
+     "+ 142 €",
+     470,
+     2030,
+     543,
+     2050
+    ],
+    [
+     "Gesamtmiete:",
+     280,
+     2060,
+     405,
+     2080
+    ],
+    [
+     "1.894,50 €",
+     470,
+     2060,
+     574,
+     2080
+    ],
+    [
+     "Kaution o. Genossenschaftsanteile:",
+     659,
+     1968,
+     1013,
+     1988
+    ],
+    [
+     "4.560 €",
+     1040,
+     1968,
+     1113,
+     1988
+    ],
+    [
+     "Kosten",
+     280,
+     1926,
+     367,
+     1954
+    ],
+    [
+     "Weitere Einheiten",
+     280,
+     5094,
+     563,
+     5126
+    ],
+    [
+     "4-Zimmer-Wohnung im 1. OG",
+     280,
+     5170,
+     566,
+     5192
+    ],
+    [
+     "Reichenberger Straße 80, 10999 Berlin",
+     280,
+     5206,
+     665,
+     5226
+    ],
+    [
+     "Kaltmiete:",
+     280,
+     5246,
+     384,
+     5266
+    ],
+    [
+     "1.650 €",
+     500,
+     5246,
+     573,
+     5266
+    ],
+    [
+     "Wohnfläche:",
+     280,
+     5278,
+     394,
+     5298
+    ],
+    [
+     "104 m²",
+     500,
+     5278,
+     562,
+     5298
+    ],
+    [
+     "Zimmer:",
+     280,
+     5310,
+     353,
+     5330
+    ],
+    [
+     "4",
+     500,
+     5310,
+     510,
+     5330
+    ],
+    [
+     "Typ:",
+     280,
+     1053,
+     322,
+     1073
+    ],
+    [
+     "Etagenwohnung",
+     520,
+     1053,
+     655,
+     1073
+    ],
+    [
+     "Etage:",
+     280,
+     1084,
+     342,
+     1104
+    ],
+    [
+     "3 von 5",
+     520,
+     1084,
+     593,
+     1104
+    ],
+    [
+     "Wohnfläche ca.:",
+     280,
+     1115,
+     436,
+     1135
+    ],
+    [
+     "93 m²",
+     520,
+     1115,
+     572,
+     1135
+    ],
+    [
+     "Bezugsfrei ab:",
+     280,
+     1146,
+     426,
+     1166
+    ],
+    [
+     "15.05.2027",
+     520,
+     1146,
+     624,
+     1166
+    ],
+    [
+     "Zimmer:",
+     280,
+     1177,
+     353,
+     1197
+    ],
+    [
+     "2,5",
+     520,
+     1177,
+     551,
+     1197
+    ],
+    [
+     "Baujahr:",
+     280,
+     2659,
+     363,
+     2679
+    ],
+    [
+     "1904",
+     520,
+     2659,
+     562,
+     2679
+    ],
+    [
+     "Ist die Kaltmiete verhandelbar?",
+     280,
+     1232,
+     570,
+     1250
+    ],
+    [
+     "Bonitätsauskunft",
+     280,
+     1310,
+     480,
+     1334
+    ],
+    [
+     "Bonitätscheck starten",
+     280,
+     1390,
+     498,
+     1410
+    ],
+    [
+     "Internetgeschwindigkeit",
+     280,
+     1650,
+     567,
+     1674
+    ],
+    [
+     "Bis zu 1.000 Mbit/s an dieser Adresse",
+     280,
+     1690,
+     626,
+     1708
+    ],
+    [
+     "Dieses Angebot wurde 187 mal angesehen",
+     280,
+     1780,
+     636,
+     1798
+    ],
+    [
+     "Wie hoch ist die Kaution?",
+     280,
+     2955,
+     514,
+     2973
+    ],
+    [
+     "Vorlage Verwaltung GmbH",
+     959,
+     5700,
+     1198,
+     5720
+    ],
+    [
+     "Schloßstraße 30, 12163 Berlin",
+     959,
+     5734,
+     1261,
+     5754
+    ],
+    [
+     "Telefon 030 0000000",
+     959,
+     5768,
+     1157,
+     5788
+    ],
+    [
+     "Weiteres vom Anbietenden",
+     280,
+     6017,
+     679,
+     6049
+    ],
+    [
+     "3-Zimmer-Wohnung mit Garten",
+     280,
+     6090,
+     589,
+     6112
+    ],
+    [
+     "Lindenstraße 7, 10969 Berlin",
+     280,
+     6126,
+     571,
+     6146
+    ],
+    [
+     "Kaltmiete:",
+     280,
+     6166,
+     384,
+     6186
+    ],
+    [
+     "1.780 €",
+     500,
+     6166,
+     573,
+     6186
+    ],
+    [
+     "Wohnfläche:",
+     280,
+     6198,
+     394,
+     6218
+    ],
+    [
+     "88 m²",
+     500,
+     6198,
+     552,
+     6218
+    ],
+    [
+     "Zimmer:",
+     280,
+     6230,
+     353,
+     6250
+    ],
+    [
+     "4",
+     500,
+     6230,
+     510,
+     6250
+    ]
+   ]
+  }
+ ],
+ "text": "Suchen Merkzettel Nachrichten Anbieten\nangemeldet als Lena Vorlage\nAltbau mit hohen Decken\nStargarder Straße 8, Prenzlauer Berg, 10437 Berlin\nKarte\n1.520 € 2,5 93 m² 1.894,50 €\nKaltmiete 16,34 €/m²\nZi.\nWohnfläche\nWarmmiete\nTyp: Etagenwohnung\nEtage: 3 von 5\nWohnfläche ca.: 93 m²\nBezugsfrei ab: 15.05.2027\nZimmer: 2,5\nIst die Kaltmiete verhandelbar?\nBonitätsauskunft\nBonitätscheck starten\nInternetgeschwindigkeit\nBis zu 1.000 Mbit/s an dieser Adresse\nDieses Angebot wurde 187 mal angesehen\nKosten\nKaltmiete: 1.520 €\nKaution o. Genossenschaftsanteile: 4.560 €\nNebenkosten: + 232,50 €\nHeizkosten: + 142 €\nGesamtmiete: 1.894,50 €\nBaujahr: 1904\nWie hoch ist die Kaution?\nBeschreibung\nDas Haus wurde 2019 saniert, die Wohnung hat Stuck und Flügeltüren.\nDer Balkon zeigt zum ruhigen Hof.\nLage\nStargarder Straße 8, Prenzlauer Berg, 10437 Berlin\nWeitere Einheiten\n4-Zimmer-Wohnung im 1. OG\nReichenberger Straße 80, 10999 Berlin\nKaltmiete: 1.650 €\nWohnfläche: 104 m²\nZimmer: 4\nVorlage Verwaltung GmbH\nSchloßstraße 30, 12163 Berlin\nTelefon 030 0000000\nWeiteres vom Anbietenden\n3-Zimmer-Wohnung mit Garten\nLindenstraße 7, 10969 Berlin\nKaltmiete: 1.780 €\nWohnfläche: 88 m²\nZimmer: 4\nImpressum Datenschutz AGB\nKontakt"
+}
