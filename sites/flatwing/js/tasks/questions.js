@@ -1,4 +1,4 @@
-import { notReady, readyDate } from "../read_input.js";
+import { buildingUntil, readyDate } from "../read_input.js";
 
 // The questions offered on a flat (BH-233, BH-243, BH-345). Its input is the reference, the listing's text and the
 // claims, never a wish of the visitor. Not async: the flat's view calls it while it draws.
@@ -20,9 +20,9 @@ const isHeating = (claim) => claim.kind === "heating" && claim.result === "ask" 
 // ponytail: only claims give questions, and no claim is about the viewing, so a viewing time in the text needs no check here.
 /** A house that is not ready yet gets one question (BH-392), with the listing's own words. */
 function ready(text = "") {
-  const date = readyDate(text);
-  // An old house that is free from a later day is built already: the question is for new houses (addition 3, part G).
-  if (!notReady(date) || +/Baujahr\s*:?\s*((?:19|20)\d\d)/i.exec(text)?.[1] < 2025) return [];
+  // A standing house that is free from a later day gets no such question.
+  const date = buildingUntil(text);
+  if (!date) return [];
   const line = text.split("\n").find((one) => readyDate(one) === date) ?? "";
   return [{ question: READY, why: `The listing says "${line.trim()}".` }];
 }

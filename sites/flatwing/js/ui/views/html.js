@@ -9,6 +9,13 @@ export function day(date) {
   const at = new Date(date ?? NaN);
   return Number.isNaN(at.getTime()) ? "date not known" : `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
 }
+const ADDRESS = /(?:,| read through) (https?:\/\/[^\s,]+)/;
+/** A source as HTML. A web address in it is no words to read: the name before it is the link to it. */
+export function linked(source) {
+  const found = ADDRESS.exec(source);
+  if (!found) return esc(source);
+  return `<a href="${esc(found[1])}" target="_blank" rel="noopener noreferrer">${esc(source.slice(0, found.index))}</a>${esc(source.slice(found.index + found[0].length))}`;
+}
 /** Under an answer of another site of which js/peer.js left something out. */
 /** A number field with the unit its label names: the sheet draws it in the field, after the number (parts.css). */
 export const unitIn = (label, input) => { const unit = /€|m²/.exec(label)?.[0]; return unit ? `<span class="unit" data-unit="${unit}">${input}</span>` : input; };

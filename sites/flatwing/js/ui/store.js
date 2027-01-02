@@ -13,7 +13,7 @@ import { awayReason, elsewhere, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { normalise, split, suggest } from "../streets.js";
 import { districtsOf } from "./suggest.js";
-import { bedroomSide, houseless, listedStreet, notReady, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
+import { bedroomSide, buildingUntil, houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
 import { askedOf } from "./views/answers.js";
@@ -448,7 +448,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
   // A listing that names a street but no house keeps its flat, and says what is missing.
   const line = listed && !place.address && (place.plz || place.district) ? listedStreet(kept) : undefined;
   // A project that is still being built has no house number yet (BH-391): its page says so, and nothing is refused.
-  const project = line && (notReady(says.ready) || PROJECT.test(kept)) ? houseless(line) : "";
+  const project = line && (buildingUntil(kept) || PROJECT.test(kept)) ? houseless(line) : "";
   const missing = line && !project ? refusal(readBack(line, houseless(line)), NO_NUMBER) : null;
 
   const street = at && `${at.street} ${at.number}${at.suffix || ""}`;

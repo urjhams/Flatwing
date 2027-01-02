@@ -2,22 +2,24 @@
 import { resultWords } from "../../tasks/claim_words.js";
 import { clearable, clearUpQuestion } from "../clear_up.js";
 import { asksOwner } from "../owner_line.js";
-import { day, esc } from "./html.js";
+import { day, esc, linked } from "./html.js";
 import { hardSign } from "../store.js";
 import { cityOf, rentOf } from "../../rent_agent.js";
 
 function item(flat, claim, evidenceFor, marks, praise, asks) {
   const { quote, kind, place, result, source, date } = claim;
   const result_ = resultWords(claim), title = result_ ? `<b>${esc(kind.charAt(0).toUpperCase() + kind.slice(1))}: ${esc(result_)}</b>` : "";
-  const said = [source, date && day(date)].filter(Boolean).map(esc).join(", ");
+  // The quote is the listing's. The source is what it was held against, and says so.
+  const said = source ? `Checked against: ${[linked(source), date && day(date)].filter(Boolean).join(", ")}` : "";
   // No green sign at a rent: it says where the rent stands and praises nothing.
   const tone = praise && result === "fits" && kind !== "rent" ? ' data-tone="good"' : "";
   const done = flat.cleared?.[quote];
   const can = clearable(claim) && flat.company?.knows !== false;
-  const ask = can && asksOwner(flat) && !done?.by ? `<button class="lnk" data-action="clear-up" data-id="${flat.id}" data-quote="${esc(quote)}">Clear this up</button>` : can && !asksOwner(flat) ? itself(claim, evidenceFor) : "";
+  const ask = can && asksOwner(flat) && !done?.by ? `<button class="lnk" data-action="clear-up" data-id="${flat.id}" data-quote="${esc(quote)}">Clear this up</button>` : "";
+  const alone = can && !asksOwner(flat) ? itself(claim, evidenceFor) : "";
   // "Is this rent normal?" (BH-315) is the rent claim's own action: once for a flat, at its cold rent.
   const rent = claim === asks && !rentOf(flat).missing?.includes("cold rent") ? `<button class="lnk" data-action="rent-normal" data-id="${flat.id}">Is this rent normal?</button>${marks}` : "";
-  return `<li data-result="${esc(result)}" data-place="${esc(place)}"${tone}>${title}<q>${esc(quote)}</q>${said ? `<span class="src">${said}</span>` : ""}${ask}${rent}${cleared(flat, claim, done)}</li>`;
+  return `<li data-result="${esc(result)}" data-place="${esc(place)}"${tone}>${title}<q>${esc(quote)}</q>${alone}${said ? `<span class="src">${said}</span>` : ""}${ask}${rent}${cleared(flat, claim, done)}</li>`;
 }
 
 /** Where nobody can be asked, what the data says and the question itself (BH-321). */
@@ -35,7 +37,7 @@ function houses(flat, { kind, quote }, done) {
   const fits = ({ from, to }) => year >= (from ?? -Infinity) && year <= (to ?? Infinity);
   const all = counts.reduce((sum, one) => sum + one.houses, 0), green = counts.filter(fits).reduce((sum, one) => sum + one.houses, 0);
   const row = counts.map((one) => `<i class="house${fits(one) ? " fits" : ""}"></i>`.repeat(one.houses)).join("");
-  return `<div class="houses" aria-hidden="true">${row}</div><p class="src">${green} of the ${all} houses in this block fit: ${esc(ages.source.replace(/,?\s*https?:\/\/[^\s,]+/g, ""))}, ${day(ages.date)}.</p>`;
+  return `<div class="houses" aria-hidden="true">${row}</div><p class="src">${green} of the ${all} houses in this block fit: ${linked(ages.source)}, ${day(ages.date)}.</p>`;
 }
 
 const FITS = { "the listing": "The data fits the listing.", "the owner": "The data fits the owner.", neither: "The data fits neither.", "not known": "The data does not say which one is right." };
@@ -47,7 +49,7 @@ function cleared(flat, claim, done) {
   if (done.sentence) return `<p class="say" role="status">${esc(done.sentence)}</p>`;
   if (done.known === false) return `<p class="say" role="status">${esc(done.by.split(" ")[0])} does not know this flat</p>`;
   const said = (words, by, when, fits) => `<p${fits ? ' class="fit-one"' : ""}><q>${esc(words)}</q><span class="src">${[by, when && day(when)].filter(Boolean).map(esc).join(", ")}</span></p>`;
-  return `<section data-statements>${said(quote, source, date, done.fits === "the listing")}${said(done.statement, done.by, done.as_of, done.fits === "the owner")}<p class="fits">${FITS[done.fits] ?? FITS["not known"]}</p>${houses(flat, claim, done)}</section>`;
+  return `<section data-statements>${said(quote, "the listing", null, done.fits === "the listing")}${said(done.statement, done.by, done.as_of, done.fits === "the owner")}<p class="fits">${FITS[done.fits] ?? FITS["not known"]}</p>${source ? `<p class="src">Checked against: ${[linked(source), date && day(date)].filter(Boolean).join(", ")}</p>` : ""}${houses(flat, claim, done)}</section>`;
 }
 
 /** "2 things to ask about." for the claims that differ from something that is no wish, else null: no headline praises such a flat (BH-281). */

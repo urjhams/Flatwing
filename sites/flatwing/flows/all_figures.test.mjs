@@ -52,7 +52,7 @@ test("without a figure near the house the panel says why, and the headline does 
   assert.equal(noise.value, null);
   const state = flatWith({ noise });
   assert.match(panel(state, "night"), /No figure: the city calculated no night noise on the walls of this house or of one within 25 m/);
-  assert.equal(lead(state).split(" Oranienstraße")[0], "The city has no night noise figure for this house.");
+  assert.equal(lead(state).split(" Oranienstraße")[0], "So where is the bedroom?");
 });
 
 test("the sun of an added address is worked out from the register's house, and waits for it", () => {

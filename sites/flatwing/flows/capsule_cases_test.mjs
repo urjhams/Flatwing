@@ -546,11 +546,11 @@ test("Sun: two bars and the hours", LIMIT, async (t) => {
 test("Rooms: a small plan and the count of rooms", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
-  for (const id of ["kreuzberg", "marzahn"]) {
+  for (const [id, rooms] of [["kreuzberg", /3 rooms/], ["marzahn", /4 rooms/]]) {
     await page.middle();
     const cap = await lowAt(page, id, "rooms");
     shaped(cap, id);
-    assert.match(cap.big, /4 rooms/, id);
+    assert.match(cap.big, rooms, id);
   }
 });
 
@@ -560,7 +560,7 @@ test("Rooms: a storage room is not counted", LIMIT, async (t) => {
   if (!page) return;
   await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), plans: { ...page.get().plans, marzahn: { rooms: ["Wohnzimmer", "Küche", "Abstellraum", "Abstellkammer", "Storage room"].map((name, id) => ({ id, name })) } } })));
   const cap = await lowAt(page, "marzahn", "rooms");
-  assert.match(cap.big, /^2 rooms/);
+  assert.match(cap.big, /^1 room$/);
 });
 
 // BH-086

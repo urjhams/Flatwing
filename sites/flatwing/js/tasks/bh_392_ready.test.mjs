@@ -9,10 +9,10 @@ const asked = (text) => offeredQuestions({ ref: "added-1", text, claims: [] }).m
 
 test("BH-392 a house that is not ready yet gets one question: Will the house be ready on that date?", () => {
   // far away on purpose: "not ready yet" is told by today's date
-  for (const line of ["Bezugsfrei ab: 01.09.2031", "Fertigstellung: 2031", "Erstbezug: Oktober 2031", "Neubau, Fertigstellung 2031"]) {
+  for (const line of ["Fertigstellung: 2031", "Erstbezug: Oktober 2031", "Neubau, Fertigstellung 2031"]) {
     assert.deepEqual(asked(listing(line)).filter((q) => q === READY), [READY], line);
     const entry = offeredQuestions({ ref: "added-1", text: listing(line), claims: [] }).find((e) => e.question === READY);
     assert.ok(entry.why.includes(line.replace(/^Neubau, /, "")) || entry.why.includes(line), "the why line holds the listing's own words: " + entry.why);
   }
-  for (const line of ["Bezugsfrei ab: 01.03.2020", "Bezugsfrei ab: sofort", "Baujahr: 1962", "Erstbezug nach Sanierung", "Baujahr: 1962\nBezugsfrei ab: 01.09.2031"]) assert.ok(!asked(listing(line)).includes(READY), line);
+  for (const line of ["Bezugsfrei ab: 01.09.2031", "Verfügbar ab: 01.09.2031", "Bezugsfrei ab: 01.03.2020", "Bezugsfrei ab: sofort", "Baujahr: 1962", "Erstbezug nach Sanierung", "Baujahr: 1962\nBezugsfrei ab: 01.09.2031"]) assert.ok(!asked(listing(line)).includes(READY), line);
 });

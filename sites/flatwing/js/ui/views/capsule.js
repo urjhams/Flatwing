@@ -1,6 +1,6 @@
 // The low stop of the sheet: a small picture, one big line and one small line with the answer of the open question
 // (order of 27 December, part 1). (flat, panel, plan, no3d) -> HTML for #capsule. styles/capsule.css draws it.
-import { badge, bedroom, cityOf, coldOnly, costParts, figureText, legsOf, overMark, roomCount } from "./city.js";
+import { badge, bedroom, cityOf, coldOnly, costParts, figureText, legsOf, overMark, roomCount, unnamed } from "./city.js";
 import { icon } from "./icons.js";
 import { timesOf } from "./panels/safety.js";
 import { esc } from "./html.js";
@@ -48,10 +48,9 @@ const PLAN = `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke
 function rooms(flat, plan, no3d) {
   const walk = flat.sample || no3d === null;
   if (!plan) return view(PLAN, "Add plan", walk ? "see it in 3D" : "see the rooms");
-  const count = roomCount(plan);
-  // Drawn spaces without one name are not called rooms.
-  const word = plan.rooms.some((r) => r.name) ? "room" : "space";
-  return view(PLAN, `${count} ${word}${count === 1 ? "" : "s"}`, walk ? "walk in" : "in the plan");
+  const count = unnamed(plan) ? plan.rooms.length : roomCount(plan);
+  const word = unnamed(plan) ? "space" : "room";
+  return view(PLAN, count === null ? "The plan" : `${count} ${word}${count === 1 ? "" : "s"}`, walk ? "walk in" : "in the plan");
 }
 
 function way(flat) {

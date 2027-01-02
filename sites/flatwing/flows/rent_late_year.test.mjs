@@ -37,6 +37,7 @@ const VERDICT = /\d € (?:a month )?(?:above|below)|(?:above|below) the (?:top|
 // "above" said for certain: "up to … above" and "can be … above" are not.
 const CERTAIN = /(?:rent is|^) ?(?:[\d,]+ to )?[\d,]+ € (?:a month )?above/i;
 
+const lead = (state) => words(/<div class="lead">([^]*?)<\/div>/.exec(flatView(state))[1]);
 const headline = (state) => words(/<h2>([^]*?)<\/h2>/.exec(flatView(state))[1]);
 const tile = (state) => words(/<b>([^]*?)<\/b>/.exec(rentTile(flatIn(state)))[1]);
 const panel = (state) => words(rentPanel(state, flatIn(state)));
@@ -45,7 +46,7 @@ const card = (state) => words(rentCard(flatIn(state)));
 test("headline, tile and panel of a house of 2027 hold the one sentence, and no verdict and no range", () => {
   for (const ages of [AGES, NONE]) {
     const state = at90("Baujahr: 2027", ages);
-    for (const [where, text] of [["headline", headline(state)], ["tile", tile(state)], ["panel", panel(state)], ["card", card(state)]]) {
+    for (const [where, text] of [["under the headline", lead(state)], ["tile", tile(state)], ["panel", panel(state)], ["card", card(state)]]) {
       assert.ok(text.includes(LATE), `${where}: ${text}`);
       assert.doesNotMatch(text, VERDICT, where);
     }

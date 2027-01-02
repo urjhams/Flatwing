@@ -37,7 +37,7 @@ const BRANCHES = [
   ["side without noise", bare({ got: { side: { value: "yard" } } }), /on the yard side/],
   ["quiet", night(40), /^Sleep in the quiet/],
   ["quiet, sun on the street", (f) => ({ ...night(40)(f), info: { ...f.info, sun: [1, 8] } }), /sun is on the street side/],
-  ["no noise figure", bare({ city: { noise: { value: null } } }), /no night noise figure/],
+  ["no noise figure", bare({ city: { noise: { value: null } } }), /^The cheapest/],
   ["cheapest", bare(), /^The cheapest/],
   ["nothing known", (f) => ({ ...bare()(f), facts: {} }), /^So where is the bedroom/],
 ];

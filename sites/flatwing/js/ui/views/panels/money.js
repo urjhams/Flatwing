@@ -19,6 +19,14 @@ const once = (work) => {
   const done = new WeakMap();
   return (flat) => (done.has(flat) ? done.get(flat) : done.set(flat, work(flat)).get(flat));
 };
+/** Beside a warm rent: the cold rent and service charges the listing names, and heating where the three make that warm rent. */
+function namedOf(flat) {
+  const warm = warmOf(flat);
+  if (warm === undefined) return undefined;
+  const { rent, service, heat } = rawFields(flat);
+  if (!rent || !service) return undefined;
+  return [["Cold rent", rent], ["Service charges", service], ...(heat && Math.abs(rent + service + heat - warm) <= 1 ? [["Heating", heat]] : [])];
+}
 /** The monthly cost, with what it is made of: a warm rent from the listing, or the cold rent and two averages. */
 export const moneyOf = once(monthOf);
 function monthOf(flat) {
@@ -33,7 +41,7 @@ function monthOf(flat) {
 /** What the month is made of, as shares for the capsule's donut, and whether a part of it is an average. */
 export const costParts = once(partsOf);
 function partsOf(flat) {
-  if (warmOf(flat) !== undefined) return { about: false, parts: [1] };
+  if (warmOf(flat) !== undefined) return { about: false, parts: namedOf(flat)?.map(([, part]) => part) ?? [1] };
   const added = addedOf(flat);
   return added ? { about: false, parts: added.parts.map(([, part]) => part) } : { about: true, parts: costOf(flat).map(({ value }) => value) };
 }
@@ -58,12 +66,18 @@ export function money(flat, figure) {
   const said = () => added.parts.map(([title, part]) => line(`${title}: ${eur(part)}.`)).join("");
   const source = line(src(figure));
   if (Array.isArray(value)) return line(`<b>${span(value)} a month</b>`) + line(added.unclear) + more(said() + source);
-  const rows = warm ? [["Warm rent", value, "from the listing"]]
+  const named = namedOf(flat), heat = named?.length === 2 ? rawFields(flat).heat : undefined;
+  const short = named && Math.abs(named.reduce((sum, [, part]) => sum + part, 0) - value) > 1;
+  // Parts that do not make the warm rent stand as the listing says them: nothing is added to make them fit.
+  const apart = differs ? line(`${added.unclear ? `${added.unclear} ` : ""}Its cold rent${added.unclear === UNSORTED ? " and the costs it names" : ", service charges and heating"} add up to ${added.range ? span(added.range) : eur(added.total)}.`)
+    : short ? line(`Its cold rent and service charges add up to ${eur(named[0][1] + named[1][1])}. The warm rent it gives is ${eur(value)}.`) : "";
+  const rows = named ? named.map(([title, part]) => [title, part, "from the listing"])
+    : warm ? [["Warm rent", value, "from the listing"]]
     : added ? added.parts.map(([title, part]) => [title, part, "from the listing"])
       : costOf(flat).map(({ title, value: part }) => [title, part, title === "Rent" ? "from the listing" : "average"]);
-  const parts = warm ? line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "")
-      + (differs ? line(`${added.unclear ? `${added.unclear} ` : ""}Its cold rent${added.unclear === UNSORTED ? " and the costs it names" : ", service charges and heating"} add up to ${added.range ? span(added.range) : eur(added.total)}.`) : "")
+  const parts = warm ? line("The warm rent the listing gives, so no average is added.")
+      + (named ? named.map(([title, part]) => line(`${title}: ${eur(part)}.`)).join("") + (heat ? line(`Heating: ${eur(heat)}.`) : "") : (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "") + apart)
     : added ? said() + (added.inside ? line(`Heating: ${eur(added.inside)}, already in the service charges.`) : "")
       : costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("");
-  return donut(rows) + more(line(`<b>${eur(value)} a month, all in</b>`) + parts + source);
+  return donut(rows) + (named ? apart : "") + more(line(`<b>${eur(value)} a month, all in</b>`) + parts + source);
 }

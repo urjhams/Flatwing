@@ -9,6 +9,7 @@ import { span } from "../../cost.js";
 import { askingFigure, askingLine, isDown, notAnswered, sourceOfPanel } from "../asking.js";
 import { addressOnly, doorNumber, hardSign } from "../store.js";
 import { rentVerdict } from "../../rent_agent.js";
+import { planForCheck } from "../../listing/check/plan_rooms.js";
 import { esc, eur } from "./html.js";
 import { icon } from "./icons.js";
 import { rentTile } from "./rent.js";
@@ -66,8 +67,13 @@ function parksOf(flat) {
 
 export const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat, floorOf(flat)) }), money: moneyOf(flat) });
 
-// The rooms a flat is let with: the kitchen counts here as in the reference, a hall, a bath or a storage room does not.
-export const roomCount = (plan) => plan.rooms.filter((r) => !/hall|flur|diele|bath|bad|toilet|wc|storage|abstell/i.test(r.name ?? "")).length;
+/** The rooms as a German listing counts them (BH-333, plan_rooms.js), or null where a name does not tell. */
+export function roomCount(plan) {
+  const { rooms, unclear } = planForCheck(plan);
+  return unclear ? null : rooms;
+}
+/** Drawn spaces without one name are not called rooms. */
+export const unnamed = (plan) => !plan.rooms.some((r) => r.name);
 
 // [id, name, the key of its figure, its icon, the figure on the tile, the label under it, the panel]
 const TILES = [

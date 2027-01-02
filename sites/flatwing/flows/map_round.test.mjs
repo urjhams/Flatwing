@@ -112,7 +112,7 @@ test("each sample lists its baked stops, and the map has the same ones", () => {
     const { value, places } = SAMPLE_STOPS.stops[id], text = words(cityPanel(sample(id), "work"));
     assert.ok(value.length > 0 && value.length <= 5, id);
     value.forEach((s, i) => assert.ok(text.includes(`${i + 1} ${s.name} ${s.lines.map(([l]) => l).join(" ")} ${s.metres} m`), `${id}: ${s.name} in ${text}`));
-    assert.ok(text.includes(`${SAMPLE_STOPS.source}, ${day(SAMPLE_STOPS.date)}`), "source and date");
+    assert.ok(text.replaceAll(" ,", ",").includes(`${SAMPLE_STOPS.source.replace(/ read through [^\s,]+/, "")}, ${day(SAMPLE_STOPS.date)}`), "source and date");
     assert.deepEqual(places.map(([name, x, y]) => [name, Math.round(Math.hypot(x, y))]), value.map((s) => [s.name, s.metres]), id);
   }
 });

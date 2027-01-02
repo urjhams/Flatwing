@@ -5,9 +5,7 @@ import { whoSmall } from "../who.js";
 // The noise map's layer names are the developer's words: the panel names the map, and the date stands behind it.
 const plainly = ({ source }) => (source?.includes("ua_stratlaerm_2022") ? `the city's noise map 2022, ${source.includes("eubahn") ? "tram tracks" : "traffic"}` : null);
 const said = (figure) => (plainly(figure) ? `${plainly(figure)}, ${figure.date ?? figure.reason ?? "date not known"}` : undefined);
-// A table's address is no words to read: its publisher's name is the link to it.
-const TABLE = /(<\/span> )([^<]*?), (https:\/\/[^\s,"<>&]+\.xlsx)/;
-export const src = (figure) => whoSmall(figure, said(figure)).replace(TABLE, (_, mark, name, url) => `${mark}<a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>`);
+export const src = (figure) => whoSmall(figure, said(figure));
 export const line = (text) => `<p>${text}</p>`;
 /** A figure that is not there is named, with its source and the reason. Never a guess. */
 export const missing = (figure, why) => (figure

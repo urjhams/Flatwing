@@ -104,7 +104,7 @@ function listingOf(address, facts) {
   if (facts.floor !== undefined) lines.push(`Etage: ${facts.floor || "EG"}${facts.floors ? ` von ${facts.floors}` : ""}`);
   if (facts.heatingIn === "inside") lines.push("Heizkosten: in den Nebenkosten enthalten");
   // The day it is ready (BH-392), in a form readyDate() reads back: without it the page cannot say "Not ready yet".
-  if (facts.ready) lines.push(`Bezugsfrei ab: ${facts.ready.split("-").reverse().join(facts.ready.length > 7 ? "." : "/")}`);
+  if (facts.ready) lines.push(`${facts.building ? "Fertigstellung" : "Bezugsfrei ab"}: ${facts.ready.split("-").reverse().join(facts.ready.length > 7 ? "." : "/")}`);
   return [address, ...lines].join("\n");
 }
 
