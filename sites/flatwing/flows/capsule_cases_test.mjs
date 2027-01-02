@@ -490,7 +490,10 @@ test("Cost from the listing's warm rent says no About, and without a figure ther
   assert.equal(cap.big, "800 €", "the figure of the listing, as it is");
   await page.middle();
   cap = await lowAt(page, bare, "money");
-  assert.doesNotMatch(cap.said, /\d|About/, "nothing is invented: " + cap.said);
+  // 300 € is the cold rent and is said as that (2 January): no month is made of it.
+  assert.equal(cap.big, "300 € cold", cap.said);
+  assert.match(cap.said, /charges not known/);
+  assert.doesNotMatch(cap.said, /About|a month/, "nothing is invented: " + cap.said);
 });
 
 // BH-086
