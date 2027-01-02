@@ -49,8 +49,7 @@ import { icon } from "./views/icons.js";
 import { MODEL_READS, readListing } from "../listing/read/read_listing.js";
 import { modelOf } from "../listing/read/model.js";
 import { pageClaims } from "../listing/read/page_reader.js";
-import { askListing, send as askModel } from "./read_send.js";
-import { secondRead } from "../listing/read/second_reader.js";
+import { askListing, send as askModel, whoRead } from "./read_send.js";
 import { checkClaims } from "../listing/check/check_claims.js";
 import { earlyOf, joined } from "./early.js";
 import { claimData } from "./claim_data.js";
@@ -583,7 +582,7 @@ function addFiles(files) {
       };
       show(fileRow(state, file.name, result, id));
       // The model reads second: the row stands already, and Search never waits for it. No answer in time: the rules stand.
-      if (MODEL_READS && !AssistantMount.keyed) secondRead(result, askListing).then((second) => second !== result && show(secondRow(state, id, result, second)));
+      if (MODEL_READS && !AssistantMount.keyed) whoRead(result, askListing).then(({ second, who }) => who && show(secondRow(state, id, result, second, who)));
     }).catch(console.error);
   }
 }
@@ -1114,9 +1113,16 @@ function intoView(panel) {
   const page = panel.closest(".page");
   if (!page?.clientHeight) return rest(panel);
   brought++;
-  const top = depthOf(panel, page) - (page.querySelector(STUCK)?.offsetHeight ?? 0) - GAP;
+  const stuck = page.querySelector(STUCK), head = stuck?.offsetHeight ?? 0;
+  const top = depthOf(panel, page) - head - GAP;
   const room = page.clientHeight - (parseFloat(getComputedStyle(page).scrollPaddingBottom) || 0); // the ask button of a low screen
-  page.scrollTop = Math.min(Math.max(page.scrollTop, depthOf(panel, page) + panel.offsetHeight + GAP - room), top);
+  let to = Math.min(Math.max(page.scrollTop, depthOf(panel, page) + panel.offsetHeight + GAP - room), top);
+  // Under a headline that sticks no tile is cut off: its row goes under the headline whole.
+  for (const tile of stuck ? panel.parentElement.querySelectorAll(':scope>[data-action="panel"]') : []) {
+    const from = depthOf(tile, page), end = from + tile.offsetHeight;
+    if (from < to + head && to + head < end) to = end - head;
+  }
+  page.scrollTop = to;
 }
 /** The line of the company card that says what happened is seen, also from where its button was pressed. */
 function showLine() {
@@ -1450,6 +1456,9 @@ const closeCard = (yes) => {
 async function consent(card) {
   await checkedList(); // the card's fold is the directory's line
   closeCard(false);
+  // A new request starts: what came of the one before it goes, such as "Nothing was sent."
+  say();
+  if (openFlat()?.asked?.sentence) onFlat(state.at, { asked: null });
   return new Promise((done) => {
     answerCard = done;
     keepTyping({ ...state, consent: { at: state.at, card } }); // noticeCard brings it into view
@@ -2055,8 +2064,9 @@ async function submitted(event) {
 async function searchRows() {
   const box = $("q");
   if (box.value.trim()) {
-    update(putInBox(state, typedOrPasted(box.value)));
-    box.value = "";
+    const words = typedOrPasted(box.value);
+    box.value = ""; // before the redraw, which carries what stands in the box into the new one
+    update(putInBox(state, words));
   }
   const [row, more] = state.rows;
   if (!more && row.text !== undefined && !row.owner) { // a file's row always goes through search()

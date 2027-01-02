@@ -126,11 +126,15 @@ export function tileWords(flat, id) {
   return { value: esc(waits ? "looking it up" : silent ? "Try again" : found || "no figure"), label: esc(silent ? "timetable did not answer" : under(city, flat) + lends) };
 }
 
+export const coldOnly = (flat) => !flat.sample && Boolean(flat.rent) && moneyOf(flat)?.value == null;
+
 /**
  * The one figure of a question (BH-351): the tile, the panel's heading and the capsule all show this. Not for "rooms",
  * which is the plan's.
  */
 export function figureText(flat, id) {
+  // A cold rent alone is no month, and it is shown as what it is, as in the Cost panel.
+  if (id === "money" && coldOnly(flat)) return `${eur(flat.rent)} cold`;
   const { value } = tileWords(flat, id);
   if (value === "looking it up") return "Looking up";
   // A hint near the house can hold digits of its own: only figures of the night noise are one.

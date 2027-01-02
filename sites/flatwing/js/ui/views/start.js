@@ -74,7 +74,7 @@ const BUILDERS_LINK = `<a class="builders" href="${BUILDERS.url}" target="_blank
 /** The flat the camera flies to: its claims as they arrive, and the one press that opens its page (BH-280). */
 function flight({ flats, flying, waiting }) {
   const flat = flats.find((f) => f.id === flying);
-  return flat && flat.id !== waiting ? `${claimsView(flat)}${seeButton(flat.id)}` : "";
+  return flat && flat.id !== waiting ? `<p class="enough"><b>${esc(flat.name)}</b></p>${claimsView(flat)}${seeButton(flat.id)}` : "";
 }
 export const seeButton = (id) => `<button type="button" class="big a" data-action="see-flat" data-id="${id}">See this flat</button>`;
 

@@ -50,7 +50,7 @@ const WHY = { password: "This PDF has a password. Add a copy without one.", "pic
 const NO_WALLS = "I can see the picture, but not its walls.";
 
 /** What one line says about a file that was read (BH-267, BH-254, BH-383). */
-function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, elsewhere, kept, two, noPlan, quotes = {} }) {
+function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, elsewhere, kept, two, noPlan, who, quotes = {} }) {
   if (elsewhere) return `This flat is in ${elsewhere.town}. I only know Berlin.`;
   const asks = pictures?.length > 0 && !plan;
   const nothing = !Object.keys(facts).length && !Object.keys(unsure).length && !streets.length && !address;
@@ -73,7 +73,7 @@ function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, el
   }
   // A picture he picked is one whose walls were not found.
   if (kept && plan) said.push("I keep this plan as a picture. I cannot build it in 3D.");
-  return [...said, ...(two ?? [])].filter(Boolean).join(" ");
+  return [...said, ...(two ?? []), who].filter(Boolean).join(" ");
 }
 
 // The facts of a file as the lines of a short listing, so that Search reads them as it reads a pasted one. The file's
@@ -108,10 +108,10 @@ export function fileRow(state, name, { facts, unsure = {}, streets, plan, pictur
 }
 
 /** The model's second reading of a row's file (secondRead), unless the row was joined with another file meanwhile. `before`: the result the row was made from. An address he chose or typed stays. */
-export const secondRow = (state, rowId, before, { facts, unsure, streets, quotes }) => asked(change(state, rowId, (row) => {
+export const secondRow = (state, rowId, before, { facts, unsure, streets, quotes }, who) => asked(change(state, rowId, (row) => {
   if (row.facts !== before.facts) return row;
   const chosen = row.address !== before.facts.address ? row.address : undefined;
-  return told({ ...row, facts, unsure, quotes, streets: chosen ? [] : streets, address: chosen ?? facts.address });
+  return told({ ...row, who, facts, unsure, quotes, streets: chosen ? [] : streets, address: chosen ?? facts.address });
 }));
 
 // ---- several files of one flat are one flat (BH-389) ----

@@ -1,6 +1,6 @@
 // The low stop of the sheet: a small picture, one big line and one small line with the answer of the open question
 // (order of 27 December, part 1). (flat, panel, plan, no3d) -> HTML for #capsule. styles/capsule.css draws it.
-import { badge, bedroom, cityOf, costParts, figureText, legsOf, overMark, roomCount } from "./city.js";
+import { badge, bedroom, cityOf, coldOnly, costParts, figureText, legsOf, overMark, roomCount } from "./city.js";
 import { icon } from "./icons.js";
 import { timesOf } from "./panels/safety.js";
 import { esc } from "./html.js";
@@ -22,7 +22,7 @@ function donut(parts) {
 
 function cost(flat) {
   const value = cityOf(flat).money?.value;
-  if (value === undefined) return view(donut([]), "No figure", "monthly cost");
+  if (value === undefined) return coldOnly(flat) ? view(donut([]), figureText(flat, "money"), "charges not known") : view(donut([]), "No figure", "monthly cost");
   if (Array.isArray(value)) return view(donut([1]), figureText(flat, "money"), "a month");
   const { about, parts } = costParts(flat);
   return view(donut(parts), `${about ? "About " : ""}${figureText(flat, "money")}`, "a month, all in");

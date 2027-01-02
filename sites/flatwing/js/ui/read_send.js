@@ -1,3 +1,20 @@
+import { secondRead } from "../listing/read/second_reader.js";
+
+// Who read a file, for its row. The two failures are the words of the flat page (read_listing.js, which does not give them out).
+const READ = "Read by the AI model.";
+const NO_ANSWER = "The AI model did not answer, so the listing is read in your browser.";
+const USED_UP = "The free amount of the AI model is used up, so the listing is read in your browser.";
+
+/** secondRead, and the sentence that says who read the file: none where nothing was sent. */
+export async function whoRead(result, ask) {
+  let who;
+  const second = await secondRead(result, (...args) => {
+    who = NO_ANSWER; // until it answers, also where it is too late
+    return ask(...args).then((content) => { who = READ; return content; }, (error) => { if (error?.httpStatus === 429) who = USED_UP; throw error; });
+  });
+  return { second, who };
+}
+
 // F1's call of the free model (BH-264): the relay that agent-manifest.json names, streamed. No key goes with it.
 const MODEL = "@cf/google/gemma-4-26b-a4b-it"; // the only model the relay answers for (sites/relay)
 const MANIFEST = new URL("../../agent-manifest.json", import.meta.url).href;

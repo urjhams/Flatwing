@@ -1365,3 +1365,53 @@ test("the sheet stays folded while it waits and when the answer comes; a tap on 
   await page.tapOn("#capsule");
   assert.deepEqual(await page.run(() => [...document.querySelector("#sheet").classList].filter((c) => c === "low" || c === "tall")), []);
 });
+
+/* ---------- found by tapping the preview, 2 January ---------- */
+
+// BH-089, BH-350: a headline that sticks has nothing cut off under it.
+test("no tile is cut off under the sticking headline, whichever tile is tapped", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.first("karlshorst");
+  await page.middle();
+  await page.run(() => window.c.$("#grab").focus());
+  await page.key("ArrowUp");
+  for (const id of ["money", "night", "safety", "sun", "work", "green", "money"]) {
+    await page.ask(id);
+    await sleep(700); // the panel rises to its place
+    const cut = await page.run(() => {
+      const head = window.c.$("#pages [data-says]~.lead>h2").getBoundingClientRect();
+      return [...document.querySelectorAll('#pages .nine>[data-action="panel"]')].map((e) => [e.dataset.id, e.getBoundingClientRect()])
+        .filter(([, r]) => r.top < head.bottom - 1 && r.bottom > head.bottom + 1).map(([tile, r]) => tile + " shows " + Math.round(r.bottom - head.bottom) + " px");
+    });
+    assert.deepEqual(cut, [], id);
+  }
+});
+
+// BH-370: "Set aside 2" stands under the rows of the flats that can go, on a phone never over one.
+test("the button that sets flats aside covers no row and no button on a phone", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [320, 568]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await page.run(() => import("/agents/page_link.js").then(({ page }) => {
+      const state = page.get(), let_ = { genuine: { value: "no", source: "site", by: "Lindenhof Homes", date: "2026-12-30" } };
+      const copies = ["kreuzberg", "marzahn"].map((id, i) => ({ ...state.flats.find((f) => f.id === id), id: "added-" + (i + 1), name: ["Dora", "Emil"][i], got: let_ }));
+      page.update({ ...state, flats: [...state.flats, ...copies], at: "list", panel: null, keep: { ...state.keep, later: true } });
+    }));
+    await page.still(900);
+    const over = await page.run(() => {
+      const float = window.c.$("#pages .float"), scroller = float.closest(".page"), found = [];
+      if (document.querySelectorAll("#pages .go-row").length < 2) return ["premise: two flats can go"];
+      for (let y = 0; y <= scroller.scrollHeight; y += 60) {
+        scroller.scrollTop = y;
+        const a = float.getBoundingClientRect();
+        for (const e of scroller.querySelectorAll(".go-row, button")) {
+          const b = e.getBoundingClientRect();
+          if (!float.contains(e) && !e.closest(".chips.asks") && b.height && b.left < a.right && b.right > a.left && b.top < a.bottom - 1 && b.bottom > a.top + 1) found.push(y + ": " + e.textContent.slice(0, 40));
+        }
+      }
+      return found;
+    });
+    assert.deepEqual(over, [], width + " x " + height);
+  }
+});

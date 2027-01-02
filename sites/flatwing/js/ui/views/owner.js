@@ -118,7 +118,8 @@ export function openQuestions(flat, questions = () => [], evidenceFor = () => nu
     return found ? [{ fact: `claim-${i}`, question: clearUpQuestion(found) }] : [];
   });
   const step = !asks && !addressOnly(flat) && !flat.signs && flat.company?.knows !== false ? [{ fact: "signs", question: REGISTER_STEP_1 }] : [];
-  return [...(asks ? [] : offered), ...rest, ...claims, ...sent, ...step];
+  const all = [...(asks ? [] : offered), ...rest, ...claims, ...sent, ...step];
+  return all.filter((one, i) => all.findIndex((other) => other.question === one.question) === i); // a sent question that is offered too stands once
 }
 
 /** What "Really on offer?" was answered, in the panel: the tile's words and who said it. The listing's word is no answer. */
@@ -212,13 +213,15 @@ export function ownerView(flat, state, { questions = () => [], evidenceFor, list
   const offered = questions(flat).map((one) => ({ ...one, fact: one.fact ?? FACT_OF[one.question] }));
   const line = asksOwner(flat);
   const entries = openQuestions(flat, () => offered, evidenceFor).map((one) => (one.fact === "genuine" ? { ...one, html: genuineButton(flat, one.why) } : one));
+  // Step 1 stands under "Can I register here?": "Check at the viewing" does not repeat it (lead ruling of 2 January).
+  const listed = entries.filter((one) => one.fact !== "signs");
   const answer = flat.asked ? `<div id="owner-answer">${flat.asked.sentence ? `<p class="say" role="status">${esc(flat.asked.sentence)}</p>` : `<p class="src">${esc(flat.asked.question)}</p>${ownerAnswerView(flat.asked.answer)}`}</div>` : "";
   const rest = `${panel ? "" : replyBox(flat)}`;
   if (!line && flat.company?.knows !== false) {
     const why = flat.silent ? SILENT(flat.silent.by) : NO_AGENT;
-    return `${head(entries.length)}<p class="no-agent">${esc(why)}</p>${said(flat)}${list(entries)}${rest}${answer}${registerEntryView(flat, state)}${panel ? "" : codeFold(flat)}</section>`;
+    return `${head(entries.length)}<p class="no-agent">${esc(why)}</p>${said(flat)}${list(listed)}${rest}${answer}${registerEntryView(flat, state)}${panel ? "" : codeFold(flat)}</section>`;
   }
   const offers = offered.length ? `<ol id="offered">${offered.map(offeredItem(flat)).join("")}</ol>` : "";
   const ask = line ? `<form id="ask-owner" autocomplete="off"><label for="owner-question">Ask the owner</label><input id="owner-question" maxlength="300"><button type="submit" class="big">Ask</button></form>` : "";
-  return `${head(offered.length)}${said(flat)}${offers}${ask}${answer}${registerEntryView(flat, state)}${list(entries)}${rest}${panel ? "" : codeFold(flat)}${seeIt(flat)}</section>`;
+  return `${head(offered.length)}${said(flat)}${offers}${ask}${answer}${registerEntryView(flat, state)}${list(listed)}${rest}${panel ? "" : codeFold(flat)}${seeIt(flat)}</section>`;
 }

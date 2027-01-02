@@ -2928,7 +2928,7 @@
    ],
    "money": [
     "Monthly cost",
-    "No figure",
+    "300 € cold",
     "<button data-action=open data-id=added-1 aria-label=Close>",
     "</button>",
     "Cold rent: 300 €. What the charges and heating add is not known.",

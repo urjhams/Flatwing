@@ -39,6 +39,7 @@ button.lnk{min-height:var(--h-tap);height:auto;border-radius:var(--r-pill);paddi
 .go-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin-top:8px;background:var(--card);border-radius:var(--r-card)}.go-row>div{min-width:0;hyphens:auto;overflow-wrap:anywhere}.go-row .why{font-size:15px;color:var(--ink2)}
 .go-row .label{display:inline-block;margin:0 0 4px;padding:4px 8px;border-radius:var(--r-pill);background:#a52d16;color:#fff;font-size:14px;font-weight:600}.go-row:has(.label){display:block}
 .float{position:sticky;bottom:12px;z-index:2;margin-top:12px}
+@media(max-width:859px){.float{position:static}} /* on a phone it stands in the flow, never over a row */
 .act{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--h-field);border-radius:var(--r-pill);background:var(--ink);color:#fff;font-weight:600}body.night .act{color:#111a3c}
 #decide .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}#decide .two button{min-height:var(--h-field)}
 #compare table{width:100%;table-layout:fixed;margin-top:12px;overflow-wrap:anywhere;hyphens:auto}
