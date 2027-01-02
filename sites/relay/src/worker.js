@@ -3,7 +3,7 @@
 // is one plain sentence as text/plain, which the chat shows as written. The browser's Authorization header
 // is never read, and nothing of a request is logged.
 
-import { countCall, giveBack, reserve, reserveDollars, settle, settleDollars, usedNeurons, worstNeurons, OTARI_DAY_USD, TEMPLATE_TOKENS } from './limits.js';
+import { countCall, giveBack, reserve, reserveDollars, settle, settleDollars, usedNeurons, worstNeurons, EVERYBODY, OTARI_DAY_USD, TEMPLATE_TOKENS } from './limits.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answers for
 const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
@@ -13,6 +13,40 @@ const FIRST_CHUNK_MS = 20_000; // how long the model may take to start answering
 const LISTING_MS = 5000; // how long a model may take to read a listing before the next one is asked
 const LISTING_TOKENS = 700; // eleven facts, each with its quote
 const MAX_LINES = 400;
+const PICTURE_BYTES = 1_500_000; // one picture of "look at a picture"
+// What a picture may cost as input. ponytail: our own margin, not a published figure: a picture of 977 x 766 px was
+// measured at 253 tokens (spike/model/NOTES.md). What was really used takes its place once the model says it.
+const PICTURE_TOKENS = 1500;
+const PICTURE_MS = 20_000;
+// The kinds of picture, each by the first bytes of its file: the header alone proves nothing.
+const PICTURES = {
+  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  'image/webp': (b) => String.fromCharCode(...b.subarray(0, 4), ...b.subarray(8, 12)) === 'RIFFWEBP',
+};
+const AREA = /^\d{1,3}(?:[.,]\d{1,2})?$/; // a figure as a sheet prints it
+// A room's name: letters first, at most 30 characters and two digits ("Zimmer 2"), so that no measure fits into it.
+const ROOM = /^\p{L}(?!(?:.*\d){3})[\p{L}\d .\/()&-]{0,29}$/u;
+// The two questions about a picture. `read` makes the whole answer of the relay from the model's text, or null: the
+// shape has a yes or no, or names with their printed figure, and no place for a wall, a position or a measured size.
+const ASKS = {
+  plan: {
+    prompt: 'Is this picture the floor plan of a flat: a drawing of its rooms and walls seen from above? A photo of a room, a map, an advert or an empty picture is not. Answer with one word: yes or no.',
+    tokens: 8,
+    read: (text) => { const said = /^\W*(yes|no)\b/i.exec(text)?.[1]; return said ? { plan: said.toLowerCase() === 'yes' } : null; },
+  },
+  table: {
+    prompt: 'This picture is the sales sheet of a flat. Copy its table of rooms: for each row the name of the room and its area in square metres, the figure exactly as printed. Measure nothing and add nothing. Answer with JSON only: {"rooms":[{"name":"Bad","area":"4,70"}]}. Without such a table: {"rooms":[]}.',
+    tokens: 500,
+    read(text) {
+      let rooms;
+      try { ({ rooms } = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))); } catch { return null; }
+      if (!Array.isArray(rooms)) return null;
+      const row = ({ name, area } = {}) => ({ name: str(name)?.trim(), area: typeof area === 'number' ? String(area) : str(area)?.replace(/\s*(?:m²|m2|qm)$/i, '') });
+      return { rooms: rooms.map((r) => row(r ?? {})).filter(({ name, area }) => ROOM.test(name ?? '') && AREA.test(area ?? '')).slice(0, 20) };
+    },
+  },
+};
 const OTARI_EU = 'https://eu.api.otari.ai/api/v1'; // for keys that start with otk_v1_eu_
 const OTARI_US = 'https://api.otari.ai/api/v1';
 // The pages that may call the relay from a browser, and this machine for work on them. This stops other websites'
@@ -32,6 +66,7 @@ const SAY = {
   model: 'This relay answers only for the model its sites name.',
   request: 'The relay could not read this request.',
   tooLong: 'This chat has grown too long for the free assistant. Start a new one.',
+  tooLarge: 'This picture is too large for the free assistant.',
   failed: 'The free assistant did not answer. Try again in a moment.',
   origin: 'This relay answers only for the pages of its own project.',
   route: 'There is nothing at this address.',
@@ -45,6 +80,21 @@ const refuse = (status, sentence) => new Response(sentence, {
   status,
   headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
 });
+
+// The body as bytes, or null when it is over `most`. No more than that is read.
+async function bodyBytes(request, most) {
+  const parts = [];
+  let bytes = 0;
+  for await (const part of request.body ?? []) {
+    bytes += part.byteLength;
+    if (bytes > most) return null;
+    parts.push(part);
+  }
+  const all = new Uint8Array(bytes);
+  let at = 0;
+  for (const part of parts) { all.set(part, at); at += part.byteLength; }
+  return all;
+}
 
 // The body as text, or null when it is over the limit in bytes. No more than that is read.
 async function bodyText(request) {
@@ -235,10 +285,10 @@ async function chat(request, env, ctx) {
   }
 }
 
-// A model's answer within LISTING_MS, else TOO_LATE. giveUp ends the call where it can be ended.
-async function inTime(pending, giveUp) {
+// A model's answer within `ms`, else TOO_LATE. giveUp ends the call where it can be ended.
+async function inTime(pending, giveUp, ms = LISTING_MS) {
   let timer;
-  const late = new Promise((_, reject) => { timer = setTimeout(() => { giveUp?.(); reject(TOO_LATE); }, LISTING_MS); });
+  const late = new Promise((_, reject) => { timer = setTimeout(() => { giveUp?.(); reject(TOO_LATE); }, ms); });
   try { return await Promise.race([pending, late]); } finally { clearTimeout(timer); }
 }
 
@@ -279,18 +329,20 @@ async function askOtari(env, later, day, model, messages) {
 
 // One call to Workers AI: the answer's text, null when it failed or was too slow, or whose limit is full.
 // ponytail: reserved at Gemma 4's rates and never given back. Another Workers AI model needs its rates in limits.js.
-async function askWorkersAi(env, later, call, model, messages) {
-  const input = { messages, max_completion_tokens: LISTING_TOKENS, chat_template_kwargs: { enable_thinking: false } };
-  const worst = worstNeurons(new TextEncoder().encode(JSON.stringify(input)).length, LISTING_TOKENS);
+// `inputTokens`: the most the input can cost where its bytes do not say it (a picture).
+async function askWorkersAi(env, later, call, model, messages, { tokens = LISTING_TOKENS, ms = LISTING_MS, inputTokens } = {}) {
+  const input = { messages, max_completion_tokens: tokens, chat_template_kwargs: { enable_thinking: false } };
+  const worst = worstNeurons(inputTokens ?? new TextEncoder().encode(JSON.stringify(input)).length, tokens);
   const full = await reserve(env.DB, call, worst);
   if (full) return { full };
   try {
-    const out = await inTime(env.AI.run(model, input));
+    const out = await inTime(env.AI.run(model, input), undefined, ms);
     const used = usedNeurons([out?.usage]);
     if (used !== null) later(settle(env.DB, call, worst, used));
     return { content: answerOf(out) ?? null, usage: out?.usage };
-  } catch {
-    return { content: null };
+  } catch (error) {
+    // Workers AI's own free day is used up: said as that, not as a failure
+    return { content: null, full: USED_UP.test(String(error?.message ?? error)) ? EVERYBODY : undefined };
   }
 }
 
@@ -335,7 +387,39 @@ async function listing(request, env, ctx) {
   return refuse(502, SAY.failed);
 }
 
-const ROUTES = { '/v1/chat/completions': chat, '/v1/read-listing': listing };
+// "Look at a picture": one picture as the body, its kind in Content-Type, and one of two questions, ?ask=plan or
+// ?ask=table. Today's model on Workers AI only. The answer is { plan: true or false } or { rooms: [{ name, area }] }
+// and nothing else of what the model said. Counted and limited as every call; nothing of the picture or the answer is logged.
+async function picture(request, env, ctx) {
+  const origin = request.headers.get('Origin') ?? '';
+  if (!PAGES.includes(origin) && !THIS_MACHINE.test(origin)) return refuse(403, SAY.origin);
+  const ask = ASKS[new URL(request.url).searchParams.get('ask')];
+  const type = (request.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+  if (!ask || !Object.hasOwn(PICTURES, type)) return refuse(400, SAY.request);
+  const bytes = await bodyBytes(request, PICTURE_BYTES);
+  if (bytes === null) return refuse(413, SAY.tooLarge);
+  if (bytes.length < 12 || !PICTURES[type](bytes)) return refuse(400, SAY.request);
+  let base64 = '';
+  for (let i = 0; i < bytes.length; i += 0x6000) base64 += btoa(String.fromCharCode(...bytes.subarray(i, i + 0x6000))); // whole groups of three bytes
+  const messages = [{ role: 'user', content: [{ type: 'text', text: ask.prompt }, { type: 'image_url', image_url: { url: `data:${type};base64,${base64}` } }] }];
+
+  const later = (done) => ctx?.waitUntil(done.catch(() => {}));
+  let content;
+  let full;
+  try {
+    const call = await countCall(request, env.DB);
+    if (call === null) return refuse(429, SAY.address);
+    ({ content, full } = await askWorkersAi(env, later, call, MODEL, messages, { tokens: ask.tokens, ms: PICTURE_MS, inputTokens: ask.prompt.length + PICTURE_TOKENS }));
+  } catch {
+    return refuse(503, SAY.failed);
+  }
+  if (full) return refuse(429, full === 'address' ? SAY.address : SAY.usedUp);
+  const answer = content ? ask.read(content) : null;
+  if (!answer) return refuse(502, SAY.failed);
+  return new Response(JSON.stringify(answer), { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
+const ROUTES = { '/v1/chat/completions': chat, '/v1/read-listing': listing, '/v1/look-at-picture': picture };
 
 export default {
   async fetch(request, env, ctx) {

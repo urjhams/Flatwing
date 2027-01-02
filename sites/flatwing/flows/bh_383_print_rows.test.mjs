@@ -52,7 +52,8 @@ test('BH-383 one picture is shown with "Is this the floor plan?", Yes and No; on
   assert.match(rowView(one), /<canvas\b[^>]*data-pic="0"/, "the picture is shown");
   const [two] = add(createState(), "expose.pdf", { facts: { address: ADDRESS }, pictures: [picture(), picture(4)], text: "x" }).rows;
   assert.ok(said(two).includes("Which picture is the floor plan?"));
-  assert.equal(offered(two).at(-1), "None of these");
+  // the last answer of his own; after it stands the button of part E (flows/ai_look.test.mjs)
+  assert.deepEqual(offered(two).slice(-2), ["None of these", "Let AI look at these pictures"]);
 });
 
 test("BH-383 Yes to a picture whose walls cannot be read keeps it with the flat as a picture", () => {

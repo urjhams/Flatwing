@@ -93,6 +93,7 @@ ${state.rows?.length ? "" : `<p class="enough"><span class="wide">No listing at 
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p>
 ${modelReads ? `<p>The text of a listing goes to an AI model of ${PROVIDERS.join(" or ")} through Flatwing's relay: of a file only the lines with a figure, never a name or a contact box.</p>` : ""}
+<p>A picture of yours goes to an AI model at Cloudflare through Flatwing's relay only after you press "Let AI look at this picture" at its row, and only that picture.</p>
 ${clearView(state)}
 ${BUILDERS_LINK}</details>`;
 }

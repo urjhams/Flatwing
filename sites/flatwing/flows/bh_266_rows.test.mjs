@@ -72,7 +72,9 @@ test("BH-267 a PDF row says what was found, what is missing, or asks which stree
   const before = rowView(asks);
   assert.ok(words(before).includes("Which picture is the floor plan?"));
   const offered = buttons(before).filter((b) => !/data-action="remove-row"/.test(b.attrs));
-  assert.equal(offered.length, pictures.length + 1, "one button for each picture and one more");
+  // and, since part E of 1 January 2027, the one that lets the AI model look
+  assert.equal(offered.filter((b) => !/data-action="ai-look"/.test(b.attrs)).length, pictures.length + 1, "one button for each picture and one more");
+  assert.deepEqual(offered.filter((b) => /data-action="ai-look"/.test(b.attrs)).map((b) => b.text), ["Let AI look at these pictures"]);
   assert.equal(offered.filter((b) => b.text === "None of these").length, 1);
   assert.doesNotMatch(words(before), /floor plan found/i);
   const picked = pickPlan(choose, asks.id, 1).rows[0];

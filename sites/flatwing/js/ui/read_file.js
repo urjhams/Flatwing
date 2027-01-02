@@ -89,7 +89,7 @@ const FROM_TEXT = ["rent", "service", "heat", "warm", "size", "rooms", "floor", 
 
 const empty = () => ({ facts: {}, unsure: {}, streets: [], plan: null, pictures: [], why: null, text: "" });
 
-/** { facts, unsure, streets, plan, pictures, noPlan, why, text }. `pictures` are at most three that look like a plan when
+/** { facts, unsure, streets, plan, pictures, noPlan, sheet, why, text }. `sheet`: the picture of a sales sheet whose table was not read. `pictures` are at most three that look like a plan when
  *  none is the plan, for the row to ask. noPlan: the PDF has pictures and none looks like one ("drawn": it holds a drawing made of lines). It never throws.
  *  `readers.signal` stops the reading, `readers.onStep` hears what is being done. */
 export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS, fileMs = FILE_MS } = {}) {
@@ -119,6 +119,8 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
     onStep("Reading the printed words.");
     const sheet = await within(end - Date.now(), stop, (signal) => use.readSheet(image, { signal }));
     out.why = sheet.no;
+    // A sheet with printed facts whose table of rooms gave no printed area: the row may ask the AI model for it, on a tap.
+    if (Object.keys(sheet.facts).length && !sheet.rooms?.some((room) => room.printed !== undefined)) out.sheet = image;
     for (const [name, { value, sure }] of Object.entries(sheet.facts)) {
       if (sure) out.facts[name] = value;
       else if (name === "address") out.streets = [value];

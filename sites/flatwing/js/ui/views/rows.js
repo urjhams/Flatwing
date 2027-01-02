@@ -23,6 +23,9 @@ function picks(row) {
   return all && `<span class="picks">${all}</span>`;
 }
 
+// Nothing of a picture is sent before this button is pressed, and the line under it says where it goes.
+const look = ({ look, reading, same }) => (look && !reading && !same?.only ? `<span class="picks"><button type="button" class="lnk" data-action="ai-look" data-id="${look.id}">Let AI look at ${look.n > 1 ? "these pictures" : "this picture"}</button></span><span class="found">${look.n > 1 ? `These ${look.n} pictures are` : "The picture is"} sent to an AI model at Cloudflare.</span>` : "");
+
 // The row's own address box, once Search asked for it (BH-384).
 const box = (row) => (row.needs && !row.address ? `<input type="text" data-address data-id="${row.id}" value="${esc(row.typed ?? "")}" aria-label="Address of ${esc(row.label)}" placeholder="Street and number, Berlin" autocomplete="street-address" enterkeyhint="search">` : "");
 // BH-014: nothing is sent before "Send it".
@@ -31,4 +34,4 @@ const card = (row) => (row.ask ? `<p><b>Ask ${esc(row.owner.name)}?</b></p><p cl
 // "Are these the same flat?" (BH-389)
 const same = (row) => (row.same ? `<span class="picks"><span>${esc(row.same.says)}</span>${pick(row, "same", ` data-yes="1"`, "Yes")}${pick(row, "same", ` data-yes="0"`, "No")}</span>` : "");
 
-export const rowView = (row) => `<div class="row" data-row="${row.id}"><p><b>${esc(row.label)}</b>${row.same?.only ? "" : `<span class="found">${esc(row.line)}</span>${box(row)}`}${picks(row)}${same(row)}</p><button type="button" class="ib" data-action="remove-row" data-id="${row.id}" aria-label="Remove ${esc(row.label)}">${icon("no")}</button></div>${card(row)}`;
+export const rowView = (row) => `<div class="row" data-row="${row.id}"><p><b>${esc(row.label)}</b>${row.same?.only ? "" : `<span class="found">${esc(row.line)}</span>${box(row)}`}${picks(row)}${look({ ...row, look: row.look && { ...row.look, id: row.id } })}${same(row)}</p><button type="button" class="ib" data-action="remove-row" data-id="${row.id}" aria-label="Remove ${esc(row.label)}">${icon("no")}</button></div>${card(row)}`;

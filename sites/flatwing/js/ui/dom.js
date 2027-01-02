@@ -49,11 +49,11 @@ import { icon } from "./views/icons.js";
 import { MODEL_READS, readListing } from "../listing/read/read_listing.js";
 import { modelOf } from "../listing/read/model.js";
 import { pageClaims } from "../listing/read/page_reader.js";
-import { askListing, send as askModel, whoRead } from "./read_send.js";
+import { askListing, lookAt, send as askModel, whoRead } from "./read_send.js";
 import { checkClaims } from "../listing/check/check_claims.js";
 import { earlyOf, joined } from "./early.js";
 import { claimData } from "./claim_data.js";
-import { addSamples, askOwner as askRowOwner, fileRow, gotClaims, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, sameFlat, search, secondRow, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
+import { addSamples, askOwner as askRowOwner, fileRow, gotClaims, LINK, lookedRow, lookingRow, lookOf, pickPlan, pickStreet, putInBox, readingRow, removeRow, sameFlat, search, secondRow, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, seeButton, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -2263,7 +2263,14 @@ function clicked(event) {
   } else if (action === "next-door") update(useNextDoor(state, id));
   else if (action === "same") update(sameFlat(state, id, button.dataset.yes === "1"));
   else if (action === "plan-pick") update(pickPlan(state, id, button.dataset.n === undefined ? null : Number(button.dataset.n)));
-  else if (action === "samples") update(addSamples(state));
+  else if (action === "ai-look") {
+    // "Let AI look at this picture": the only place a picture leaves the device, and only on this press.
+    const look = lookOf(state.rows?.find((row) => row.id === id));
+    if (look) {
+      update(lookingRow(state, id));
+      lookAt(look).then((got) => update(lookedRow(state, id, got)));
+    }
+  } else if (action === "samples") update(addSamples(state));
   else if (action === "see-flat") see(id);
   // ponytail: no owner's agent offers a tool for a claim yet, so the press says so and nothing goes out
   else if (action === "clear-up") clearClaim(id, button.dataset.quote);
