@@ -8,7 +8,7 @@ import { PICTURES } from "../read_file.js";
 import { addressOf, lineOf } from "../../directory.js";
 import { askingLine, LOOKING_UP } from "../asking.js";
 import { MODEL_READS } from "../../listing/read/read_listing.js";
-import { PROVIDERS } from "../../listing/read/second_reader.js";
+import { PROVIDERS } from "../read_send.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
 const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<textarea id="q" name="q" rows="1" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>${go}</form>`;

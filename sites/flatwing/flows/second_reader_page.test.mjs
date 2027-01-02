@@ -1,6 +1,7 @@
 // Part B on the real js/ui/dom.js: a file that is added is read a second time by the model, but not with a saved own key.
 // Stand-ins for the reader of the file and for the relay: no network, no real model.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { soon, visit } from "./bh_26_page.mjs";
@@ -30,3 +31,16 @@ for (const keyed of [false, true]) {
     assert.equal(/read by the AI model/.test(page.all()), !keyed, "the row");
   });
 }
+
+test("the page starts without the street register: no JSON file is in what dom.js imports at once", () => {
+  const seen = new Set(), found = [];
+  const walk = (url) => {
+    if (seen.has(url.href)) return;
+    seen.add(url.href);
+    if (url.pathname.endsWith(".json")) return found.push(url.pathname);
+    for (const [, specifier] of readFileSync(url, "utf8").matchAll(/^(?:import|export)\b(?:[^"';()]*?\bfrom)?\s*["'](\.[^"']+)["']/gm)) walk(new URL(specifier, url));
+  };
+  walk(new URL("../js/ui/dom.js", import.meta.url));
+  assert.ok(seen.size > 20, "premise: the imports were followed");
+  assert.deepEqual(found, []);
+});

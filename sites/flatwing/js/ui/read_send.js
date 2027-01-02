@@ -1,4 +1,6 @@
-import { secondRead } from "../listing/read/second_reader.js";
+/** Every provider that can get these lines (sites/relay, task "read a listing"). Otari is added here on the day the
+ *  relay's LISTING_MODEL names one of its models. */
+export const PROVIDERS = ["Cloudflare Workers AI"];
 
 // Who read a file, for its row. The two failures are the words of the flat page (read_listing.js, which does not give them out).
 const READ = "Read by the AI model.";
@@ -8,6 +10,8 @@ const USED_UP = "The free amount of the AI model is used up, so the listing is r
 /** secondRead, and the sentence that says who read the file: none where nothing was sent. */
 export async function whoRead(result, ask) {
   let who;
+  // Loaded for the first file: it brings the street register with it, which the page does not start with.
+  const { secondRead } = await import("../listing/read/second_reader.js");
   const second = await secondRead(result, (...args) => {
     who = NO_ANSWER; // until it answers, also where it is too late
     return ask(...args).then((content) => { who = READ; return content; }, (error) => { if (error?.httpStatus === 429) who = USED_UP; throw error; });

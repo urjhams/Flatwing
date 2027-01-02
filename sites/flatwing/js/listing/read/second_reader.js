@@ -6,9 +6,6 @@ import SITE_STREETS from "../../../data/baked/streets.json" with { type: "json" 
 import { clean, hasContact } from "./clean.js";
 
 export const FIELDS = ["rent", "service", "heat", "warm", "size", "rooms", "floor", "floors", "year", "ready", "address"];
-/** Every provider that can get these lines (sites/relay, task "read a listing"). Otari is added here on the day the
- *  relay's LISTING_MODEL names one of its models. */
-export const PROVIDERS = ["Cloudflare Workers AI"];
 /** The page waits this long for the model; then the result of the rules stands. */
 export const SECOND_WAIT_MS = 6000;
 
