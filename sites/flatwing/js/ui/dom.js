@@ -1159,7 +1159,8 @@ function onQuestion(next) {
   if (questionOf(next.panel)) question = questionOf(next.panel);
   else if (next.panel === null && next.at === state.at && questionOf(state.panel)) question = null;
   if (next.at === state.at && !left?.matches) return next; // not another flat, and no choice of house just settled
-  return come && next.panel === null && !come.matches && question ? { ...next, panel: question } : next;
+  // Not onto a flat with the scam warning: the warning is its page, and the 3D behind it shows the house.
+  return come && next.panel === null && !come.matches && question && !hardSign(come) ? { ...next, panel: question } : next;
 }
 
 const update = (next) => {
@@ -1502,9 +1503,11 @@ function seen() {
 
 /** What an owner's agent said to a question, or why nothing came, on the flat. `question` is the words the visitor saw. */
 function ownerSaid(id, question, answer) {
-  if (answer.silent) return onFlat(id, (f) => ({ silent: answer, asked: null, sentWords: [...(f.sentWords ?? []), question] }));
+  // Every answer stays readable, also one that closes nothing: a new one never takes the place of an older one.
+  const kept = (f, one) => [...(f.answers ?? []), { question, ...one }];
+  if (answer.silent) return onFlat(id, (f) => ({ silent: answer, asked: null, sentWords: [...(f.sentWords ?? []), question], answers: kept(f, { sentence: answer.sentence, date: today() }) }));
   if (!answer.sent && answer.sentence) return onFlat(id, { asked: { sentence: answer.sentence } });
-  onFlat(id, { asked: { question, answer } });
+  onFlat(id, (f) => ({ asked: { question, answer }, answers: kept(f, { answer }) }));
   const value = question === HEATING && ({ yes: "yes", "yes if": "yes", no: "no" })[answer.answer];
   if (value) keepTyping(settle(state, { flat: id, fact: "heating", value, source: "site", by: answer.by, date: answer.as_of ?? today() }));
 }

@@ -50,9 +50,15 @@ function cleared(flat, claim, done) {
   return `<section data-statements>${said(quote, source, date, done.fits === "the listing")}${said(done.statement, done.by, done.as_of, done.fits === "the owner")}<p class="fits">${FITS[done.fits] ?? FITS["not known"]}</p>${houses(flat, claim, done)}</section>`;
 }
 
-/** "2 things to ask about." for the claims that differ from something that is no wish, else null: no headline praises such a flat (BH-281). */
+/** The owner has said something about this claim. "A person must answer" and "did not answer" say nothing. */
+export const claimHeard = (flat, claim) => {
+  const statement = flat.cleared?.[claim.quote]?.statement;
+  return Boolean(statement) && !/must answer|did not answer|does not know/i.test(statement);
+};
+
+/** "2 things to ask about." for the claims that differ from something that is no wish and that the owner has not answered, else null (BH-281). */
 export function toAsk(flat) {
-  const n = (flat.claims ?? []).filter((c) => c.result === "differs" && c.source !== "your wish").length;
+  const n = (flat.claims ?? []).filter((c) => c.result === "differs" && c.source !== "your wish" && !claimHeard(flat, c)).length;
   return n ? `${n === 1 ? "One thing" : `${n} things`} to ask about.` : null;
 }
 

@@ -6,7 +6,7 @@ import { REGISTER_ASKS, REGISTER_STEP_1 } from "../../tasks/register.js";
 import { clearable, clearUpQuestion } from "../clear_up.js";
 import { asksOwner } from "../owner_line.js";
 import { day as fullDay } from "./html.js";
-import { ownerAnswerView } from "./owner_answer.js";
+import { closes, ownerAnswerView } from "./owner_answer.js";
 import { registerEntryView } from "./register_here.js";
 import { esc } from "./html.js";
 import { icon } from "./icons.js";
@@ -101,6 +101,9 @@ const GENUINE = "Really on offer?", HEATING = "Does the heating work?";
 // The offered question that is the same question as one of the buttons.
 const FACT_OF = { [GENUINE]: "genuine", [HEATING]: "heating" };
 
+/** The questions an owner's agent has answered. */
+const answeredBy = (flat) => new Set((flat.answers ?? []).filter((one) => closes(one.answer)).map((one) => one.question));
+
 /**
  * Every open question of one flat, in the order of "Check at the viewing" where nobody can be asked: the offered ones,
  * the others, then step 1 of "Can I register here?". With an owner's agent, the ones that are not offered above.
@@ -119,7 +122,8 @@ export function openQuestions(flat, questions = () => [], evidenceFor = () => nu
   });
   const step = !asks && !addressOnly(flat) && !flat.signs && flat.company?.knows !== false ? [{ fact: "signs", question: REGISTER_STEP_1 }] : [];
   const all = [...(asks ? [] : offered), ...rest, ...claims, ...sent, ...step];
-  return all.filter((one, i) => all.findIndex((other) => other.question === one.question) === i); // a sent question that is offered too stands once
+  const done = answeredBy(flat);
+  return all.filter((one, i) => !done.has(one.question) && all.findIndex((other) => other.question === one.question) === i); // a sent question that is offered too stands once
 }
 
 /** What "Really on offer?" was answered, in the panel: the tile's words and who said it. The listing's word is no answer. */
@@ -201,7 +205,9 @@ function seeIt(flat) {
 export function ownerView(flat, state, { questions = () => [], evidenceFor, list = (entries) => entries.map((one) => one.html ?? "").join("") } = {}) {
   // Picture 04: how many lines are answered and how many are open, beside the title.
   const head = (open) => {
-    const answered = (said(flat).match(/<li>/g) ?? []).length;
+    // Heating that was answered stands as a line of said() already.
+    const typed = [...answeredBy(flat)].filter((question) => question !== HEATING || !flat.got?.heating);
+    const answered = (said(flat).match(/<li>/g) ?? []).length + typed.length;
     const count = [answered && `${answered} answered`, open && `${open} open`].filter(Boolean).join(", ");
     return `<section id="owner-knows"><h3>${BIRD(24)}Only the owner knows</h3>${count ? `<small class="count">${count}</small>` : ""}`;
   };
@@ -210,10 +216,15 @@ export function ownerView(flat, state, { questions = () => [], evidenceFor, list
     const check = checkFlat(flat);
     return `${head(0)}<div class="tiles owner">${QUESTIONS.map((q) => button(flat, check, q)).join("")}</div>${registerEntryView(flat, state)}${list([])}</section>`;
   }
-  const offered = questions(flat).map((one) => ({ ...one, fact: one.fact ?? FACT_OF[one.question] }));
+  const done = answeredBy(flat);
+  const offered = questions(flat).filter((one) => !done.has(one.question)).map((one) => ({ ...one, fact: one.fact ?? FACT_OF[one.question] }));
   const line = asksOwner(flat);
   const entries = openQuestions(flat, () => offered, evidenceFor).map((one) => (one.fact === "genuine" ? { ...one, html: genuineButton(flat, one.why) } : one));
-  const answer = flat.asked ? `<div id="owner-answer">${flat.asked.sentence ? `<p class="say" role="status">${esc(flat.asked.sentence)}</p>` : `<p class="src">${esc(flat.asked.question)}</p>${ownerAnswerView(flat.asked.answer)}`}</div>` : "";
+  // The newest answer first, with its reply field; the earlier ones under it, each with its question and day.
+  const latest = !flat.asked ? "" : flat.asked.sentence ? `<p class="say" role="status">${esc(flat.asked.sentence)}</p>` : `<p class="src">${esc(flat.asked.question)}</p>${ownerAnswerView(flat.asked.answer)}`;
+  const older = (flat.answers ?? []).filter((one) => !one.answer || one.answer !== flat.asked?.answer).reverse()
+    .map((one) => `<p class="src">${esc(one.question)}</p>${one.answer ? ownerAnswerView(one.answer, true) : `<p>${esc(one.sentence)}</p><p class="src">${day(one.date)}</p>`}`).join("");
+  const answer = latest || older ? `<div id="owner-answer">${latest}${older}</div>` : "";
   const rest = `${panel ? "" : replyBox(flat)}`;
   if (!line && flat.company?.knows !== false) {
     const why = flat.silent ? SILENT(flat.silent.by) : NO_AGENT;

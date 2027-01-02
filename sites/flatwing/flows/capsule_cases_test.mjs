@@ -294,13 +294,65 @@ test("the open question stays open at the next flat, at an added one and after A
     // It stands under its tile, which may be below what the sheet shows: the flat opens at its headline.
     assert.ok(await page.run(() => Boolean(document.querySelector("#pages .nine > .pan"))), id + ": with its answer");
     await page.tapOn('#strip [data-action="list"]');
-    await page.flat("karlshorst");
+    await page.flat("marzahn");
     await sleep(900); // fixed: the assertion is that nothing happens
     assert.deepEqual(open(await page.row()), [id], id + " after All flats");
+    // Not onto the scam warning: there every tile is closed, and the question waits for the next flat.
+    await page.flat("karlshorst");
+    await sleep(900); // fixed: the assertion is that nothing happens
+    assert.deepEqual(open(await page.row()), [], id + " at the flat with the warning");
     await page.run(PASTE, WARM);
     await sleep(900); // fixed: the assertion is that nothing happens
     assert.deepEqual(open(await page.row()), [id], id + " at a flat that was just added");
   }
+});
+
+/** Keeps hold of what the 3D draws. */
+const EYE = async () => {
+  const T = await import("/js/vendor/three.module.js");
+  let scene = null;
+  T.Scene.prototype.onBeforeRender = function (renderer, drawn) { if (!renderer.getScissorTest()) scene = drawn; };
+  // 0: the house. 1: inside the flat, whose floor plan lies on the calm floor.
+  window.into = () => { const pad = scene?.children.find((o) => o.isMesh && o.geometry.parameters?.radius === 900); return !pad ? null : pad.visible ? Math.sqrt(pad.material.opacity) : 0; };
+};
+
+// Order of 2 January 2027, part A: from a flat with an open tile to the scam warning, the 3D shows the house.
+test("the scam warning's flat opens on its house, whatever tile was open, by tap and by keyboard", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.run(EYE);
+  await page.first("kreuzberg");
+  const house = async (what) => {
+    await sleep(2500); // fixed: the camera is on its way
+    assert.deepEqual(open(await page.row()), [], what);
+    assert.equal(await page.run(() => window.into()), 0, what + ": the house");
+  };
+  const inside = async (what) => { await sleep(2500); assert.ok(await page.run(() => window.into()) > 0.99, what + ": the floor plan"); };
+  for (const id of ["rooms", "night", "sun", "work"]) {
+    await page.ask(id);
+    if (id === "rooms") await inside("Kreuzberg");
+    await page.flat("karlshorst");
+    await house(id + " by tap");
+    if (process.env.SHOTS && id === "rooms") await page.shot(process.env.SHOTS + "/karlshorst-after-rooms.png");
+    await page.flat("kreuzberg");
+    assert.deepEqual(open(await page.row()), [id], id + " is open again at the flat without a warning");
+    await page.ask(id);
+  }
+  // The other way round: a plan he opens at the warning's flat goes along, and goes when he comes back.
+  await page.flat("karlshorst");
+  await page.ask("rooms");
+  await inside("Karlshorst, asked there");
+  await page.flat("kreuzberg");
+  await inside("Kreuzberg");
+  // By keyboard: the arrow keys go along the row of flats, Enter opens.
+  await page.run(() => document.querySelector('#strip [data-action="open"][aria-current="true"]').focus());
+  const key = async (name, code, text) => { for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: name, code: name, windowsVirtualKeyCode: code, ...(type === "keyDown" && text && { text }) }); };
+  const order = await page.run(() => [...document.querySelectorAll('#strip .run [data-action="open"]')].map((b) => b.dataset.id));
+  const steps = order.indexOf("karlshorst") - order.indexOf("kreuzberg");
+  for (let i = 0; i < Math.abs(steps); i++) await key(steps > 0 ? "ArrowRight" : "ArrowLeft", steps > 0 ? 39 : 37);
+  await key("Enter", 13, "\r");
+  await house("rooms by keyboard");
+  assert.deepEqual(page.errors, []);
 });
 
 // BH-089
