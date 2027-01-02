@@ -80,3 +80,48 @@ test("a flat with only a cold rent shows it on the tile, the panel and the capsu
   assert.equal(words(cityPanel(flat, "money").match(/<em[\s\S]*?<\/em>/)[0]), cold);
   assert.match(words(capsuleView(flat, null)), /700 € cold charges not known/);
 });
+
+const COLD = "700 € cold, charges not known";
+const bare = () => addText(createState(), "Gartenstraße 9, 10115 Berlin\nKaltmiete: 700 €").flats.at(-1);
+
+test("a flat with only a cold rent says so in the list and on its page", async () => {
+  const { listView } = await import("../js/ui/views/list.js");
+  const { flatView } = await import("../js/ui/views/flat.js");
+  const flat = bare();
+  const state = { ...createState(), flats: [...createState().flats, flat] };
+  assert.ok(words(listView(state)).replace(/\s+/g, " ").includes("700 € cold, charges not known"));
+  assert.ok(words(flatView(open(state, flat.id))).includes(COLD));
+});
+
+const two = async (first, second, extra, own = [{}, {}]) => {
+  const { standView } = await import("../js/ui/views/stand.js");
+  const [a, b] = createState().flats.filter((f) => f.name !== "Karlshorst");
+  const flats = [{ ...a, ...own[0], facts: { ...a.facts, ...first } }, { ...b, ...own[1], facts: { ...b.facts, ...second } }];
+  return { html: standView({ ...createState(), flats, ...extra }), a, b };
+};
+
+test("the sun of one flat with two cases reads in rising order", async () => {
+  const { html } = await two({ sun_h: { range: [4, 8] } }, { sun_h: { value: 1 } }, { chose: true, wants: { sun: 1 } });
+  assert.match(words(html), /between 4 h and 8 h/);
+});
+
+test("the table says a cold rent alone as what it is", async () => {
+  const flat = bare();
+  const { standView } = await import("../js/ui/views/stand.js");
+  const html = standView({ ...createState(), flats: [createState().flats[0], flat], chose: true, wants: { cost: 1 }, limit: null });
+  assert.ok(words(html).includes(COLD));
+});
+
+test("one flat alone within the rent limit is named, and the one over it once", async () => {
+  const { html, a, b } = await two({}, {}, { limit: 1000 }, [{ rent: 900 }, { rent: 1900 }]);
+  const said = words(html);
+  assert.ok(said.includes(`Only ${a.name} is within your rent limit`), said);
+  assert.doesNotMatch(said, /About the same/);
+  assert.match(said, new RegExp(`Rent limit 1\\D?000 €\\. Over it: ${b.name}\\.`));
+});
+
+test("a plan without one room name counts spaces", async () => {
+  const { capsuleView } = await import("../js/ui/views/capsule.js");
+  assert.match(words(capsuleView(bare(), "rooms", { rooms: [{}, {}] })), /2 spaces/);
+  assert.match(words(capsuleView(bare(), "rooms", { rooms: [{ name: "Zimmer" }] })), /1 room/);
+});

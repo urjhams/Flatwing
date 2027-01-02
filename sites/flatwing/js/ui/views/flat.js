@@ -12,6 +12,7 @@ import { evidence } from "../../listing/check/which_fits.js";
 import { claimData } from "../claim_data.js";
 import { signsState } from "../../tasks/register.js";
 import { day, esc, eur, SAMPLES_WORDS } from "./html.js";
+import { coldRent } from "../../decide.js";
 import { ladderView } from "./ladder.js";
 import { openOn, ownerView } from "./owner.js";
 import { offeredQuestions } from "../../tasks/questions.js";
@@ -97,7 +98,7 @@ function facts(flat) {
   const floor = floorOf(flat);
   const says = floor > flat.city?.house?.value?.floors ? ", it says" : "";
   const month = flat.facts.monthly_eur, unclear = month ? undefined : unclearMonth(flat);
-  return [flat.size && `${esc(flat.size)} m²`, flat.rooms && `${esc(flat.rooms)} ${flat.rooms === "1" ? "room" : "rooms"}`, floor !== null && `${ordinal(floor)}${flat.floorFrom === floor ? ", from the floor plan sheet" : says}`, month && `<b>${eur(month.value)}</b> a month, all in`, unclear && `<b>${span(unclear.range)}</b> a month`].filter(Boolean).join(", ");
+  return [flat.size && `${esc(flat.size)} m²`, flat.rooms && `${esc(flat.rooms)} ${flat.rooms === "1" ? "room" : "rooms"}`, floor !== null && `${ordinal(floor)}${flat.floorFrom === floor ? ", from the floor plan sheet" : says}`, month && `<b>${eur(month.value)}</b> a month, all in`, unclear && `<b>${span(unclear.range)}</b> a month`, !month && !unclear && coldRent(flat) != null && `<b>${eur(coldRent(flat))}</b> cold, charges not known`].filter(Boolean).join(", ");
 }
 
 export const NO_ADDRESS_FOUND = "I could not find the address in this listing. Type it here.";

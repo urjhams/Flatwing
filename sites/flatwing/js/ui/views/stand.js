@@ -16,7 +16,9 @@ const label = (fact) => FACTS[fact]?.[0] ?? fact.replaceAll("_", " ");
 const figure = (fact, spread) => {
   if (!spread) return "not known";
   const say = FACTS[fact]?.[1] ?? String;
-  return spread.best === spread.worst ? say(spread.best) : `${say(spread.best)} to ${say(spread.worst)}`;
+  if (spread.best === spread.worst) return say(spread.best);
+  // More sun is better, so its best case is the higher one: it is said in rising order.
+  return fact === "sun_h" ? `between ${say(spread.worst)} and ${say(spread.best)}` : `${say(spread.best)} to ${say(spread.worst)}`;
 };
 
 const ASKS = { genuine: (n) => `Is ${n} really on offer?`, heating: (n) => `Is the house in ${n} heated?`, side: (n) => `Which side does the bedroom face in ${n}?`, rent: (n) => `What is the rent in ${n}?` };
@@ -75,21 +77,24 @@ function decideView({ flats, question }) {
   return `<div id="decide"><h2>${ASKS[fact]?.(name) ?? name}</h2><p class="src">${why}</p><div class="two">${two}</div>${button("compare-now", "Compare now", "", "act")}</div>`;
 }
 
-function compareView(state, { flats, ranks, side, shortlist }) {
+function compareView(state, { flats, ranks, side, shortlist, overLimit }) {
   const shown = side ?? shortlist;
   if (!shown) return "";
   const out = new Set((shortlist?.left ?? []).map((l) => l.id));
   const columns = ranks.filter((r) => !out.has(r.id)).map((r) => flats.find((f) => f.id === r.id));
   if (columns.length < 2) return "";
   const name = (id) => esc(flats.find((f) => f.id === id).name);
-  const rows = shown.rows.map(({ fact, of }) => `<tr><th scope="row">${label(fact)}</th>${columns.map((f) => `<td>${figure(fact, of[f.id])}</td>`).join("")}</tr>`).join("");
+  // A flat with only a cold rent has no month, and says what it has. One over the limit is in no row (BH-025).
+  const cold = (fact, f) => fact === "monthly_eur" && coldRent(f) != null && !(coldRent(f) > state.limit && state.limit != null);
+  const rows = shown.rows.map(({ fact, of }) => `<tr><th scope="row">${label(fact)}</th>${columns.map((f) => `<td>${!of[f.id] && cold(fact, f) ? `${eur(coldRent(f))} cold, charges not known` : figure(fact, of[f.id])}</td>`).join("")}</tr>`).join("");
   const { first } = shown;
   const says = ({ fact, than }) => `${label(fact).toLowerCase()}, against ${name(than)}`;
-  const head = first ? `<h2>See ${name(first.id)} first</h2><p><b>For it:</b> ${says(first.for)}.</p><p><b>Against it:</b> ${first.against ? says(first.against) : "nothing that counts"}.</p>` : "<h2>About the same</h2>";
+  const only = first ? undefined : overLimit?.only;
+  const head = only ? `<h2>Only ${name(only)} is within your rent limit</h2>` : first ? `<h2>See ${name(first.id)} first</h2><p><b>For it:</b> ${says(first.for)}.</p><p><b>Against it:</b> ${first.against ? says(first.against) : "nothing that counts"}.</p>` : "<h2>About the same</h2>";
   const picked = state.chose ? "Your wishes" : "Cost, night noise, sun, way";
-  const limit = state.limit == null ? "No rent limit" : `Rent limit ${eur(state.limit)}`;
+  const limit = state.limit == null ? "No rent limit" : `Rent limit ${eur(state.limit)}${only ? `. Over it: ${overLimit.ids.map(name).join(", ")}` : ""}`;
   const change = state.changing ? `<label class="size" for="rent-limit"><span>Highest cold rent in €</span><input id="rent-limit" inputmode="numeric" value="${state.limit ?? ""}"></label>${button("limit", "Use this limit")}` : button("limit-open", "Change");
-  return `<div id="compare">${head}<p class="src">${picked}. ${limit}. </p>${change}<table class="hours"><thead><tr><td></td>${columns.map((f) => `<th scope="col" lang="de">${esc(f.name)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div id="compare">${head}<p class="src">${picked}. ${limit}. </p>${change}${only ? "" : `<table class="hours"><thead><tr><td></td>${columns.map((f) => `<th scope="col" lang="de">${esc(f.name)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`}</div>`;
 }
 
 /** The map, then what he is asked to do: both stand above the ranking (pictures 30 to 34). */

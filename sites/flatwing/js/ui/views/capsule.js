@@ -49,7 +49,9 @@ function rooms(flat, plan, no3d) {
   const walk = flat.sample || no3d === null;
   if (!plan) return view(PLAN, "Add plan", walk ? "see it in 3D" : "see the rooms");
   const count = roomCount(plan);
-  return view(PLAN, `${count} ${count === 1 ? "room" : "rooms"}`, walk ? "walk in" : "in the plan");
+  // Drawn spaces without one name are not called rooms.
+  const word = plan.rooms.some((r) => r.name) ? "room" : "space";
+  return view(PLAN, `${count} ${word}${count === 1 ? "" : "s"}`, walk ? "walk in" : "in the plan");
 }
 
 function way(flat) {
