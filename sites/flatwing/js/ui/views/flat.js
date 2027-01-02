@@ -6,7 +6,7 @@ import { listedBuilt, rentOf, rentVerdict, sourceOf as rentSource, span as rentS
 import { rentMarksView } from "./rent_marks.js";
 import { checkFlat, doorNumber, fieldsOf, floorOf, hardSign, listed, listedSide, OFFLINE, ranking, unclearMonth } from "../store.js";
 import { cityPanel } from "./city.js";
-import { claimsView, earlyView, toAsk } from "./claims.js";
+import { claimHeard, claimsView, earlyView, toAsk } from "./claims.js";
 import { consentCardView } from "./consent_card.js";
 import { evidence } from "../../listing/check/which_fits.js";
 import { claimData } from "../claim_data.js";
@@ -19,7 +19,8 @@ import { offeredQuestions } from "../../tasks/questions.js";
 import { buildingUntil, notReady, readyMatch } from "../../read_input.js";
 import { listedSigns } from "./signs.js";
 import { questionOf, tilesView } from "./questions.js";
-import { rentPanel } from "./rent.js";
+import { nearAsk, rentPanel } from "./rent.js";
+import { rentMarks } from "../../tasks/rent_marks.js";
 import { icon } from "./icons.js";
 import { ownerOf } from "../owner_line.js";
 import { twinAsk } from "./start.js";
@@ -178,10 +179,10 @@ function scamCard(check, flat) {
 }
 
 /** Lane tasks' offer for this flat (BH-283, BH-243). */
-function offered(flat) {
+function offered(flat, { all } = {}) {
   const check = checkFlat(flat);
   const open = openOn(flat).some(([fact]) => fact === "genuine");
-  return offeredQuestions({ ref: flat.ref, text: flat.text, claims: flat.claims ?? [], offer: { open, signs: check?.level === "hard" ? listedSigns(check).length : 0 } });
+  return offeredQuestions({ ref: flat.ref, text: flat.text, claims: (flat.claims ?? []).filter((claim) => !claimHeard(flat, claim)), offer: { open, signs: check?.level === "hard" ? listedSigns(check).length : 0 }, all });
 }
 
 export function flatView(state, { questions = offered } = {}) {
@@ -195,7 +196,7 @@ export function flatView(state, { questions = offered } = {}) {
   const summary = plain && !over;
   const table = over ? `<p class="sub">${over}</p><p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
   // "Is this rent normal?": the bar between its marks, or the rent verdict's one sentence where there is no check (a house after 2024, the city still looked up).
-  const verdict = rentVerdict(flat), marks = state.marks?.flat !== flat.id ? "" : verdict.words && state.marks.result ? rentMarksView(state.marks.result) : verdict.none ? `<div class="marks"><p>${esc(verdict.none)}</p></div>` : "";
+  const verdict = rentVerdict(flat), marks = state.marks?.flat !== flat.id ? "" : verdict.words && state.marks.result ? rentMarksView(rentMarks(verdict.now.check, state.rents?.[flat.id]?.rents ?? null), { near: nearAsk(flat, state.rents?.[flat.id]) }) : verdict.none ? `<div class="marks"><p>${esc(verdict.none)}</p></div>` : "";
   const panel = state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || "";
   const mine = !flat.matches && questionOf(state.panel); // else an owner's panel, which stands after the tiles
   const data = flat.claims?.length ? claimData(state, flat, { claims: flat.claims }) : null;

@@ -2,7 +2,7 @@ import { buildingUntil, readyDate } from "../read_input.js";
 
 // The questions offered on a flat (BH-233, BH-243, BH-345). Its input is the reference, the listing's text and the
 // claims, never a wish of the visitor. Not async: the flat's view calls it while it draws.
-const ASKS = {
+export const ASKS = {
   size: "What is the exact living area?", rooms: "How many rooms does the flat have?", floor: "Which floor is the flat on?",
   rent: "How is the cold rent worked out?", heating: "What kind of heating does the flat have?", "year built": "When was the building built?",
   balcony: "Does the flat have a balcony?", quiet: "How quiet is the flat at night?", sun: "How much sun does the flat get?",
@@ -27,7 +27,8 @@ function ready(text = "") {
   return [{ question: READY, why: `The listing says "${line.trim()}".` }];
 }
 
-export function offeredQuestions({ text, claims = [], offer } = {}) {
+/** At most three, and the ready question. all: every open one, for the count. */
+export function offeredQuestions({ text, claims = [], offer, all = false } = {}) {
   const open = claims.filter((claim) => claim?.quote && claim.kind !== "asks for" && claim.source !== "your wish" && WHY[claim.result]);
   const heat = open.find(isHeating);
   const entries = ["differs", "ask"].flatMap((result) => open.filter((claim) => claim.result === result && !isHeating(claim)))
@@ -38,7 +39,7 @@ export function offeredQuestions({ text, claims = [], offer } = {}) {
     question: GENUINE, why: signs ? `Doesn't fit. ${signs} odd thing${signs === 1 ? "" : "s"}` : "A listing cannot show this about itself.", fact: "genuine",
   };
   const fromClaims = [
-    ...entries.slice(0, 3 - (heat ? 1 : 0) - (genuine ? 1 : 0)),
+    ...entries.slice(0, all ? entries.length : 3 - (heat ? 1 : 0) - (genuine ? 1 : 0)),
     ...(heat ? [{ question: HEATING, why: `${says(heat)} The city's data knows only the block.` }] : []),
   ];
   return [...(genuine ? (signs ? [genuine, ...fromClaims] : [...fromClaims, genuine]) : fromClaims), ...ready(text)];

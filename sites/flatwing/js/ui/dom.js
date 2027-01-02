@@ -1159,7 +1159,8 @@ function onQuestion(next) {
   if (questionOf(next.panel)) question = questionOf(next.panel);
   else if (next.panel === null && next.at === state.at && questionOf(state.panel)) question = null;
   if (next.at === state.at && !left?.matches) return next; // not another flat, and no choice of house just settled
-  return come && next.panel === null && !come.matches && question ? { ...next, panel: question } : next;
+  // Not onto a flat with the scam warning: the warning is its page, and the 3D behind it shows the house.
+  return come && next.panel === null && !come.matches && question && !hardSign(come) ? { ...next, panel: question } : next;
 }
 
 const update = (next) => {
@@ -1502,9 +1503,11 @@ function seen() {
 
 /** What an owner's agent said to a question, or why nothing came, on the flat. `question` is the words the visitor saw. */
 function ownerSaid(id, question, answer) {
-  if (answer.silent) return onFlat(id, (f) => ({ silent: answer, asked: null, sentWords: [...(f.sentWords ?? []), question] }));
+  // Every answer stays readable, also one that closes nothing: a new one never takes the place of an older one.
+  const kept = (f, one) => [...(f.answers ?? []), { question, ...one }];
+  if (answer.silent) return onFlat(id, (f) => ({ silent: answer, asked: null, sentWords: [...(f.sentWords ?? []), question], answers: kept(f, { sentence: answer.sentence, date: today() }) }));
   if (!answer.sent && answer.sentence) return onFlat(id, { asked: { sentence: answer.sentence } });
-  onFlat(id, { asked: { question, answer } });
+  onFlat(id, (f) => ({ asked: { question, answer }, answers: kept(f, { answer }) }));
   const value = question === HEATING && ({ yes: "yes", "yes if": "yes", no: "no" })[answer.answer];
   if (value) keepTyping(settle(state, { flat: id, fact: "heating", value, source: "site", by: answer.by, date: answer.as_of ?? today() }));
 }
@@ -1514,7 +1517,7 @@ async function askTheOwner(question) {
   await putToOwner(flat, question, (deps) => askOwner(flat, question, deps));
 }
 /** A question or a reply to the owner's agent, with the wait around it. Stopped: nothing changes. */
-async function putToOwner(flat, question, call) {
+async function putToOwner(flat, question, call) { // question: the visitor's own
   const line = ownerOf(flat);
   const wait = line ? waitFor(flat, "answer_question", "#owner-answer") : {};
   const answer = await call({ consent, ask: wait.ask, signal: wait.signal });
@@ -1525,7 +1528,7 @@ async function putToOwner(flat, question, call) {
 async function replyToOwner() {
   const flat = openFlat(), question = flat.asked?.answer?.question, reply = $("owner-reply").value;
   if (!question || !reply.trim()) return say("Write your reply first.");
-  await putToOwner(flat, question, (deps) => replyOwner(flat, question, reply, deps));
+  await putToOwner(flat, flat.asked.question, (deps) => replyOwner(flat, question, reply, deps));
 }
 async function askToSign() {
   const flat = openFlat();
@@ -1539,11 +1542,11 @@ async function askToSign() {
   // what came of the card is seen (BH-089): the card stood elsewhere
   if (!$("sheet")?.classList?.contains?.("low")) rest($("pages").querySelector?.("#register-here"));
 }
-async function clearClaim(id, quote) {
+async function clearClaim(id, quote, kind) {
   const flat = state.flats.find((f) => f.id === id);
   const data = claimData(state, flat, { claims: flat.claims });
   const wait = ownerOf(flat) ? waitFor(flat, "answer_claim", "[data-statements]", ["City data"]) : {};
-  const done = await clearUp(state, id, quote, { consent, ask: wait.ask, signal: wait.signal, evidenceFor: (claim) => evidence(claim, data), whichFits: (claim, answer) => whichFits(claim, answer, data) });
+  const done = await clearUp(state, id, quote, { kind, consent, ask: wait.ask, signal: wait.signal, evidenceFor: (claim) => evidence(claim, data), whichFits: (claim, answer) => whichFits(claim, answer, data) });
   if (wait.signal?.aborted) return;
   const { cleared, silent, sentWords } = done.flats.find((f) => f.id === id);
   onFlat(id, { cleared, silent, sentWords });
@@ -2275,7 +2278,7 @@ function clicked(event) {
   // ponytail: no owner's agent offers a tool for a claim yet, so the press says so and nothing goes out
   else if (action === "clear-up") {
     if (state.at !== id) see(id); // on the start page after Search: the card stands on the flat's page
-    clearClaim(id, button.dataset.quote);
+    clearClaim(id, button.dataset.quote, button.dataset.kind);
   }
   else if (action === "ask-offered") askTheOwner(id);
   else if (action === "owner-reply") replyToOwner();
