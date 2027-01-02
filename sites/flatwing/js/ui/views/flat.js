@@ -195,7 +195,8 @@ export function flatView(state, { questions = offered } = {}) {
   const head = late ? `${over} ${other}` : other;
   const summary = plain && !over;
   const table = over ? `${late ? "" : `<p class="sub">${over}</p>`}<p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
-  const marks = state.marks?.flat === flat.id ? rentMarksView(state.marks.result) : "";
+  // "Is this rent normal?": the bar between its marks, or the rent verdict's one sentence where there is no check (a house after 2024, the city still looked up).
+  const verdict = rentVerdict(flat), marks = state.marks?.flat !== flat.id ? "" : verdict.words && state.marks.result ? rentMarksView(state.marks.result) : verdict.none ? `<div class="marks"><p>${esc(verdict.none)}</p></div>` : "";
   const panel = state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || "";
   const mine = !flat.matches && questionOf(state.panel); // else an owner's panel, which stands after the tiles
   const data = flat.claims?.length ? claimData(state, flat, { claims: flat.claims }) : null;

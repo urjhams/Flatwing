@@ -5,6 +5,13 @@
 .rentbar :is(i,s,u){position:absolute;top:0;bottom:0}
 .rentbar i{border-radius:var(--r-pill);background:#9fb6dc}
 .rentbar s{min-width:4px;border-radius:var(--r-pill);background:#4f73b3}
+.rentbar em{position:absolute;top:0;bottom:0;box-sizing:border-box;min-width:16px;border:2px solid var(--ink2);border-radius:var(--r-pill)}
+.marks{margin:8px 0}
+.claims li>.marks{grid-column:1/-1}
+.marks ul{list-style:none;margin:0;padding:0}
+.claims .marks li{display:block;padding:4px 0;border:0}
+.claims .marks li::before{content:none}
+.marks .src{display:block}
 .rentbar u{/* exception: half of its own width, to centre the mark */top:-5px;bottom:-5px;width:4px;margin-left:-2px;border-radius:var(--r-pill);background:var(--ink)}
 .rent .key,.ai-rent .key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 12px;font-size:14px;color:var(--ink2)}
 .key span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:var(--r-pill);background:#9fb6dc}
