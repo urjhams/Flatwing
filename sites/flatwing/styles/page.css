@@ -359,6 +359,7 @@ body.night #sheet:has(#pages .page:not(.l,.r) [data-d=allow]:not([hidden] *)) .p
 .claims li > b { text-transform: none; }
 .claims li > .lnk { grid-column: 2; grid-row: 1 / span 3; align-self: center; max-width: 136px; }
 .claims li::before { content: "!" / ""; position: absolute; left: 0; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #fdeecb; color: #7a4b00; font-weight: 700; text-align: center; line-height: 24px; }
+.claims li[data-result=ask]::before { content: "?" / ""; background: var(--fill); color: var(--ink2); }
 .claims li[data-result=fits]::before { content: "\2713" / ""; background: #dcf0e4; color: #157a4a; }
 /* "What the listing says" (BH-355): the action at the right, the fitting lines in one fold */
 #listing-says>ul{margin:0}
