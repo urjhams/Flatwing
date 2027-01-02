@@ -2265,7 +2265,7 @@ function clicked(event) {
   else if (action === "register-group") askForPapers(id);
   else if (action === "consent-yes" && answerCard) closeCard(true);
   else if (action === "consent-yes" && state.panel === "offer") openLadder("genuine").then(send);
-  else if (action === "consent-no") { if (answerCard) closeCard(false); say("Nothing was sent."); }
+  else if (action === "consent-no" || action === "card-close") { if (answerCard) closeCard(false); say("Nothing was sent."); }
   else if (action === "confirm" && id === "reply") applyReply(true);
   else if (action === "heard" && openFlat()?.replyRead) applyReply(id === "yes");
   else if (action === "row-send" || action === "row-decline") answerRow(id, action === "row-send");
