@@ -1,5 +1,5 @@
 // The start screen: (state) -> HTML. The behaviour is in ../../../flows/start.test.mjs.
-import { esc, WINGS } from "./html.js";
+import { esc, KEY_FOLD, WINGS } from "./html.js";
 import { icon } from "./icons.js";
 import { clearView } from "./device.js";
 import { rowView } from "./rows.js";
@@ -8,6 +8,7 @@ import { PICTURES } from "../read_file.js";
 import { addressOf, lineOf } from "../../directory.js";
 import { askingLine, LOOKING_UP } from "../asking.js";
 import { MODEL_READS } from "../../listing/read/read_listing.js";
+import { PROVIDERS } from "../read_send.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
 const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<textarea id="q" name="q" rows="1" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>${go}</form>`;
@@ -36,8 +37,7 @@ export const FREE_OFFER = `<p>${WHERE_TO} The relay keeps a count.</p><details><
 export const FREE_AGAIN = `<p>${WHERE_TO}</p>`;
 
 /** The field for the visitor's own key where the free assistant refused, with the marks of the one above (BH-019). */
-export const KEY_FOLD = `<details id="free-key-line"><summary>Use your own AI key</summary><form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="free-model">Model name, optional</label><input id="free-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
-<p>With your key, your questions and the facts of your flats go to the company the key is from.</p></details>`;
+export { KEY_FOLD };
 /** The free relay's refusal, as written, and that field right there. */
 export const refusedView = (sentence, again) => `<p>${esc(sentence)}</p>${again ? `<button type="button" class="big q" data-action="ask-again">Try again</button>` : ""}<p>Everything that needs no AI still works.</p>
 ${KEY_FOLD}`;
@@ -74,7 +74,7 @@ const BUILDERS_LINK = `<a class="builders" href="${BUILDERS.url}" target="_blank
 /** The flat the camera flies to: its claims as they arrive, and the one press that opens its page (BH-280). */
 function flight({ flats, flying, waiting }) {
   const flat = flats.find((f) => f.id === flying);
-  return flat && flat.id !== waiting ? `${claimsView(flat)}${seeButton(flat.id)}` : "";
+  return flat && flat.id !== waiting ? `<p class="enough"><b>${esc(flat.name)}</b></p>${claimsView(flat)}${seeButton(flat.id)}` : "";
 }
 export const seeButton = (id) => `<button type="button" class="big a" data-action="see-flat" data-id="${id}">See this flat</button>`;
 
@@ -87,11 +87,13 @@ export function startView(state, { modelReads = MODEL_READS } = {}) {
 <h1>Drop in the flats you saved.</h1><p>I fly to each building, check what the listing says, and ask what only the owner knows.</p>
 ${startBox(state.rows)}
 ${status(state)}${flight(state)}${back}<p class="enough">${reading}</p>
-<p class="enough"><span class="wide">No listing at hand? </span><button type="button" class="lnk on-night" data-action="samples">Try three samples</button></p>
+${state.rows?.length ? "" : `<p class="enough"><span class="wide">No listing at hand? </span><button type="button" class="lnk on-night" data-action="samples">Try three samples</button></p>`}
 <details id="more"><summary>More<span class="vh">, settings</span></summary>
 <p><b>Use your own AI key</b></p>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p>
+${modelReads ? `<p>The text of a listing goes to an AI model of ${PROVIDERS.join(" or ")} through Flatwing's relay: of a file only the lines with a figure, never a name or a contact box.</p>` : ""}
+<p>A picture of yours goes to an AI model at Cloudflare through Flatwing's relay only after you press "Let AI look at this picture" at its row, and only that picture.</p>
 ${clearView(state)}
 ${BUILDERS_LINK}</details>`;
 }

@@ -95,7 +95,7 @@ function replied(flat, fact, heard) {
 }
 
 const floors = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), n ? `Floor ${n}` : "Ground floor"]);
-const YES_NO = [["is-yes", "Yes"], ["is-no", "No"]]; // not "yes" and "no": those answer "I read: ... Right?"
+const YES_NO = [["is-yes", "Yes"], ["is-no", "No"]]; // not "yes" and "no": those answer "I read this. Right?"
 const CHOICES = {
   genuine: [["is-yes", "Still free"], ["is-no", "Taken"]], side: [["yard", "Bedroom on the yard"], ["street", "Bedroom on the street"]],
   pets: [["is-yes", "Pets are fine"], ["is-no", "No pets"], ["Cat: yes. Dogs: no.", "Cat yes, dogs no"], ["Cat: no. Dogs: yes.", "Cat no, dogs yes"]],
@@ -126,8 +126,9 @@ function heardView(state, flat, fact) {
   // The box cuts a long reply off: the line above it says that it scrolls (taste review of ddd1f6c).
   const scrolls = long ? "<p>The reply is long. Scroll inside the box to read all of it.</p>" : "";
   if (heard.value !== null) {
-    const asked = fact === "viewings" || !(fact in CHOICES || ["built", "exception"].includes(fact)) ? `I read these words as the answer. Right?` : `I read: ${readAs(fact, heard.value)}. Right?`;
-    return `<div class="heard" data-reply>${note}<p role="status"><b>${esc(asked)}</b></p>${scrolls}<p class="src${long}">From the reply: “${quoted(heard.reply, heard.words)}”</p>${pick("yes", "Yes", "a")}${pick("no", "No")}</div>`;
+    // A fact with no value of its own is read as the words themselves, which stand quoted below.
+    const read = fact !== "viewings" && (fact in CHOICES || ["built", "exception"].includes(fact)) ? `<p>${esc(readAs(fact, heard.value))}</p>` : "";
+    return `<div class="heard" data-reply>${note}<p role="status"><b>I read this. Right?</b></p>${read}${scrolls}<p class="src${long}">From the reply: “${quoted(heard.reply, heard.words)}”</p>${pick("yes", "Yes, tick it off", "a")}${pick("no", "No")}</div>`;
   }
   const values = fact === "exception" ? Object.entries(RENT_TITLES.exception[1]) : CHOICES[fact];
   const choice = fact === "built" ? `<input id="heard-year" inputmode="numeric" aria-label="Year the house was built"><button class="big q" data-action="heard-year">Use this year</button>`

@@ -3,13 +3,52 @@
 // is one plain sentence as text/plain, which the chat shows as written. The browser's Authorization header
 // is never read, and nothing of a request is logged.
 
-import { countCall, giveBack, reserve, settle, usedNeurons, worstNeurons } from './limits.js';
+import { countCall, giveBack, reserve, reserveDollars, settle, settleDollars, usedNeurons, worstNeurons, EVERYBODY, OTARI_DAY_USD, TEMPLATE_TOKENS } from './limits.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answers for
 const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
 const MAX_BYTES = 32_000; // twice the 16,000 characters a site's call may have (SPEC.md section 8)
 const MAX_MESSAGES = 40;
 const FIRST_CHUNK_MS = 20_000; // how long the model may take to start answering
+const LISTING_MS = 5000; // how long a model may take to read a listing before the next one is asked
+const LISTING_TOKENS = 700; // eleven facts, each with its quote
+const MAX_LINES = 400;
+const PICTURE_BYTES = 1_500_000; // one picture of "look at a picture"
+// What a picture may cost as input. ponytail: our own margin, not a published figure: a picture of 977 x 766 px was
+// measured at 253 tokens (spike/model/NOTES.md). What was really used takes its place once the model says it.
+const PICTURE_TOKENS = 1500;
+const PICTURE_MS = 20_000;
+// The kinds of picture, each by the first bytes of its file: the header alone proves nothing.
+const PICTURES = {
+  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  'image/webp': (b) => String.fromCharCode(...b.subarray(0, 4), ...b.subarray(8, 12)) === 'RIFFWEBP',
+};
+const AREA = /^\d{1,3}(?:[.,]\d{1,2})?$/; // a figure as a sheet prints it
+// A room's name: letters first, at most 30 characters and two digits ("Zimmer 2"), so that no measure fits into it.
+const ROOM = /^\p{L}(?!(?:.*\d){3})[\p{L}\d .\/()&-]{0,29}$/u;
+// The two questions about a picture. `read` makes the whole answer of the relay from the model's text, or null: the
+// shape has a yes or no, or names with their printed figure, and no place for a wall, a position or a measured size.
+const ASKS = {
+  plan: {
+    prompt: 'Is this picture the floor plan of a flat: a drawing of its rooms and walls seen from above? A photo of a room, a map, an advert or an empty picture is not. Answer with one word: yes or no.',
+    tokens: 8,
+    read: (text) => { const said = /^\W*(yes|no)\b/i.exec(text)?.[1]; return said ? { plan: said.toLowerCase() === 'yes' } : null; },
+  },
+  table: {
+    prompt: 'This picture is the sales sheet of a flat. Copy its table of rooms: for each row the name of the room and its area in square metres, the figure exactly as printed. Measure nothing and add nothing. Answer with JSON only: {"rooms":[{"name":"Bad","area":"4,70"}]}. Without such a table: {"rooms":[]}.',
+    tokens: 500,
+    read(text) {
+      let rooms;
+      try { ({ rooms } = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))); } catch { return null; }
+      if (!Array.isArray(rooms)) return null;
+      const row = ({ name, area } = {}) => ({ name: str(name)?.trim(), area: typeof area === 'number' ? String(area) : str(area)?.replace(/\s*(?:m²|m2|qm)$/i, '') });
+      return { rooms: rooms.map((r) => row(r ?? {})).filter(({ name, area }) => ROOM.test(name ?? '') && AREA.test(area ?? '')).slice(0, 20) };
+    },
+  },
+};
+const OTARI_EU = 'https://eu.api.otari.ai/api/v1'; // for keys that start with otk_v1_eu_
+const OTARI_US = 'https://api.otari.ai/api/v1';
 // The pages that may call the relay from a browser, and this machine for work on them. This stops other websites'
 // pages, not a script that sets the header itself; the daily limits are what holds against that.
 const PAGES = [
@@ -27,6 +66,7 @@ const SAY = {
   model: 'This relay answers only for the model its sites name.',
   request: 'The relay could not read this request.',
   tooLong: 'This chat has grown too long for the free assistant. Start a new one.',
+  tooLarge: 'This picture is too large for the free assistant.',
   failed: 'The free assistant did not answer. Try again in a moment.',
   origin: 'This relay answers only for the pages of its own project.',
   route: 'There is nothing at this address.',
@@ -40,6 +80,21 @@ const refuse = (status, sentence) => new Response(sentence, {
   status,
   headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
 });
+
+// The body as bytes, or null when it is over `most`. No more than that is read.
+async function bodyBytes(request, most) {
+  const parts = [];
+  let bytes = 0;
+  for await (const part of request.body ?? []) {
+    bytes += part.byteLength;
+    if (bytes > most) return null;
+    parts.push(part);
+  }
+  const all = new Uint8Array(bytes);
+  let at = 0;
+  for (const part of parts) { all.set(part, at); at += part.byteLength; }
+  return all;
+}
 
 // The body as text, or null when it is over the limit in bytes. No more than that is read.
 async function bodyText(request) {
@@ -230,15 +285,152 @@ async function chat(request, env, ctx) {
   }
 }
 
+// A model's answer within `ms`, else TOO_LATE. giveUp ends the call where it can be ended.
+async function inTime(pending, giveUp, ms = LISTING_MS) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => { giveUp?.(); reject(TOO_LATE); }, ms); });
+  try { return await Promise.race([pending, late]); } finally { clearTimeout(timer); }
+}
+
+const dollars = (text, otherwise) => { const n = parseFloat(text); return n >= 0 ? n : otherwise; };
+const answerOf = (out) => str(out?.choices?.[0]?.message?.content) ?? str(out?.response);
+
+// One call to Otari: { content, usage }, content missing when it was not made, failed, had no credit or was too slow.
+// Why is never passed on: an error's text is not ours. The key goes into the Authorization header and nowhere else.
+// Without both prices (dollars per million tokens, from Otari's /models list) a call could not be counted, so it is not made.
+async function askOtari(env, later, day, model, messages) {
+  try {
+    const key = env.OTARI_API_KEY;
+    const inPrice = dollars(env.OTARI_INPUT_USD_PER_M, null);
+    const outPrice = dollars(env.OTARI_OUTPUT_USD_PER_M, null);
+    if (typeof key !== 'string' || !key || inPrice === null || outPrice === null) return {};
+    let extra = { enable_thinking: false }; // thinking is on by default in qwen3.8-flash and is billed
+    if (env.OTARI_EXTRA) extra = JSON.parse(env.OTARI_EXTRA);
+    const body = JSON.stringify({ ...extra, model, messages, max_tokens: LISTING_TOKENS, stream: false });
+    // Dollars per million tokens times tokens is millionths of a dollar. A token holds at least one byte.
+    const cost = (input, output) => Math.ceil(input * inPrice + output * outPrice);
+    const worst = cost(new TextEncoder().encode(body).length + TEMPLATE_TOKENS, LISTING_TOKENS);
+    if (!await reserveDollars(env.DB, day, worst, dollars(env.OTARI_DAY_USD, OTARI_DAY_USD) * 1e6)) return {};
+    const stop = new AbortController();
+    const out = await inTime(fetch((key.startsWith('otk_v1_eu_') ? OTARI_EU : OTARI_US) + '/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body,
+      signal: stop.signal,
+    }).then((response) => (response.ok ? response.json() : null)), () => stop.abort());
+    // Without a figure for what was used, the reservation stays.
+    const { prompt_tokens: input, completion_tokens: output } = out?.usage ?? {};
+    if (Number.isFinite(input) && Number.isFinite(output)) later(settleDollars(env.DB, day, worst, cost(input, output)));
+    return { content: answerOf(out), usage: out?.usage };
+  } catch {
+    return {};
+  }
+}
+
+// One call to Workers AI: the answer's text, null when it failed or was too slow, or whose limit is full.
+// ponytail: reserved at Gemma 4's rates and never given back. Another Workers AI model needs its rates in limits.js.
+// `inputTokens`: the most the input can cost where its bytes do not say it (a picture).
+async function askWorkersAi(env, later, call, model, messages, { tokens = LISTING_TOKENS, ms = LISTING_MS, inputTokens } = {}) {
+  const input = { messages, max_completion_tokens: tokens, chat_template_kwargs: { enable_thinking: false } };
+  const worst = worstNeurons(inputTokens ?? new TextEncoder().encode(JSON.stringify(input)).length, tokens);
+  const full = await reserve(env.DB, call, worst);
+  if (full) return { full };
+  try {
+    const out = await inTime(env.AI.run(model, input), undefined, ms);
+    const used = usedNeurons([out?.usage]);
+    if (used !== null) later(settle(env.DB, call, worst, used));
+    return { content: answerOf(out) ?? null, usage: out?.usage };
+  } catch (error) {
+    // Workers AI's own free day is used up: said as that, not as a failure
+    return { content: null, full: USED_UP.test(String(error?.message ?? error)) ? EVERYBODY : undefined };
+  }
+}
+
+// "Read a listing": the lines of one listing go to a model, its answer comes back as { content, model }.
+// The relay alone chooses the model: the setting LISTING_MODEL first (a name with a slash is Otari's, one that
+// starts with @cf/ is Workers AI's, none is today's model), then today's model on Workers AI.
+async function listing(request, env, ctx) {
+  const origin = request.headers.get('Origin') ?? '';
+  if (!PAGES.includes(origin) && !THIS_MACHINE.test(origin)) return refuse(403, SAY.origin);
+  const read = await bodyText(request);
+  if (read === null) return refuse(413, SAY.tooLong);
+  let body;
+  try { body = JSON.parse(read); } catch { return refuse(400, SAY.request); }
+  const { system, lines } = body ?? {};
+  if (!Array.isArray(lines) || !lines.length || !lines.every((line) => typeof line === 'string')) return refuse(400, SAY.request);
+  if (system !== undefined && typeof system !== 'string') return refuse(400, SAY.request);
+  if (lines.length > MAX_LINES) return refuse(413, SAY.tooLong);
+  const messages = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: lines.join('\n') }];
+
+  const later = (done) => ctx?.waitUntil(done.catch(() => {}));
+  let full;
+  try {
+    const call = await countCall(request, env.DB);
+    if (call === null) return refuse(429, SAY.address);
+    for (const model of new Set([str(env.LISTING_MODEL) || MODEL, MODEL])) {
+      let content;
+      let usage;
+      if (model.startsWith('@cf/')) ({ content, usage, full } = await askWorkersAi(env, later, call, model, messages));
+      else ({ content, usage } = await askOtari(env, later, call.day, model, messages));
+      if (content) {
+        // the tokens the call used go back too: the eval counts its cost from them
+        const used = { prompt_tokens: usage?.prompt_tokens, completion_tokens: usage?.completion_tokens };
+        return new Response(JSON.stringify({ content, model, usage: used }), {
+          headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        });
+      }
+    }
+  } catch {
+    return refuse(503, SAY.failed);
+  }
+  if (full) return refuse(429, full === 'address' ? SAY.address : SAY.usedUp);
+  return refuse(502, SAY.failed);
+}
+
+// "Look at a picture": one picture as the body, its kind in Content-Type, and one of two questions, ?ask=plan or
+// ?ask=table. Today's model on Workers AI only. The answer is { plan: true or false } or { rooms: [{ name, area }] }
+// and nothing else of what the model said. Counted and limited as every call; nothing of the picture or the answer is logged.
+async function picture(request, env, ctx) {
+  const origin = request.headers.get('Origin') ?? '';
+  if (!PAGES.includes(origin) && !THIS_MACHINE.test(origin)) return refuse(403, SAY.origin);
+  const ask = ASKS[new URL(request.url).searchParams.get('ask')];
+  const type = (request.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+  if (!ask || !Object.hasOwn(PICTURES, type)) return refuse(400, SAY.request);
+  const bytes = await bodyBytes(request, PICTURE_BYTES);
+  if (bytes === null) return refuse(413, SAY.tooLarge);
+  if (bytes.length < 12 || !PICTURES[type](bytes)) return refuse(400, SAY.request);
+  let base64 = '';
+  for (let i = 0; i < bytes.length; i += 0x6000) base64 += btoa(String.fromCharCode(...bytes.subarray(i, i + 0x6000))); // whole groups of three bytes
+  const messages = [{ role: 'user', content: [{ type: 'text', text: ask.prompt }, { type: 'image_url', image_url: { url: `data:${type};base64,${base64}` } }] }];
+
+  const later = (done) => ctx?.waitUntil(done.catch(() => {}));
+  let content;
+  let full;
+  try {
+    const call = await countCall(request, env.DB);
+    if (call === null) return refuse(429, SAY.address);
+    ({ content, full } = await askWorkersAi(env, later, call, MODEL, messages, { tokens: ask.tokens, ms: PICTURE_MS, inputTokens: ask.prompt.length + PICTURE_TOKENS }));
+  } catch {
+    return refuse(503, SAY.failed);
+  }
+  if (full) return refuse(429, full === 'address' ? SAY.address : SAY.usedUp);
+  const answer = content ? ask.read(content) : null;
+  if (!answer) return refuse(502, SAY.failed);
+  return new Response(JSON.stringify(answer), { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
+const ROUTES = { '/v1/chat/completions': chat, '/v1/read-listing': listing, '/v1/look-at-picture': picture };
+
 export default {
   async fetch(request, env, ctx) {
-    if (new URL(request.url).pathname !== '/v1/chat/completions') return refuse(404, SAY.route);
+    const route = ROUTES[new URL(request.url).pathname];
+    if (!route) return refuse(404, SAY.route);
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
         headers: { ...CORS, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type' },
       });
     }
-    return request.method === 'POST' ? chat(request, env, ctx) : refuse(404, SAY.route);
+    return request.method === 'POST' ? route(request, env, ctx) : refuse(404, SAY.route);
   },
 };

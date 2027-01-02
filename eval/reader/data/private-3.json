@@ -1,0 +1,13 @@
+{
+ "id": "private-3",
+ "kind": "private",
+ "note": "no rent at all, house number with a letter, two sizes",
+ "text": "Untermiete für ein Jahr\nSchönhauser Allee 70c, 10437 Berlin\nMein Zimmer hat 18 m², die ganze Wohnung 67 m² mit 2 Zimmern.\nPreis nach Absprache, Erdgeschoss, Haus von 1911.",
+ "expected": {
+  "size": 67,
+  "rooms": 2,
+  "floor": 0,
+  "year": 1911,
+  "address": "Schönhauser Allee 70c, 10437 Berlin"
+ }
+}

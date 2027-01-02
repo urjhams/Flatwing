@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createState, open, openPanel } from "../js/ui/store.js";
-import { askForm } from "../js/ui/views/all.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { takeAllPlans } from "./plans_taken.mjs";
 import { tileWords } from "../js/ui/views/city.js";
@@ -71,7 +70,9 @@ test("the trip panel is a line of stops with their minutes", () => {
   assert.match(words(html), /6 min walk 408 m U8 Kottbusser Tor 6 min Moritzplatz 8 min .* Alexanderplatz city centre 13 min/);
   assert.match(words(html), /Stops: BVG timetable, Tuesday 12 Jan 2027, 8:30/);
   // A change of line: the stop where it changes is named once.
-  assert.equal(words(panel("work", "karlshorst")).match(/Warschauer Str\./g).length, 1);
+  // BH-367: the legs stand above the fold; the line of stops with every station is in it.
+  const line = panel("work", "karlshorst").split('class="trip"')[1];
+  assert.equal(words(`<b${line}`).match(/Warschauer Str\./g).length, 1);
 });
 
 test("a trip without known stops shows its lines and the end, and no invented stop", () => {
@@ -98,7 +99,7 @@ test("the safety panel opens with what the figures mean and draws each against B
 
 // BH-026
 test("the list's box for all flats shows another example than the box at the bottom", () => {
-  const own = /id="all"[^>]*placeholder="([^"]+)"/.exec(askForm())[1];
+  const own = /state\.at === "list" \? "([^"]+)"/.exec(read("../js/ui/dom.js"))[1];
   assert.notEqual(own, "Can I bring my cat?");
   assert.match(read("../js/ui/views/start.js"), /Can I bring my cat\?/);
 });

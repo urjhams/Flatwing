@@ -16,7 +16,7 @@ import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { floorOf, hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo, useNextDoor } from "./store.js";
+import { addressOnly, addText, answer, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo, useNextDoor } from "./store.js";
 import { addView } from "./views/add.js";
 import { LOOKING_UP, noModel, tooLate } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -40,6 +40,7 @@ import { flatView, tabs } from "./views/flat.js";
 import { keepView } from "./views/keep.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
+import { standing } from "./views/stand.js";
 import { mountSheet } from "./sheet.js";
 import { bring, fadeEdges } from "./fade_row.js";
 import { questionOf } from "./views/questions.js";
@@ -47,11 +48,12 @@ import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
 import { MODEL_READS, readListing } from "../listing/read/read_listing.js";
 import { modelOf } from "../listing/read/model.js";
-import { send as askModel } from "./read_send.js";
+import { pageClaims } from "../listing/read/page_reader.js";
+import { askListing, lookAt, send as askModel, whoRead } from "./read_send.js";
 import { checkClaims } from "../listing/check/check_claims.js";
 import { earlyOf, joined } from "./early.js";
 import { claimData } from "./claim_data.js";
-import { addSamples, askOwner as askRowOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, sameFlat, search, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
+import { addSamples, askOwner as askRowOwner, fileRow, gotClaims, LINK, lookedRow, lookingRow, lookOf, pickPlan, pickStreet, putInBox, readingRow, removeRow, sameFlat, search, secondRow, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, seeButton, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -571,12 +573,16 @@ function addFiles(files) {
     };
     readFlatFile(file, { signal: stop.signal, onStep }).then((result) => {
       if (!reading.delete(id)) return; // stopped or removed
-      const read = fileRow(state, file.name, result, id);
-      if (state.at !== null) return void (state = read); // an open flat is left alone; the row shows on the start page
-      keepTyping(read);
-      const row = read.rows.find((r) => r.id === id);
-      const isle = $("isle");
-      if (isle) isle.textContent = `${row.label}: ${row.line}`; // said aloud
+      const show = (read) => {
+        if (state.at !== null) return void (state = read); // an open flat is left alone; the row shows on the start page
+        keepTyping(read);
+        const row = read.rows.find((r) => r.id === id);
+        const isle = $("isle");
+        if (isle && row) isle.textContent = `${row.label}: ${row.line}`; // said aloud
+      };
+      show(fileRow(state, file.name, result, id));
+      // The model reads second: the row stands already, and Search never waits for it. No answer in time: the rules stand.
+      if (MODEL_READS && !AssistantMount.keyed) whoRead(result, askListing).then(({ second, who }) => who && show(secondRow(state, id, result, second, who)));
     }).catch(console.error);
   }
 }
@@ -633,7 +639,7 @@ function moveAnswers() {
   else answers.follow(from, state.at);
 }
 globalThis.addEventListener?.("resize", tellSheet);
-globalThis.addEventListener?.("resize", () => (placeStrip(null), fadeAsks(), fadeAbout()));
+globalThis.addEventListener?.("resize", () => (placeStrip(null), fadeAsks()));
 
 // Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
 // has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
@@ -717,6 +723,7 @@ let leftAt = 0; // how far the screen was scrolled when the form took its place
 const ADD_FIELDS = ["add-street", "add-text"];
 
 let askedBefore = false; // a line "Asking ..." stood in the page at the last redraw
+let toldBefore = ""; // what the guide's entry said at the last redraw
 function render() {
   const shownBefore = shownAt;
   const move = slideFor(shownBefore);
@@ -739,7 +746,6 @@ function render() {
   const scrolled = state.adding ? (drawnForm ? top() : 0) : !stayed && !reads ? 0 : drawnForm ? leftAt : top();
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
-  const question = $("all")?.value; // and while the question for all flats is typed
   const picked = ["group", "activity", "free-key", "free-model"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
   const own = { open: $("more")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open fold "More" and a key that is being typed
   const unfolded = $("free-key-line")?.open; // the key fields at a refusal
@@ -758,14 +764,13 @@ function render() {
   }
   const open3d = openFlat();
   const across = theQuestions()?.scrollLeft; // where the visitor left the row of ready questions
-  const along = theAbout()?.scrollLeft; // and the row of questions about the flat
   if (form && form === drawnForm) {
     const drawnAnew = document.createElement?.("div");
     if (drawnAnew) drawnAnew.innerHTML = tabs(state);
     putStrip(drawnAnew?.querySelector?.("nav"));
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
-    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${state.flying && state.flying !== state.at && state.flats.some((f) => f.id === state.flying) ? seeButton(state.flying) : ""}${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* Cost is how a flat opens: what stands above a flat stays */}${state.at === "list" ? withGuide(listView({ ...state, talked: answers.asked.length > 0 }), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${state.flying && state.flying !== state.at && state.flats.some((f) => f.id === state.flying) ? seeButton(state.flying) : ""}${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* with Cost open, what stands above a flat stays */}${state.at === "list" ? withGuide(listView({ ...state, talked: answers.asked.length > 0 }), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
     putStrip($("pages").querySelector?.(".tabs"));
     slide(move);
     for (const [id, value] of kept) if (value) $(id).value = value;
@@ -781,7 +786,6 @@ function render() {
   // A headline that warns or says what to do sticks over the answer (capsule.css): the answer stands under it, in its .lead.
   if (!land) (document.querySelector("#pages [data-says] ~ .lead h2")?.parentElement ?? document.querySelector("#pages .answers"))?.append?.(answers.panel);
   answers.paint();
-  if (question && $("all")) $("all").value = question;
   paintFree(); // the start screen's box is new
   if (unfolded) $("free-key-line").open = true;
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
@@ -798,7 +802,7 @@ function render() {
     $("sheet")?.classList?.remove("low"); // what has just been opened is seen
   }
   const capsule = $("capsule");
-  if (capsule) capsule.innerHTML = land ? "" : flat ? capsuleView(flat, state.panel, planOf(state, flat.id), world.why(flat)) : allCapsule(listed(state).length);
+  if (capsule) capsule.innerHTML = land ? "" : flat ? capsuleView(flat, state.panel, planOf(state, flat.id), world.why(flat), state.wait?.at === flat.id && !state.wait.read && state.wait.state !== "silent" ? state.wait : undefined) : allCapsule(listed(state).length);
   markHeard();
   const light = $("light")?.style; // .round sets display, so `hidden` would not hide it
   if (light) light.display = flat && state.panel !== "sun" ? "" : "none";
@@ -817,7 +821,6 @@ function render() {
   else if (held?.id === "ai-key") $("ai-key")?.focus(STILL);
   else if (held?.dataset?.card !== undefined) focusCard(cardHeading()); // a redraw while the card is read
   else if ((held?.dataset?.action && held.dataset.action !== "sky") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "sky" is in the top bar, which stays
-  else if (held?.id === "all") $("all")?.focus(STILL);
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus(STILL);
   suggest.redrawn();
   if (land && shownBefore !== null) $("land").scrollTop = 0; // back on the start screen: it begins with the name, wherever it was left
@@ -825,17 +828,15 @@ function render() {
   const asks = theQuestions();
   if (asks && across) asks.scrollLeft = across;
   fadeAsks();
-  const about = theAbout();
-  if (about && along) about.scrollLeft = along;
-  // Another question or another flat: the selected button is seen. A figure that arrives leaves the row where it was put.
-  const chosen = asked && about?.querySelector?.('[aria-pressed="true"]');
-  if (chosen && about.scrollTo) bring(about, chosen, "instant", [...about.children]);
-  fadeAbout();
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
   // Whom the page asks now is seen where he pressed, also where the card that went was longer than this one line.
   const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
   if (asksNow && !askedBefore && stayed) reveal(".asking", { block: "nearest" });
   askedBefore = asksNow;
+  // What came of the guide's card stands far down the flat's page (BH-354): it is brought into view when it is new.
+  const told = $("pages").querySelector?.("#register-here [role=status]")?.textContent ?? "";
+  if (told && told !== toldBefore && stayed) reveal("#register-here [role=status]", { block: "nearest" });
+  toldBefore = told;
   noticeCard(shownBefore !== state.at);
   moreBelow();
 }
@@ -846,7 +847,7 @@ function moreBelow() {
   const end = open?.getBoundingClientRect?.().bottom, view = page?.getBoundingClientRect?.(), edge = view?.bottom;
   // A consent card's buttons that are whole in the page are not faded: they are the answer asked for.
   const asks = open?.querySelector?.('.ns-consent-actions, [data-action$="send"], #ask-card')?.getBoundingClientRect?.();
-  page?.classList?.toggle?.("more", end > edge + 8 && !(asks?.bottom <= edge && asks.top >= view.top));
+  page?.classList?.toggle?.("more", end > edge + 8 && !(asks?.bottom <= edge + 1 && asks.top >= view.top));
 }
 
 // The bedroom's wall, chosen by the visitor or answered by somebody else, stands in the picture while the night panel is open,
@@ -877,12 +878,10 @@ function newFirst(was) {
 // scrolled to where it was. All and the plus stand fixed at its ends, the flats between them scroll (.run, page.css).
 const OPEN_TAB = '.tabs [aria-current="true"]';
 const QUESTIONS = "Questions for all flats"; // the row of ready questions (views/all.js) scrolls and fades as the flats do
-const ROWS = `.tabs .run, .qrow, [aria-label="${QUESTIONS}"]`;
+const ROWS = `.tabs .run, [aria-label="${QUESTIONS}"]`;
 const theQuestions = () => $("pages").querySelector?.(`[aria-label="${QUESTIONS}"]`);
-const theAbout = () => $("pages").querySelector?.(".qrow"); // the questions about the open flat
 // Each row's own room at its ends (page.css, capsule.css).
 const fadeAsks = () => fadeEdges(theQuestions(), 16);
-const fadeAbout = () => fadeEdges(theAbout(), 16);
 const fadeRun = () => fadeEdges(theRun(), 8);
 const flatTabs = (run) => [...run.querySelectorAll('[data-action="open"]')];
 const theRun = () => $("strip")?.querySelector?.(".run");
@@ -949,7 +948,7 @@ for (const id of ["strip", "pages"]) $(id)?.addEventListener?.("wheel", (event) 
 // A ready question that the keyboard reaches comes whole into view, clear of the fades (the row's scroll padding).
 $("pages")?.addEventListener?.("focusin", (event) => {
   const chip = event.target;
-  if ((chip.parentElement?.getAttribute?.("aria-label") === QUESTIONS || chip.parentElement?.classList?.contains("qrow")) && chip.matches(":focus-visible")) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if ((chip.parentElement?.getAttribute?.("aria-label") === QUESTIONS) && chip.matches(":focus-visible")) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
 });
 /** The flats are one tab stop: the arrow keys go from flat to flat, Home and End to the ends. Enter opens, as on any button. */
 function stripKey(event) {
@@ -1097,7 +1096,7 @@ function showFold(fold) {
 }
 /** A flat that has just come or got its listing is read from its headline, once: where the visitor scrolls after that is his. */
 // The question about remembering stands above the headline: it is read with it, never left half under the tabs.
-const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.(STUCK) ?? $("pages").querySelector?.(".lead"));
+const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.("#scam-card") ?? $("pages").querySelector?.(STUCK) ?? $("pages").querySelector?.(".lead"));
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
   const first = onSheet(".pan"), heading = cardHeading();
@@ -1105,10 +1104,25 @@ function showOpened() {
   else if (heading) showCard(heading);
   else {
     const part = first === answers.panel ? onSheet(OWN_PANEL) : first;
-    // A question's panel comes with the row above it: the other questions stay within reach.
-    if (part?.previousElementSibling?.classList?.contains("qrow")) rest(part.previousElementSibling, 8); // 8: the row's own margin, so nothing above peeks in
+    if (part?.parentElement?.classList?.contains("nine")) intoView(part);
     else rest(part);
   }
+}
+/** An answer under its tiles is scrolled to only as far as it must be to be seen whole; a higher one stands at its top (BH-350). */
+function intoView(panel) {
+  const page = panel.closest(".page");
+  if (!page?.clientHeight) return rest(panel);
+  brought++;
+  const stuck = page.querySelector(STUCK), head = stuck?.offsetHeight ?? 0;
+  const top = depthOf(panel, page) - head - GAP;
+  const room = page.clientHeight - (parseFloat(getComputedStyle(page).scrollPaddingBottom) || 0); // the ask button of a low screen
+  let to = Math.min(Math.max(page.scrollTop, depthOf(panel, page) + panel.offsetHeight + GAP - room), top);
+  // Under a headline that sticks no tile is cut off: its row goes under the headline whole.
+  for (const tile of stuck ? panel.parentElement.querySelectorAll(':scope>[data-action="panel"]') : []) {
+    const from = depthOf(tile, page), end = from + tile.offsetHeight;
+    if (from < to + head && to + head < end) to = end - head;
+  }
+  page.scrollTop = to;
 }
 /** The line of the company card that says what happened is seen, also from where its button was pressed. */
 function showLine() {
@@ -1132,12 +1146,11 @@ document.addEventListener("scroll", (event) => {
   answers.touched({ type: "scroll", target });
   if (target.classList?.contains("page")) moreBelow();
   if (target.classList?.contains("run")) fadeRun();
-  if (target.classList?.contains("qrow")) fadeAbout();
   if (target.getAttribute?.("aria-label") === QUESTIONS) fadeAsks();
   suggest.place(); // the list of street names moves with its field
 }, true);
 
-// The question that stays open from flat to flat (D-040). Null: none, and a flat opens on Cost.
+// The question that stays open from flat to flat (D-040). Null: none, and every tile is closed (BH-089).
 let question = null;
 /** A flat that is opened shows the open question. A warning stands above the row, so it is seen first. */
 function onQuestion(next) {
@@ -1146,7 +1159,7 @@ function onQuestion(next) {
   if (questionOf(next.panel)) question = questionOf(next.panel);
   else if (next.panel === null && next.at === state.at && questionOf(state.panel)) question = null;
   if (next.at === state.at && !left?.matches) return next; // not another flat, and no choice of house just settled
-  return come && next.panel === null && !come.matches ? { ...next, panel: question ?? "money" } : next;
+  return come && next.panel === null && !come.matches && question ? { ...next, panel: question } : next;
 }
 
 const update = (next) => {
@@ -1167,7 +1180,7 @@ const update = (next) => {
   askTheCity();
   askHints();
   if (state.panel === "offer" && openFlat() && deskOffers(openFlat()).length) needList(); // is the desk public?
-  if (!directory.lines && state.flats.some((f) => Object.values(f.got ?? {}).some((got) => got.source === "site"))) needList(); // whether that site is a demo company
+  if (!directory.lines && (state.panel === "offer" || state.flats.some((f) => Object.values(f.got ?? {}).some((got) => got.source === "site")))) needList(); // whether that site is a demo company
   offerForget();
 };
 // The rent check of the page (rent_desk.js).
@@ -1443,12 +1456,49 @@ const closeCard = (yes) => {
 async function consent(card) {
   await checkedList(); // the card's fold is the directory's line
   closeCard(false);
+  // A new request starts: what came of the one before it goes, such as "Nothing was sent."
+  say();
+  if (openFlat()?.asked?.sentence) onFlat(state.at, { asked: null });
   return new Promise((done) => {
     answerCard = done;
     keepTyping({ ...state, consent: { at: state.at, card } }); // noticeCard brings it into view
   });
 }
 const ownerAsk = (flat, tool) => (sends) => askPeer(ownerOf(flat), tool, sends);
+
+// BH-357, BH-358, BH-361: the newest wait is the one shown. "Stop waiting" ends every request that is out.
+let stopper = new AbortController();
+/** For one request to an owner's agent: { ask, signal, end(answer) }. shows: where its answer will stand. */
+function waitFor(flat, tool, shows, more = []) {
+  const line = ownerOf(flat), by = line.name.split(" ")[0], { signal } = stopper;
+  let mine;
+  const ask = (sends) => {
+    mine = { at: flat.id, by, shows, state: "asking", steps: ["Flatwing", by, ...more], since: Date.now() };
+    keepTyping({ ...state, wait: mine });
+    rest($("pages").querySelector?.(".waiting")); // its clock is its top edge: not under a headline that sticks
+    return askPeer(ownerOf(flat), tool, sends); // not `line`: his yes has read the directory since
+  };
+  const end = (answer) => {
+    if (!mine || state.wait !== mine) return;
+    const silent = Boolean(answer?.silent), onward = answer?.onward?.by;
+    const steps = silent ? ["Flatwing", by] : ["Flatwing", by, ...(onward ? [onward] : []), ...more];
+    keepTyping({ ...state, wait: { ...mine, state: silent ? "silent" : "answered", steps, since: Date.now() } });
+    seen();
+  };
+  return { ask, signal, end };
+}
+function stopWaiting() {
+  stopper.abort();
+  stopper = new AbortController();
+  keepTyping({ ...state, wait: null });
+}
+/** An answer is read once the sheet is not folded (BH-361). The sheet never opens by itself (BH-362). */
+function seen() {
+  const { wait } = state;
+  if (wait?.state !== "answered" || wait.read || $("sheet")?.classList?.contains?.("low")) return;
+  keepTyping({ ...state, wait: { ...wait, read: true } });
+  reveal(wait.shows, { block: "nearest" });
+}
 
 /** What an owner's agent said to a question, or why nothing came, on the flat. `question` is the words the visitor saw. */
 function ownerSaid(id, question, answer) {
@@ -1461,28 +1511,43 @@ function ownerSaid(id, question, answer) {
 async function askTheOwner(question) {
   const flat = openFlat();
   if (!question.trim()) return say("Write your question first.");
-  ownerSaid(flat.id, question, await askOwner(flat, question, { consent, ask: ownerAsk(flat, "answer_question") }));
+  await putToOwner(flat, question, (deps) => askOwner(flat, question, deps));
+}
+/** A question or a reply to the owner's agent, with the wait around it. Stopped: nothing changes. */
+async function putToOwner(flat, question, call) {
+  const line = ownerOf(flat);
+  const wait = line ? waitFor(flat, "answer_question", "#owner-answer") : {};
+  const answer = await call({ consent, ask: wait.ask, signal: wait.signal });
+  if (answer.stopped) return;
+  ownerSaid(flat.id, question, answer);
+  wait.end?.(answer);
 }
 async function replyToOwner() {
   const flat = openFlat(), question = flat.asked?.answer?.question, reply = $("owner-reply").value;
   if (!question || !reply.trim()) return say("Write your reply first.");
-  ownerSaid(flat.id, question, await replyOwner(flat, question, reply, { consent, ask: ownerAsk(flat, "answer_question") }));
+  await putToOwner(flat, question, (deps) => replyOwner(flat, question, reply, deps));
 }
 async function askToSign() {
   const flat = openFlat();
-  const ask = (sends) => { say(`Asking ${ownerOf(flat).name}...`); return ownerAsk(flat, "answer_question")(sends); }; // the wait is said (BH-089)
-  const answer = await askSigns(flat, { consent, ask });
+  const wait = waitFor(flat, "answer_question", "#register-here");
+  const answer = await askSigns(flat, { consent, ask: wait.ask, signal: wait.signal });
+  if (answer.stopped) return;
   if (!answer.silent && (answer.sent === false || answer.known === undefined)) return say(answer.sentence ?? "The owner's answer has another shape. Nothing changed.");
   say();
   onFlat(flat.id, answer.silent ? { silent: answer } : { signs: answer });
-  rest($("pages").querySelector?.("#register-here")); // what came of the card is seen (BH-089): the card stood elsewhere
+  wait.end(answer);
+  // what came of the card is seen (BH-089): the card stood elsewhere
+  if (!$("sheet")?.classList?.contains?.("low")) rest($("pages").querySelector?.("#register-here"));
 }
 async function clearClaim(id, quote) {
   const flat = state.flats.find((f) => f.id === id);
   const data = claimData(state, flat, { claims: flat.claims });
-  const done = await clearUp(state, id, quote, { consent, ask: ownerAsk(flat, "answer_claim"), evidenceFor: (claim) => evidence(claim, data), whichFits: (claim, answer) => whichFits(claim, answer, data) });
+  const wait = ownerOf(flat) ? waitFor(flat, "answer_claim", "[data-statements]", ["City data"]) : {};
+  const done = await clearUp(state, id, quote, { consent, ask: wait.ask, signal: wait.signal, evidenceFor: (claim) => evidence(claim, data), whichFits: (claim, answer) => whichFits(claim, answer, data) });
+  if (wait.signal?.aborted) return;
   const { cleared, silent, sentWords } = done.flats.find((f) => f.id === id);
   onFlat(id, { cleared, silent, sentWords });
+  wait.end?.({ silent });
 }
 async function askForPapers(group) {
   const flat = openFlat();
@@ -1536,13 +1601,14 @@ function readSectionReply(flat, text) {
   if (sign) found.push({ words: text.trim(), signs: { reply: sign, date: today() } });
   if (signs.length) keepTyping(replied(state, flat.id, signs[0].fact, { ...signs[0].read, settle: null }, today())); // BH-035: the lines are marked
   onFlat(flat.id, { replyRead: { found, why: found.length ? null : "This reply answers no open question, so nothing changed." } });
-  earlyOf(text, false).then((early) => early && onFlat(flat.id, (f) => ({ early: joined(f.early, early) })));
+  // A reply that only asks too early is read back too, with its exact words (BH-320).
+  earlyOf(text, false).then((early) => early && onFlat(flat.id, (f) => ({ early: joined(f.early, early), ...(!found.length && { replyRead: { found: early.lines.map(({ quote }) => ({ words: quote })), why: null } }) })));
 }
 function applyReply(yes) {
   const flat = openFlat(), { found = [] } = flat.replyRead ?? {};
   if (yes) for (const one of found) {
     if (one.read) keepTyping(replied(state, flat.id, one.read.settle.fact, one.read, today()));
-    else onFlat(flat.id, { signs: one.signs });
+    else if (one.signs) onFlat(flat.id, { signs: one.signs });
   }
   onFlat(flat.id, { replyRead: null });
 }
@@ -1623,13 +1689,17 @@ const forAll = async (fact, more, flats = state.flats) => askAll(flats, fact, {
   owners: await checkedList(), listings: Object.fromEntries(state.flats.map((f) => [f.id, f.text])), demands: state.wants, ...more,
 });
 
-async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), first = []) {
+async function askEveryFlat(fixed, typed = fixed ? "" : $("q").value.trim(), first = []) {
   if (!fixed && !typed) { // nothing is sent and nothing comes back up: the cursor goes into the box
-    $("all")?.focus?.();
+    $("q").focus?.();
     say("Type a yes or no question first, such as: is there a lift?");
     return false;
   }
   if (visitor) answers.shut();
+  if (!fixed && $("q").value.trim() === typed) { // they are asked: the box is free again
+    $("q").value = "";
+    paintGo();
+  }
   // Words that are one of the offered questions ask that one, and the page says so. Anything else goes by message as typed.
   const known = fixed ? FIXED.find(([fact]) => fact === fixed) : meant(typed);
   const fact = fixed || (known?.[0] ?? typed); // an agent may name a fact that has no button
@@ -1750,6 +1820,7 @@ function add(text, field) {
   if (opened && !flying) (state.panel === "offer" ? showOpened : showHeadline)();
   if (flying) readFlat(flying);
   if (now && now !== kept.flats.find((f) => f.id === state.at)?.text) readFlat(state.at);
+  if (code) carded.add(state.at);
   if (code || said) openLadder("genuine", code || said);
 }
 
@@ -1764,7 +1835,7 @@ function addFromForm(field) {
 // page's own consent card, or one of the kit's (runtime/ui.js), which its × answers with a no.
 function shutPanel(target) {
   const field = target.matches?.("input:not([type=file]), textarea");
-  if (field && (target.value || target.id === "q" || target.id === "all")) return;
+  if (field && (target.value || target.id === "q")) return;
   const mine = target.closest?.(".pan");
   const x = mine ? mine.querySelector("header .x") : [...document.querySelectorAll(".pan header .x")].filter((one) => one.getClientRects().length).at(-1);
   if (!x || target.closest?.("dialog") || (mine ?? x.closest(".pan")).querySelector('[data-action$="send"], .ns-consent-actions, .ns-linker-form .ghost')) return;
@@ -1829,7 +1900,7 @@ function askForListing() {
 function paintBox() {
   const wanted = wantsListing === state.at && addressOnly(openFlat() ?? {});
   if (!wanted) wantsListing = null;
-  if (state.at !== null) $("q").placeholder = wanted ? "Paste the listing text of this flat" : "Can I bring my cat?";
+  if (state.at !== null) $("q").placeholder = wanted ? "Paste the listing text of this flat" : state.at === "list" ? "Ask about all flats" : "Can I bring my cat?";
 }
 
 /** A question typed into the box is asked of all flats, as if typed into the box of that screen (BH-026). */
@@ -1839,7 +1910,6 @@ async function askFromBox(question) {
   paintGo();
   update(open(state, "list"));
   const short = question.slice(0, 200).replace(/\p{Cs}$/u, "").trim(); // that box takes no more
-  $("all").value = short;
   await askEveryFlat(undefined, short, question.length > 200 ? [`Your question was longer than 200 characters, so it was shortened to: “${short}”`] : []);
   showAnswers();
 }
@@ -1994,8 +2064,9 @@ async function submitted(event) {
 async function searchRows() {
   const box = $("q");
   if (box.value.trim()) {
-    update(putInBox(state, typedOrPasted(box.value)));
-    box.value = "";
+    const words = typedOrPasted(box.value);
+    box.value = ""; // before the redraw, which carries what stands in the box into the new one
+    update(putInBox(state, words));
   }
   const [row, more] = state.rows;
   if (!more && row.text !== undefined && !row.owner) { // a file's row always goes through search()
@@ -2062,8 +2133,24 @@ async function fly(checkUnit) {
 function see(id) {
   update(seeFlat(state, id));
   showHeadline();
-  const code = cardCode(openFlat()?.text ?? "");
-  if (code) openLadder("genuine", code);
+  askCode();
+}
+// BH-363: the card code of a listing is asked about when its flat opens, once for each flat while the page is open.
+const carded = new Set();
+function askCode() {
+  const flat = openFlat();
+  const code = cardCode(flat?.text ?? "");
+  if (!code || carded.has(flat.id) || flat.otherListing) return;
+  carded.add(flat.id);
+  openLadder("genuine", code);
+}
+// "What the listing says" for a sample opened by its tab (BH-355): the page's own reader, at once and with no request.
+// Search reads it again with the model.
+function readSample(next) {
+  const flat = next.flats.find((f) => f.id === next.at);
+  if (!flat?.sample || flat.claims) return next;
+  const read = pageClaims(flat.text), claims = checkClaims(read, claimData(next, flat, { claims: read }));
+  return Array.isArray(claims) ? gotClaims(next, flat.id, { claims, by: "page" }) : next; // the check answers at once
 }
 // An owner's link is known only with the checked list, which is read when a link with a flat number asks for it.
 const OWNER_LINK = /[?&]flat=/;
@@ -2099,8 +2186,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.target.id === "rent-year") return rentDesk.press("rent-year", event.target);
   if (event.target.id === "place") return update(placeAt(state, state.at, event.target.value));
-  if (event.target.id === "all") press(() => askEveryFlat()).then(showAnswers);
-  else takeRestored(event);
+  takeRestored(event);
 });
 document.addEventListener("focusout", (event) => {
   suggest.blur(event.target);
@@ -2148,6 +2234,7 @@ const keeping = createKeeping({
     leaveAll();
     rentDesk.forget();
     for (const id of ["ai-key", "free-key"]) if ($(id)) $(id).value = ""; // one that was typed and not saved
+    carded.clear();
     spent = pasted = null;
     sent = lost = ""; // the addresses that "Try again" would send
     update({ ...createState(), next: state.next, keep: { can: state.keep.can, since: null, later: false }, notice });
@@ -2161,8 +2248,10 @@ function clicked(event) {
   if (!button || AI.some((id) => button.closest?.(`#${id}`)?.id === id)) return; // as fromAssistant(), for presses
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
-  if (action === "open") update(open(state, id));
-  else if (action === "commute-again") askCommute(openFlat());
+  if (action === "open") {
+    update(readSample(open(state, id)));
+    askCode();
+  } else if (action === "commute-again") askCommute(openFlat());
   else if (action === "trial") openTrial();
   else if (action === "remove-row") {
     stopReading(id);
@@ -2174,18 +2263,26 @@ function clicked(event) {
   } else if (action === "next-door") update(useNextDoor(state, id));
   else if (action === "same") update(sameFlat(state, id, button.dataset.yes === "1"));
   else if (action === "plan-pick") update(pickPlan(state, id, button.dataset.n === undefined ? null : Number(button.dataset.n)));
-  else if (action === "samples") update(addSamples(state));
+  else if (action === "ai-look") {
+    // "Let AI look at this picture": the only place a picture leaves the device, and only on this press.
+    const look = lookOf(state.rows?.find((row) => row.id === id));
+    if (look) {
+      update(lookingRow(state, id));
+      lookAt(look).then((got) => update(lookedRow(state, id, got)));
+    }
+  } else if (action === "samples") update(addSamples(state));
   else if (action === "see-flat") see(id);
   // ponytail: no owner's agent offers a tool for a claim yet, so the press says so and nothing goes out
   else if (action === "clear-up") clearClaim(id, button.dataset.quote);
   else if (action === "ask-offered") askTheOwner(id);
   else if (action === "owner-reply") replyToOwner();
   else if (action === "register-owner") askToSign();
+  else if (action === "stop-waiting") stopWaiting();
   else if (action === "register-papers") keepTyping({ ...state, register: { flat: state.at } });
   else if (action === "register-group") askForPapers(id);
   else if (action === "consent-yes" && answerCard) closeCard(true);
   else if (action === "consent-yes" && state.panel === "offer") openLadder("genuine").then(send);
-  else if (action === "consent-no") { if (answerCard) closeCard(false); say("Nothing was sent."); }
+  else if (action === "consent-no" || action === "card-close") { if (answerCard) closeCard(false); say("Nothing was sent."); }
   else if (action === "confirm" && id === "reply") applyReply(true);
   else if (action === "heard" && openFlat()?.replyRead) applyReply(id === "yes");
   else if (action === "row-send" || action === "row-decline") answerRow(id, action === "row-send");
@@ -2207,7 +2304,18 @@ function clicked(event) {
     else if (!field.value) field.value = lost;
     addFromForm(which);
   }
-  else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
+  else if (action === "want") update({ ...setWeight(state, id, state.wants[id] ? 0 : 1), chose: true });
+  // All flats (views/stand.js): nothing is set aside before his press, and each flat can be brought back (BH-370).
+  else if (action === "keep") update({ ...state, stays: [...(state.stays ?? []), id] });
+  else if (action === "set-aside") update({ ...state, setAside: [...(state.setAside ?? []), ...(id ? [id] : standing(state).canGo.map((g) => g.id))] });
+  else if (action === "ask-owner-of") update(openFit(open(state, id)));
+  else if (action === "unaside") update({ ...state, setAside: id ? state.setAside.filter((one) => one !== id) : [] });
+  else if (action === "compare-now") update({ ...state, compareNow: true });
+  else if (action === "decide") {
+    const [flat, fact, value] = id.split(" ");
+    update(answer(state, flat, { [fact]: value }, "you"));
+  } else if (action === "limit-open") update({ ...state, changing: true });
+  else if (action === "limit") update({ ...state, changing: false, limit: Number($("rent-limit").value.replace(/\D/g, "")) || undefined });
   else if (action === "choose") update(choose(state, id));
   else if (action === "twin") {
     $("q").value = ""; // the address that is answered for
@@ -2254,8 +2362,10 @@ function clicked(event) {
     else $("q")?.focus?.(STILL);
   } else if (action === "panel") {
     answers.shut();
-    update(openPanel({ ...state, picking: null }, id));
-    showOpened();
+    // A second tap on the open tile closes it.
+    const shut = questionOf(state.panel) === id;
+    update(openPanel({ ...state, picking: null }, shut ? null : id));
+    if (!shut) showOpened();
   } else if (action === "offer") {
     answers.shut();
     update(openFit(state));
@@ -2343,6 +2453,9 @@ render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
 offerForget();
 mountSheet($, tellSheet);
+// After mountSheet's own listeners: a tap on the capsule has raised the sheet by now.
+$("capsule")?.addEventListener?.("click", seen);
+$("sheet")?.addEventListener?.("transitionend", seen);
 /** Back from there with #card=<code>: the sample flat opens with the consent card for that code. Nothing is sent. */
 function cardInAddress() {
   const { location, history } = globalThis;

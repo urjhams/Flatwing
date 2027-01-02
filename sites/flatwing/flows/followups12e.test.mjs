@@ -81,7 +81,7 @@ test("an office's address on two lines is not taken for the flat's beside an add
       for (const lines of [[...office, ...flat], [...flat, ...office]]) {
         for (const text of [lines.join("\n"), listing(...lines)]) {
           const state = addText(createState(), text);
-          assert.doesNotMatch(state.notice ?? "", /Berlin only/, text);
+          assert.doesNotMatch(state.notice ?? "", /only know Berlin|Berlin only/, text);
           assert.equal(state.flats.length, 4, text);
           assert.match(state.flats[3].query ?? "", /^Turmstraße 21\b/, text);
           assert.doesNotMatch(state.flats[3].query, /80331/, text);
@@ -95,7 +95,7 @@ test("an office's address on two lines is not taken for the flat's beside an add
 test("an office's address elsewhere is still refused where no address is in Berlin", LIMIT, () => {
   for (const text of [OFFICE_BLOCK.join("\n"), listing(...OFFICE_BLOCK)]) {
     const state = addText(createState(), text);
-    assert.match(state.notice ?? "", /Berlin only/, text);
+    assert.match(state.notice ?? "", /only know Berlin|Berlin only/, text);
     assert.equal(state.flats.length, 3, text);
   }
 });
@@ -106,7 +106,7 @@ test("Hamburg-Mitte and Frankfurt-Westend do not name Berlin, so an office elsew
     assert.equal(namesBerlin(name), false, name);
     const text = listing(`Ruhige Lage in ${name}`, "Büro: Hauptstr. 3, 80331 München");
     const state = addText(createState(), text);
-    assert.match(state.notice ?? "", /Berlin only/, name);
+    assert.match(state.notice ?? "", /only know Berlin|Berlin only/, name);
     assert.equal(state.flats.length, 3, name);
   }
 });
@@ -116,7 +116,7 @@ test("a town outside Berlin with any district behind a hyphen is refused", LIMIT
   for (const address of ["Zeil 5, 60313 Frankfurt-Innenstadt", "Jungfernstieg 1, 20095 Hamburg-Neustadt", "Zeil 5, 60313 Frankfurt am Main-Innenstadt", "Hauptstraße 3, 80331 München-Altstadt-Lehel"]) {
     for (const text of [address, listing(address)]) {
       const state = addText(createState(), text);
-      assert.match(state.notice ?? "", /Berlin only/, text);
+      assert.match(state.notice ?? "", /only know Berlin|Berlin only/, text);
       assert.equal(state.flats.length, 3, text);
     }
   }

@@ -379,7 +379,7 @@ export const SCENES = {
     report("the guide's card, first of all", await page.run(() => {
       const { find, inside, line } = window.view, card = find("#ask-card");
       if (!card) return ["there is no card"];
-      return [card.querySelector("h3"), ...card.querySelectorAll("[data-action]")].filter((e) => !inside(line(e))).map((e) => '"' + e.textContent.trim() + '" is not in view');
+      return [card.querySelector("h3"), ...card.querySelectorAll("[data-action]")].filter((e) => !inside(line(e) ?? e.getBoundingClientRect())).map((e) => '"' + (e.textContent.trim() || e.getAttribute("aria-label")) + '" is not in view'); // the close cross has no words: its box counts
     }));
   },
   async look(page, report) {

@@ -153,7 +153,8 @@ test("a flat with hard signs has the red tile that counts them, in place of the 
   assert.ok(red.look.includes("bad") && red.look.includes("q"));
   assert.deepEqual([red.figure, red.label], ["Really on offer?", "Doesn't fit. 3 odd things"]);
   assert.match(red.attrs, /aria-label="Really on offer\?[^"]*Don&#39;t pay and don&#39;t send your ID/, "a screen reader hears the warning");
-  assert.doesNotMatch(words(html), /Don't pay|shows why/);
+  // The scam card at the top says it (BH-356); no line under the facts says it again.
+  assert.doesNotMatch(words(html.replace(/<section id="scam-card">[\s\S]*?<\/section>/, "")), /Don't pay|shows why/);
   assert.match(panel(sample("karlshorst"), "night"), /dB/);
   assert.match(declared(".tile.bad"), /border-color:var\(--bad\)/);
   const one = dismiss(sample("karlshorst"), "karlshorst", "floor");

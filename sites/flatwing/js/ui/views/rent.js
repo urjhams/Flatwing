@@ -6,6 +6,7 @@ import { MIETSPIEGEL } from "../../../data/baked/mietspiegel2026.js";
 import { exceptions } from "../../rent.js";
 import { isRentFact, RENT_TITLES } from "../../rent_questions.js";
 import { addressOnly } from "../store.js";
+import { more } from "./panels/common.js";
 import { day, esc as plain, eur, unitIn } from "./html.js";
 import { icon } from "./icons.js";
 import { askingFigure, askingLine, askingNear } from "../asking.js";
@@ -74,6 +75,7 @@ export const rentBack = (flat, fact) => (isRentFact(fact) ? `${flat.got?.[fact] 
 const ASKS = { built: "Ask the owner for the year built", furnished: "Ask if it is furnished", exception: "Ask about an exception" };
 const askButton = (fact, look) => `<button class="big ${look}" data-action="ask" data-id="${fact}">${ASKS[fact]}</button>`;
 
+const yearField = `<label class="size" for="rent-year"><span>I know the year</span><input id="rent-year" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="big q" data-action="rent-year">Use this year</button>`;
 /** The year built: whom to ask, and the visitor's own word. */
 function yearRow(flat, main) {
   // Where the listing names the year, nobody is asked for it, unless the city's block has no such house: then it is still
@@ -109,17 +111,23 @@ function changes(flat) {
 const HELP = (help) => line(`${link(help.link, "Mietpreisprüfstelle")}: the city checks your rent with you, free of charge.`);
 const END = `<p class="last"><b>${LAST_LINE}</b></p>`;
 
-function result(flat, words, now) {
+// Short: the verdict, one bar, why it is open, and the year only where it is missing (BH-366, BH-367).
+function result(flat, words, now, extra) {
   const { check } = words, { rule } = check.ten_percent;
   const open = check.missing.some((m) => m.what === "built");
   const official = `${whoTag("page")} ${esc(bareSource(words.source))} In force since ${link(MIETSPIEGEL.in_force_source, longDay(MIETSPIEGEL.in_force))}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`;
   const off = words.named.some((one) => one.off);
-  return `${words.fresh && line(`<b>${esc(words.fresh)}</b>`, "say")}${line(`<b>${esc(words.standing)}</b>`, "say")}${rentNews(flat)}${trial(flat)}${band(check)}${reasonLines(words, flat)}
-${open || listedBuilt(flat) ? yearRow(flat, !now?.card) : ""}
-${figures(check.range, "Official range, cold, a month")}${line(esc(words.middle))}${line(official, "src")}
-${words.named.map((one) => `<div class="general"><p>${esc(one.words)}</p>${line(link(one.links[0], one.paragraph), "src")}</div>`).join("")}
-${words.fresh ? "" : `${figures(check.ten_percent, `What the 10 percent rule would allow${off ? ", without that exception" : ""}`)}${line(esc(words.above))}${small("Every value inside the range can be the comparison rent, so this is a range too (brochure, page 9).")}`}${words.fresh ? "" : line(`${esc(rule.says)} ${link(rule.link, rule.paragraph)}, ${link(rule.regulation.link, `Berlin's regulation of ${longDay(rule.regulation.date)}`)}`, "src")}
-${words.notes.map(small).join("")}${used(flat)}`;
+  // A sample that names its year is not asked for it in sight: the field waits in the fold.
+  const ask = open && !(flat.sample && /\bErbaut: (?:18|19|20)\d\d/.test(flat.text));
+  // Why it is open stays in sight, except the long sentence about a year nobody has named.
+  const why = open && !listedBuilt(flat) ? "" : reasonLines(words, flat);
+  const year = open || listedBuilt(flat) ? yearRow(flat, !now?.card) : "";
+  // A named exception, and with a new house the table's notes, are never only in a folded row (BH-057).
+  const named = words.named.map((one) => `<div class="general"><p>${esc(one.words)}</p>${line(link(one.links[0], one.paragraph), "src")}</div>`).join("");
+  const short = `${words.fresh && line(`<b>${esc(words.fresh)}</b>`, "say")}${line(`<b>${esc(words.standing)}</b>`, "say")}${rentNews(flat)}${trial(flat)}${band(check)}${named}${why}${ask ? yearField : ""}`;
+  return `${short}${more(`${why ? "" : reasonLines(words, flat)}${ask ? year.replace(yearField, "") : year}
+${figures(check.range, "Official range, cold, a month")}${line(esc(words.middle))}${line(official, "src")}${words.fresh ? "" : `${figures(check.ten_percent, `What the 10 percent rule would allow${off ? ", without that exception" : ""}`)}${line(esc(words.above))}${small("Every value inside the range can be the comparison rent, so this is a range too (brochure, page 9).")}`}${words.fresh ? "" : line(`${esc(rule.says)} ${link(rule.link, rule.paragraph)}, ${link(rule.regulation.link, `Berlin's regulation of ${longDay(rule.regulation.date)}`)}`, "src")}
+${words.notes.map(small).join("")}${used(flat)}${extra}`)}`;
 }
 
 /** Why there is no result, and the one thing to do. */
@@ -140,8 +148,9 @@ function none(flat, state, says) {
 export function rentPanel(state, flat) {
   if (state.panel !== "rent") return "";
   const { now, words, none: says } = rentVerdict(flat), asked = state.rents?.[flat.id];
-  const body = words ? `${result(flat, words, asked)}${near(flat, asked)}${changes(flat)}${HELP(words.check.help)}` : `${none(flat, now, says)}${now.check ? HELP(now.check.help) : ""}`;
-  return `<div class="pan rent"><header>${icon("range")}<b>Is the rent in the official range?</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${body}${END}</div>`;
+  const nearby = near(flat, asked), live = asked && (asked.sending || asked.card || asked.rents || asked.said); // what he asked for stays in sight
+  const body = words ? `${result(flat, words, asked, `${live ? "" : nearby}${changes(flat)}${HELP(words.check.help)}${END}`)}${live ? nearby : ""}` : `${none(flat, now, says)}${now.check ? HELP(now.check.help) : ""}${END}`;
+  return `<div class="pan rent"><header>${icon("range")}<b>Is the rent in the official range?</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${body}</div>`;
 }
 
 /** The code's own result under an answer of the agent: the same figures as in the panel. `says` only where there is no result. */

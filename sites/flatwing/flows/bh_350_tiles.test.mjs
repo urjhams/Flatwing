@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "../../../scripts/waiting.mjs";
 import { readFileSync } from "node:fs";
-import { addText, checkFlat, createState, found, learned, open, openPanel } from "../js/ui/store.js";
+import { addText, checkFlat, createState, found, hardSign, learned, open, openPanel } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { capsuleView } from "../js/ui/views/capsule.js";
 import { cityPanel } from "../js/ui/views/city.js";
@@ -84,8 +84,10 @@ test("BH-351 a tile, its panel and its capsule show the same number", () => {
       const at = openPanel(open(state, flat), id);
       const value = tile(flatView(at), id).value;
       assert.ok(value, `${flat} ${id}: the tile has a value`);
+      // A flat with a hard warning sign shows its warning in the capsule and never a number (D-017).
+      const warned = Boolean(hardSign(of(at, flat)));
       for (const n of numbers(value)) {
-        assert.ok(numbers(capsuleView(of(at, flat), id)).includes(n), `${flat} ${id}: ${n} in the capsule`);
+        if (!warned) assert.ok(numbers(capsuleView(of(at, flat), id)).includes(n), `${flat} ${id}: ${n} in the capsule`);
         assert.ok(numbers(heading(cityPanel(of(at, flat), id))).includes(n), `${flat} ${id}: ${n} in the panel's heading`);
       }
     }

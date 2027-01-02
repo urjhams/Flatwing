@@ -351,8 +351,8 @@ test("on All flats the page's own answers stand in the same place, above the ran
   const html = listView(state);
   assert.ok(html.indexOf('id="asked"') < html.indexOf('class="flats"'), "above the ranking");
   assert.ok(html.indexOf('id="asked"') < html.indexOf('class="note"'));
-  assert.ok(html.indexOf('id="all"') > html.indexOf('class="flats"'), "the box for a question stays where it was");
-  assert.ok(allView(state).includes("Are pets allowed?") && askForm().includes('id="all"'));
+  assert.ok(html.indexOf('data-action="all"') > html.indexOf('class="flats"'), "the box for a question stays where it was");
+  assert.ok(allView(state).includes("Are pets allowed?") && askForm().includes('data-action="all"'));
   const page = await visit(t);
   await page.press("list");
   await page.ask(FIRST);

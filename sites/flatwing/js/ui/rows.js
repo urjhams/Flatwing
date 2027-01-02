@@ -43,13 +43,14 @@ export function putInBox(state, text, { ask, directory = checked.lines } = {}) {
 }
 
 const NO_PICTURE = "No floor plan picture found. A plan drawn as lines cannot be read: add a screenshot of the plan.";
+const NO_PLAN = "No floor plan in this file."; // it has pictures, and none looks like one
 // The `why` of read_file.js in words. Any other code of a reader counts only when nothing at all was read.
 const WHY = { password: "This PDF has a password. Add a copy without one.", "pictures cannot be read yet": "Pictures cannot be read yet.", "not a PDF": "This is not a PDF.", "too large": "This file is too large.", "took too long": "Reading took too long.", "could not be read": "This file could not be read." };
 
 const NO_WALLS = "I can see the picture, but not its walls.";
 
 /** What one line says about a file that was read (BH-267, BH-254, BH-383). */
-function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, elsewhere, kept, two }) {
+function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, elsewhere, kept, two, noPlan, who, quotes = {}, looking, ai }) {
   if (elsewhere) return `This flat is in ${elsewhere.town}. I only know Berlin.`;
   const asks = pictures?.length > 0 && !plan;
   const nothing = !Object.keys(facts).length && !Object.keys(unsure).length && !streets.length && !address;
@@ -57,6 +58,8 @@ function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, el
   const opened = (plan || asks) && (!WHY[why] || why === "could not be read");
   const said = [opened ? (why && asks ? NO_WALLS : "") : WHY[why] ?? (why && nothing ? WHY["could not be read"] : "")];
   for (const [name, values] of Object.entries(unsure)) said.push(`${name[0].toUpperCase()}${name.slice(1)} not sure: ${values.join(" or ")}${name === "size" ? " m²" : ""}.`);
+  // What only the AI model read stands with the words it read it from (js/listing/read/second_reader.js).
+  for (const [name, quote] of Object.entries(quotes)) if (facts[name] !== undefined) said.push(`${WORDS[name][0]}: ${figure(facts[name])}${WORDS[name][1]}, read by the AI model from "${quote}".`);
   if (address && plan) said.push("Address and floor plan found");
   else {
     if (address) said.push("Address found.");
@@ -66,12 +69,32 @@ function lineOf({ facts, unsure, streets, address, plan, pictures, why, read, el
     if (nothing && !why && !read && (plan || asks)) said.push("The floor plan needs a look.");
     else if (plan && !address && !streets.length) said.push("Floor plan found.");
     if (asks) said.push(pictures.length > 1 ? "Which picture is the floor plan?" : "Is this the floor plan?");
-    else if (!plan && !why) said.push(NO_PICTURE);
+    else if (!plan && !why) said.push(noPlan === true ? NO_PLAN : NO_PICTURE);
   }
   // A picture he picked is one whose walls were not found.
   if (kept && plan) said.push("I keep this plan as a picture. I cannot build it in 3D.");
-  return [...said, ...(two ?? [])].filter(Boolean).join(" ");
+  return [...said, ...(two ?? []), who, looking ? LOOKING : ai].filter(Boolean).join(" ");
 }
+
+// ---- "Let AI look at this picture": asked only on a tap (part E of the additions of 1 January 2027) ----
+const LOOKING = "The AI model is looking.";
+/** What the AI model may be asked about this row, { ask, pictures }, or null: which of its several pictures is a floor
+ *  plan ("plan"), or the table of a sales sheet that was not read ("table"). One picture alone he answers himself. */
+export const lookOf = (row) => (!row?.facts || row.elsewhere || row.looking ? null
+  : !row.plan && row.pictures?.length ? (row.looked || row.pictures.length < 2 ? null : { ask: "plan", pictures: row.pictures })
+  : row.plan && row.sheet ? { ask: "table", pictures: [row.sheet] } : null);
+/** After the tap: the row says what is happening. */
+export const lookingRow = (state, rowId) => change(state, rowId, (row) => told({ ...row, looking: true }));
+/** What came back (read_send.js lookAt). A failure leaves the row as it was and says why. Of the model's words only
+ *  this is used: which pictures to offer as the plan, and names with printed areas. */
+export const lookedRow = (state, rowId, { failed, yes, rooms }) => asked(change(state, rowId, ({ looking, ...row }) => {
+  if (failed) return told({ ...row, ai: failed });
+  if (rooms) return told({ ...row, sheet: undefined, aiRooms: rooms.length ? rooms : undefined, ai: rooms.length ? `Printed on the sheet, read by the AI model: ${rooms.map((r) => `${r.name} ${r.area} m²`).join(", ")}.` : "The AI model read no table of rooms on this picture." });
+  if (!row.pictures?.length || row.plan) return told(row); // he chose meanwhile
+  const many = row.pictures.length > 1;
+  if (!yes.length) return told({ ...row, looked: true, ai: `The AI model sees no floor plan in ${many ? "these pictures" : "this picture"}.` });
+  return told({ ...row, looked: true, pictures: yes.map((n) => row.pictures[n]), ai: yes.length > 1 ? "The AI model says these can be the floor plan." : `The AI model says this ${many ? "picture " : ""}is a floor plan.` });
+}));
 
 // The facts of a file as the lines of a short listing, so that Search reads them as it reads a pasted one. The file's
 // own words are never in it (BH-255).
@@ -85,7 +108,7 @@ function listingOf(address, facts) {
   return [address, ...lines].join("\n");
 }
 
-const told = (row) => ({ ...row, line: lineOf(row), opens: Boolean(row.address), listing: row.address && listingOf(row.address, row.facts) });
+const told = (row) => ({ ...row, line: lineOf(row), opens: Boolean(row.address), listing: row.address && listingOf(row.address, row.facts), look: lookOf(row) ? { ask: lookOf(row).ask, n: lookOf(row).pictures.length } : undefined });
 /** A file's row that an address would open. */
 const needsAddress = (row) => Boolean(row.facts) && !row.address && !row.elsewhere;
 // A name that is only an id says nothing to anybody (BH-385).
@@ -98,11 +121,18 @@ export const stepRow = (state, rowId, step) => change(state, rowId, (row) => ({ 
 export const stopRow = (state, rowId) => change(state, rowId, ({ id, label }) => ({ id, label, line: "Stopped. Nothing was read.", opens: false }));
 
 /** A file that was read (ui/read_file.js), in place of its reading row `rowId`, or as a new row. */
-export function fileRow(state, name, { facts, unsure = {}, streets, plan, pictures, why, text, elsewhere }, rowId) {
+export function fileRow(state, name, { facts, unsure = {}, streets, plan, pictures, why, text, elsewhere, noPlan, sheet }, rowId) {
   // A flat of another town gets no picture question: nothing here will open.
-  const row = told({ label: shown(name), facts, unsure, streets, plan, pictures: elsewhere ? undefined : pictures, why, address: facts.address, read: Boolean(text), elsewhere });
+  const row = told({ label: shown(name), facts, unsure, streets, plan, pictures: elsewhere ? undefined : pictures, why, address: facts.address, read: Boolean(text), elsewhere, noPlan: !elsewhere && noPlan, sheet });
   return asked(rowId ? change(state, rowId, () => ({ id: rowId, ...row })) : push(state, row));
 }
+
+/** The model's second reading of a row's file (secondRead), unless the row was joined with another file meanwhile. `before`: the result the row was made from. An address he chose or typed stays. */
+export const secondRow = (state, rowId, before, { facts, unsure, streets, quotes }, who) => asked(change(state, rowId, (row) => {
+  if (row.facts !== before.facts) return row;
+  const chosen = row.address !== before.facts.address ? row.address : undefined;
+  return told({ ...row, who, facts, unsure, quotes, streets: chosen ? [] : streets, address: chosen ?? facts.address });
+}));
 
 // ---- several files of one flat are one flat (BH-389) ----
 
@@ -141,7 +171,8 @@ function asked(state) {
 }
 
 const FIELD = { rent: ["Rent", " €"], warm: ["Total rent", " €"], service: ["Service charges", " €"], heat: ["Heating", " €"], size: ["Size", " m²"], rooms: ["Rooms", ""], floor: ["Floor", ""], year: ["Year built", ""] };
-const figure = (value) => String(value).replace(".", ",");
+const WORDS = { ...FIELD, floors: ["Floors", ""], ready: ["Ready", ""], address: ["Address", ""] };
+const figure = (value) => (typeof value === "number" ? String(value).replace(".", ",") : value);
 
 /** The two rows as one: the first file's figure counts, and where the second says another, both stand with their file. */
 function joined(first, second) {
@@ -154,7 +185,7 @@ function joined(first, second) {
   return {
     ...first, label: `${first.label} + ${second.label}`, facts, unsure, plan, two: two.length ? two : undefined,
     pictures: plan ? undefined : first.pictures ?? second.pictures, streets: [], why: plan ? null : first.why, kept: first.kept || Boolean(!first.plan && !second.plan && plan),
-    read: first.read || second.read,
+    read: first.read || second.read, sheet: first.sheet ?? second.sheet, aiRooms: first.aiRooms ?? second.aiRooms,
   };
 }
 
@@ -234,6 +265,8 @@ export async function search(state, { streets, checkUnit, read, directory = chec
     flying ??= id;
     // the floor plan picture of its file, for the Rooms step of this flat (BH-256)
     next = row.plan ? { ...after, filePlans: { ...after.filePlans, [id]: row.plan } } : after;
+    // names and printed areas the AI model read on its sheet, to stand beside the measured rooms
+    if (row.aiRooms) next = { ...next, aiRooms: { ...next.aiRooms, [id]: row.aiRooms } };
     // What two files say differently stands on the flat too (BH-389).
     if (row.two) next = { ...next, flats: next.flats.map((f) => (f.id === id ? { ...f, two: row.two } : f)) };
   }

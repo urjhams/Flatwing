@@ -7,8 +7,9 @@ const GREETING = /^\s*(?:(?:Viele|Beste|Liebe|Herzliche|Freundliche|Mit (?:freun
 // Under a greeting stands the name: one to three words with capital letters and nothing else.
 const NAME_ALONE = /^\s*(?:(?:Dr|Prof)\.\s+)*\p{Lu}[\p{L}.-]*(?:\s+\p{Lu}[\p{L}.-]*){0,2}\s*$/u;
 const WITH_AT = /\S*@\S*/g;
-// A phone number: it starts with + or 0 and has seven digits or more. ponytail: no dot between the digits, so "01.02.2027" stays a date.
-const PHONE = /(?<![\d.,])(?:\+|0)\d(?:[ \t/()-]{0,2}\d){5,}/g;
+// A phone number: it starts with + or 0 and has seven digits or more. ponytail: written with dots it is an area code or
+// a country code and three digits or more after the first dot, so "01.02.2027" stays a date.
+const PHONE = /(?<![\d.,])(?:(?:\+|0)\d(?:[ \t/()-]{0,2}\d){5,}|\+\d{1,3}(?:\.\d{1,5})?\.\d{3,}(?:\.\d+)*|0[1-9]\d{1,4}\.\d{3,}(?:\.\d+)*)/g;
 // A name inside a sentence, after one of the six words (D-086). Code cannot find a name that stands without one.
 const NAMED = /(?<!\p{L})(Herrn?|Frau|Familie|Mrs|Mr|Ms)(?!\p{L})\.?(?:\s+(?:Dr|Prof)\.)*\s+\p{Lu}[\p{L}-]*(?:\s+\p{Lu}[\p{L}-]*)?/gu;
 

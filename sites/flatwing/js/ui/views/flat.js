@@ -1,6 +1,6 @@
 // One flat: (state) -> HTML, for the flat in state.at. The behaviour is in ../../../flows/start.test.mjs.
 import { wallNames } from "../noise.js";
-import { PLAN_PANEL } from "../plan.js";
+import { PLAN_PANEL, planOf } from "../plan.js";
 import { span } from "../../cost.js";
 import { listedBuilt, rentOf, rentVerdict, sourceOf as rentSource, span as rentSpan } from "../../rent_agent.js";
 import { rentMarksView } from "./rent_marks.js";
@@ -11,17 +11,20 @@ import { consentCardView } from "./consent_card.js";
 import { evidence } from "../../listing/check/which_fits.js";
 import { claimData } from "../claim_data.js";
 import { signsState } from "../../tasks/register.js";
-import { day, esc, eur } from "./html.js";
+import { day, esc, eur, SAMPLES_WORDS } from "./html.js";
+import { coldRent } from "../../decide.js";
 import { ladderView } from "./ladder.js";
 import { openOn, ownerView } from "./owner.js";
 import { offeredQuestions } from "../../tasks/questions.js";
 import { notReady } from "../../read_input.js";
 import { listedSigns } from "./signs.js";
-import { questionRow } from "./questions.js";
+import { questionOf, tilesView } from "./questions.js";
 import { rentPanel } from "./rent.js";
-import { SAMPLES_NOTE } from "./signs.js";
+import { icon } from "./icons.js";
+import { ownerOf } from "../owner_line.js";
 import { twinAsk } from "./start.js";
 import { viewingView } from "./viewing.js";
+import { waitingView } from "./waiting.js";
 
 export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><button class="all" data-action="list" aria-label="All flats" aria-current="${state.at === "list"}"></button><div class="run"><i class="glide" aria-hidden="true"></i>${ranking(state).filter((r) => !(state.adding && r.id === state.waiting)).map((r, i) => { // no tab before there is a house
   const flat = state.flats.find((f) => f.id === r.id);
@@ -38,7 +41,7 @@ export const choice = (state) => (state.twin && !state.adding ? twinAsk()
 
 const isOut = (flat) => flat.facts.genuine?.value === false || flat.got?.genuine?.value === "no";
 
-/** The headline's sentence about the rent (rentVerdict): how far it is above the official range for certain, or that the table does not cover the house. A red flat says its warning instead. */
+/** A sentence about the rent (rentVerdict): how far it is above the official range for certain, or that the table does not cover the house. A red flat says its warning instead. */
 function dearBy(flat, check) {
   const { kind, none, words, over } = rentVerdict(flat);
   if (isOut(flat) || check?.signs.some((s) => s.kind === "hard")) return "";
@@ -95,7 +98,7 @@ function facts(flat) {
   const floor = floorOf(flat);
   const says = floor > flat.city?.house?.value?.floors ? ", it says" : "";
   const month = flat.facts.monthly_eur, unclear = month ? undefined : unclearMonth(flat);
-  return [flat.size && `${esc(flat.size)} m²`, floor !== null && `${ordinal(floor)}${flat.floorFrom === floor ? ", from the floor plan sheet" : says}`, month && `<b>${eur(month.value)}</b> a month, all in`, unclear && `<b>${span(unclear.range)}</b> a month`].filter(Boolean).join(", ");
+  return [flat.size && `${esc(flat.size)} m²`, flat.rooms && `${esc(flat.rooms)} ${flat.rooms === "1" ? "room" : "rooms"}`, floor !== null && `${ordinal(floor)}${flat.floorFrom === floor ? ", from the floor plan sheet" : says}`, month && `<b>${eur(month.value)}</b> a month, all in`, unclear && `<b>${span(unclear.range)}</b> a month`, !month && !unclear && coldRent(flat) != null && `<b>${eur(coldRent(flat))}</b> cold, charges not known`].filter(Boolean).join(", ");
 }
 
 export const NO_ADDRESS_FOUND = "I could not find the address in this listing. Type it here.";
@@ -160,12 +163,17 @@ const DRAWING = `<p class="drawing">Drawing the house...</p>`;
 const pictureSource = (flat, no3d) => (flat.sample || no3d !== null || !flat.address ? ""
   : `<p class="src">The houses in the 3D: Berlin city register of buildings (ALKIS), read ${day(flat.city.house.date)}. A house is drawn 3.2 m high plus 2.8 m a floor.</p>`);
 
-/** "Is this rent normal?" (BH-315): on a flat with an asked rent. The press asks no site. */
-function rentNormal(state, flat) {
-  const { missing } = rentOf(flat);
-  if (missing?.includes("cold rent")) return "";
-  const marks = state.marks?.flat === flat.id ? rentMarksView(state.marks.result) : "";
+/** "Is this rent normal?" (BH-315) for a flat with an asked rent and no claim that holds it. The press asks no site. */
+function rentNormal(flat, marks) {
+  if (flat.claims?.some((c) => c.kind === "rent") || rentOf(flat).missing?.includes("cold rent")) return "";
   return `<button class="big" data-action="rent-normal">Is this rent normal?</button>${marks}`;
+}
+
+/** The white warning card of a scam flat, first on its page (BH-356, D-043). */
+function scamCard(check, flat) {
+  const signs = check?.signs.filter((s) => s.kind === "hard") ?? [];
+  const check_ = ownerOf(flat) ? `<button data-action="offer" data-id="genuine" class="big q">Check the company</button>` : "";
+  return signs.length ? `<section id="scam-card"><p class="label">Warning signs of a scam</p><p class="big-words">Don't pay. Don't send your ID.</p><ul>${signs.map((s) => `<li>${esc(s.says)}</li>`).join("")}</ul></section><button data-id="${flat.id}" data-action="remove" class="big">Leave this flat</button>${check_}` : "";
 }
 
 /** Lane tasks' offer for this flat (BH-283, BH-243). */
@@ -180,22 +188,29 @@ export function flatView(state, { questions = offered } = {}) {
   const sub = facts(flat);
   const hard = checkFlat(flat);
   const over = dearBy(flat, hard), { says, plain } = headline(state, flat, hard);
+  // A house the table does not cover is said in the headline; a rent above the range stands under it (BH-354, D-034).
+  const late = over && rentVerdict(flat).kind === "late";
   // "The cheapest" says nothing beside a rent that is too high.
-  const head = over ? `${over} ${says.replace("The cheapest. But where", "Where")}` : says;
+  const other = over ? says.replace("The cheapest. But where", "Where") : says;
+  const head = late ? `${over} ${other}` : other;
   const summary = plain && !over;
-  const table = over ? `<p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
+  const table = over ? `${late ? "" : `<p class="sub">${over}</p>`}<p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
+  const marks = state.marks?.flat === flat.id ? rentMarksView(state.marks.result) : "";
+  const panel = state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || "";
+  const mine = !flat.matches && questionOf(state.panel); // else an owner's panel, which stands after the tiles
   const data = flat.claims?.length ? claimData(state, flat, { claims: flat.claims }) : null;
   const evidenceFor = (claim) => data && evidence(claim, data);
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
-  const card = state.consent && state.consent.at === state.at ? `<div id="ask-card" class="pan">${consentCardView(state.consent.card)}</div>` : "";
-  return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
-${plain ? "" : "<i hidden data-says></i>"}${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${summary ? "<i hidden data-plain></i>" : ""}<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${notYet(flat)}${twoFiles(flat)}${table}</div>${card}${guess}${noPicture(flat, state.no3d)}${choice(state)}
-${flat.matches ? "" : questionRow(state.panel)}
-${state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || ""}
+  const card = state.consent && state.consent.at === state.at ? `<div id="ask-card" class="pan"><button type="button" class="x" data-action="card-close" aria-label="Close">${icon("no")}</button>${consentCardView(state.consent.card)}</div>` : "";
+  // While an owner's agent is asked, and what came of it (BH-357): where the card stood.
+  const wait = !card && state.wait?.at === flat.id ? waitingView(state.wait) : "";
+  return `${tabs(state)}${scamCard(hard, flat)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
+${plain ? "" : "<i hidden data-says></i>"}${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${summary ? "<i hidden data-plain></i>" : ""}<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${notYet(flat)}${twoFiles(flat)}${table}</div>${card}${wait}${guess}${noPicture(flat, state.no3d)}${choice(state)}
+${claimsView(flat, evidenceFor, marks)}${earlyView(flat)}${rentNormal(flat, marks)}
+${flat.matches ? "" : tilesView(flat, state.panel, planOf(state, flat.id), mine ? panel : "")}
+${mine ? "" : panel}
+${ownerView(flat, state, { questions, evidenceFor, list: (entries) => viewingView(state, flat, [], entries) })}
 <h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : ""}
 ${pictureSource(flat, state.no3d)}
-${claimsView(flat, evidenceFor)}${earlyView(flat)}${rentNormal(state, flat)}
-${ownerView(flat, state, { questions, evidenceFor, list: (entries) => viewingView(state, flat, [], entries) })}
-<button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}
-${SAMPLES_NOTE}`;
+<div class="end"><button class="end-btn" data-action="remove" data-id="${flat.id}">${icon("trash")}Remove this flat</button><details class="samples"><summary class="end-btn">${icon("house")}Samples</summary><p class="src">${SAMPLES_WORDS}</p></details></div>${undoButton(state)}`;
 }

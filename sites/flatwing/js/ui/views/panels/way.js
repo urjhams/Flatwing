@@ -2,7 +2,7 @@
 import { PLACES } from "../../sample_places.js";
 import { esc } from "../html.js";
 import { whoWords } from "../who.js";
-import { line, numberOf, shown } from "./common.js";
+import { line, missing, numberOf, src } from "./common.js";
 
 export const badge = (line, colour) => `<span class="ln" style="background:${esc(colour)}">${esc(line)}</span>`;
 // The colours of the city's own signs, by the kind of the line; a line of the trip keeps the trip's colour.
@@ -18,7 +18,19 @@ export function stopsList(flat, city) {
   const colours = new Map(legsOf(flat, city).map(([name, colour]) => [name, colour]));
   const row = ({ name, metres, lines }, i) => `<div>${numberOf(i, "#8db4ff")}<span>${esc(name)}<small class="lns">${lines.map(([l, kind]) => badge(l, colours.get(l) ?? KIND_COLOURS[kind] ?? "#0a5fd0")).join(" ")}</small></span><b>${metres} m</b></div>`;
   // The stops and their lines are the timetable's, the metres to them are worked out here.
-  return head + shown({ ...stops, ours: true }, (v) => `<div class="near">${v.map(row).join("")}</div>` + line("In a straight line."));
+  const ours = { ...stops, ours: true };
+  return head + (stops.value == null ? missing(ours) : `<div class="near">${stops.value.map(row).join("")}</div>` + line("In a straight line.") + line(src(ours)));
+}
+
+/** One line for each leg: the line, where it is boarded and where it is left. The stations between are in the fold. */
+export function legRows(flat, city) {
+  const { minutes, lines = [] } = city.commute.value;
+  const trip = flat.sample ? PLACES[flat.id]?.trip : undefined;
+  const colours = new Map(legsOf(flat, city).map(([name, colour]) => [name, colour]));
+  const rows = trip?.min === minutes
+    ? [`Walk ${trip.walk} m`, ...trip.legs.map(([name, colour, halts]) => `${badge(name, colour)} ${esc(halts[0][0])} to ${esc(halts.at(-1)[0])}`)]
+    : [...lines.map((l) => badge(l, colours.get(l) ?? "#0a5fd0")), "to Alexanderplatz"];
+  return rows.map(line).join("");
 }
 
 /**

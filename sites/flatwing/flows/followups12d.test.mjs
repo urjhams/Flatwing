@@ -12,13 +12,13 @@ const NOWHERE = async () => ({ features: [] });
 const listing = (...lines) => ["Schöne Wohnung", ...lines, "Kaltmiete: 700 €", "Wohnfläche: 60 m²", "Zimmer: 2"].join("\n");
 const refused = (text) => {
   const state = addText(createState(), text);
-  assert.match(state.notice ?? "", /Berlin only/, text);
+  assert.match(state.notice ?? "", /only know Berlin|Berlin only/, text);
   assert.equal(state.flats.length, 3, text);
 };
 const taken = (text) => {
   const state = addText(createState(), text);
   assert.equal(state.flats.length, 4, text);
-  assert.doesNotMatch(state.notice ?? "", /Berlin only/, text);
+  assert.doesNotMatch(state.notice ?? "", /only know Berlin|Berlin only/, text);
   return state.flats[3];
 };
 
@@ -27,7 +27,7 @@ test("a district's name that belongs to another city's name does not make an add
   for (const address of [["Jungfernstieg 1", "20095 Hamburg-Mitte"], ["Jungfernstieg 1 / 20095 Hamburg-Mitte"], ["Zeil 5, 60313 Frankfurt-Westend"], ["Jungfernstieg 1, Hamburg-Mitte"], ["Zeil 5, 60313 Frankfurt am Main-Westend"]]) {
     refused(address.join("\n"));
     refused(listing(...address));
-    assert.match((await lookupAddress(address.join(", "), NOWHERE)).reason, /Berlin only/, address.join(", "));
+    assert.match((await lookupAddress(address.join(", "), NOWHERE)).reason, /only know Berlin|Berlin only/, address.join(", "));
   }
 });
 
@@ -51,8 +51,8 @@ test("a listing with no address that says Mitte Januar refuses nothing and adds 
 test("a postcode that Berlin follows is not refused, also with a mistyped number", LIMIT, async () => {
   for (const address of ["Hauptstr. 3, 80331 Berlin", "Hauptstr. 3, 80331 Berlin-Mitte", "Hauptstr. 3, 80331, Berlin"]) {
     assert.equal(elsewhere(address), null, address);
-    for (const text of [address, listing(address)]) assert.doesNotMatch(addText(createState(), text).notice ?? "", /Berlin only/, text);
-    assert.doesNotMatch((await lookupAddress(address, NOWHERE)).reason ?? "", /Berlin only/, address);
+    for (const text of [address, listing(address)]) assert.doesNotMatch(addText(createState(), text).notice ?? "", /only know Berlin|Berlin only/, text);
+    assert.doesNotMatch((await lookupAddress(address, NOWHERE)).reason ?? "", /only know Berlin|Berlin only/, address);
   }
 });
 
@@ -60,14 +60,14 @@ test("a postcode that Berlin follows is not refused, also with a mistyped number
 test("a text that names Berlin and holds the flat's own address elsewhere is still refused", LIMIT, async () => {
   for (const address of ["Hauptstraße 5, 14467 Potsdam bei Berlin", "Nahe Berlin: Hauptstraße 5, 14467 Potsdam"]) {
     refused(address);
-    assert.match((await lookupAddress(address, NOWHERE)).reason, /Berlin only/, address);
+    assert.match((await lookupAddress(address, NOWHERE)).reason, /only know Berlin|Berlin only/, address);
   }
 });
 
 // BH-017 (D-009)
 test("a typed office address elsewhere refuses nothing in a short text that names Berlin", LIMIT, () => {
   const state = addText(createState(), "Wohnen in Berlin\nBüro: Hauptstr. 3, 80331 München");
-  assert.doesNotMatch(state.notice ?? "", /Berlin only/);
+  assert.doesNotMatch(state.notice ?? "", /only know Berlin|Berlin only/);
 });
 
 // BH-017 (D-009)
@@ -101,7 +101,7 @@ test("on a phone, a status at the box brings a shade of the night behind the sta
 test("a district in brackets after the house number leaves a town outside Berlin refused", LIMIT, async () => {
   for (const address of ["Hauptstraße 5 (Altona), Hamburg", "Hauptstraße 5 (Altona), 22765 Hamburg", "Hauptstraße 5 (Altona, Nord), Hamburg"]) {
     refused(address);
-    assert.match((await lookupAddress(address, NOWHERE)).reason, /Berlin only/, address);
+    assert.match((await lookupAddress(address, NOWHERE)).reason, /only know Berlin|Berlin only/, address);
   }
 });
 

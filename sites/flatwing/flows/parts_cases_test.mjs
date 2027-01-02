@@ -65,8 +65,10 @@ const AUDIT = (where) => {
   const apart = (a, b) => [Math.max(a.left - b.right, b.left - a.right), Math.max(a.top - b.bottom, b.top - a.bottom)];
 
   // 8 px between two controls that are not one group, and no control on another
+  // BH-369: All flats' ready questions stand beside the one box and stick there; what scrolls under that bar is not on it
+  const bar = (e) => e.closest(".chips.asks");
   controls.forEach((a, i) => controls.slice(i + 1).forEach((b) => {
-    if (a.contains(b) || b.contains(a)) return;
+    if (a.contains(b) || b.contains(a) || bar(a) !== bar(b)) return;
     const [dx, dy] = apart(box(a), box(b)), gap = Math.max(dx, dy);
     if (gap < -0.5) wrong.push("overlap: " + name(a) + " and " + name(b));
     else if (gap < 7.5 && !(group(a) && group(a) === group(b))) wrong.push("closer than 8 px (" + gap.toFixed(1) + "): " + name(a) + " and " + name(b));
@@ -262,6 +264,8 @@ for (const [width, height] of SIZES) atSize(width === 320, () => {
         if (panel === "ask" && !state.bare) { // a bare address has nothing to ask by
           // a sample's owner has an agent: "Really on offer?" holds its card (BH-325), so a question's panel is reached from the rent check
           if (!state.added) { await page.run(SHOW, id, "rent"); await sleep(400); }
+          // BH-366: a short panel folds what comes after its verdict, the owner's button too
+          await page.run(() => document.querySelectorAll("#pages .pan details:not([open])").forEach((d) => { d.open = true; }));
           await page.press('#pages [data-action="ask"]', { wait: 500 }).catch((error) => faults.push("ask: " + error.message));
         }
         // the sheet at its full height, so that the whole panel can be pressed
@@ -504,3 +508,46 @@ for (const [width, height] of SIZES) atSize(width === 320, () => {
     });
   }
 });
+
+// BH-374: All flats with nine flats, one of them with a long name and a long address; a tap on a pin; no small or cut text.
+const NINE = (long) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js")]).then(([{ page }, store]) => {
+  const streets = ["Karl-Marx-Allee 90", "Frankfurter Allee 172", "Oranienstraße 25", "Warschauer Straße 33", "Boxhagener Straße 18", "Turmstraße 5", "Müllerstraße 12", "Sonnenallee 40"];
+  const state = [...streets, long].reduce((now, street, i) => store.addText(now, `${street}, 10243 Berlin\nKaltmiete: ${600 + 50 * i} €\nWohnfläche: 60 m²\nZimmer: 2`), page.get());
+  const own = state.flats.filter((f) => !f.sample);
+  page.update({ ...state, waiting: null, at: "list", panel: null, card: null, notice: null, keep: { ...state.keep, later: true },
+    flats: state.flats.map((f) => (f.sample ? f : { ...f, address: { label: `${f.name}, 10243 Berlin`, at: [392000 + own.indexOf(f) * 900, 5819000 + (own.indexOf(f) % 3) * 1500] } })) });
+  return own.length;
+});
+const SMALL_AND_CUT = () => {
+  const wrong = [], seen = (e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 1;
+  for (const e of document.querySelectorAll("#strip *, #pages *, #dock *")) {
+    if (!seen(e) || e.closest("svg, .vh") || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+    const style = getComputedStyle(e), words = e.textContent.trim().slice(0, 40);
+    if (parseFloat(style.fontSize) < 14) wrong.push("under 14 px: " + words);
+    if (style.textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1 && !e.closest("#strip")) wrong.push("cut: " + words);
+  }
+  const labels = [...document.querySelectorAll("#pages .citymap .lbl:not(.inpin)")].filter(seen).map((e) => e.getBoundingClientRect());
+  labels.forEach((a, i) => labels.slice(i + 1).forEach((b) => {
+    if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) wrong.push("two map labels overlap");
+  }));
+  return wrong;
+};
+for (const size of ["390", "1280"]) {
+  test(`BH-374 ${size}: All flats with nine flats, a tap on a pin brings its flat page, and its panel closes with the cross`, LIMIT, async (t) => {
+    if (!chrome) return void t.skip(cannot);
+    const page = await openPage(chrome, ROOT, { size, less: true });
+    t.after(() => page.close());
+    await page.load();
+    assert.equal(await page.run(NINE, "Bürgermeister-Reuter-Siedlungsgenossenschaftsstraße 117"), 9);
+    await sleep(900);
+    assert.deepEqual(await page.run(SMALL_AND_CUT), []);
+    const id = await page.run(() => document.querySelector("#pages .citymap .pin").dataset.id);
+    await page.press(`#pages .citymap .pin[data-id="${id}"]`, { wait: 1500 });
+    assert.equal(await page.run(() => document.querySelector("#pages .nine") !== null), true, "the flat page");
+    assert.deepEqual(await page.run(SMALL_AND_CUT), []);
+    await page.press('#pages .nine [data-id="night"]', { wait: 1000 });
+    await page.press("#pages .nine .pan header .x", { wait: 1000 });
+    assert.equal(await page.run(() => document.querySelectorAll("#pages .nine .pan").length), 0, "closed by its cross");
+    assert.deepEqual(page.errors, []);
+  });
+}

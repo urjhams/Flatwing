@@ -18,7 +18,7 @@ test("a city name or a five-digit number outside an address never refuses a list
     assert.equal(elsewhere(line), null, line);
     const state = addText(createState(), listing(line));
     assert.ok(state.flats[3], line);
-    assert.doesNotMatch(state.notice ?? "", /Berlin only/, line);
+    assert.doesNotMatch(state.notice ?? "", /only know Berlin|Berlin only/, line);
   }
 });
 
@@ -27,7 +27,7 @@ test("a text that names Berlin or one of its districts is never refused", LIMIT,
   for (const named of ["Berlin", "Wohnen in Neukölln", "Nahe Prenzlauer Berg"]) {
     const state = addText(createState(), listing(named, "Büro: Hauptstr. 3, 80331 München"));
     assert.ok(state.flats[3], named);
-    assert.doesNotMatch(state.notice ?? "", /Berlin only/, named);
+    assert.doesNotMatch(state.notice ?? "", /only know Berlin|Berlin only/, named);
   }
 });
 
@@ -36,10 +36,10 @@ test("a line that reads as an address outside Berlin is still refused, typed or 
   for (const address of ["Musterstraße 5, 14467 Potsdam", "Hauptstr. 3, 80331 München", "Zeil 5, 60313 Frankfurt", "Hauptstraße, 80331 München", "Anschrift: 80331 München", "D-80331 München", "Am Markt 2, München", "Hauptstr 3, München"]) {
     for (const text of [address, listing(address)]) {
       const state = addText(createState(), text);
-      assert.match(state.notice ?? "", /Berlin only/, text);
+      assert.match(state.notice ?? "", /only know Berlin|Berlin only/, text);
       assert.equal(state.flats.length, 3, text);
     }
-    assert.match((await lookupAddress(address, async () => ({ features: [] }))).reason, /Berlin only/, address);
+    assert.match((await lookupAddress(address, async () => ({ features: [] }))).reason, /only know Berlin|Berlin only/, address);
   }
 });
 

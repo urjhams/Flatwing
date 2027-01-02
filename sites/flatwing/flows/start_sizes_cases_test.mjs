@@ -82,3 +82,40 @@ for (const [width, height] of [[390, 844], [768, 1024], [1280, 800]]) {
     });
   }
 }
+
+// BH-365: on a phone the headline stays readable over the lit building. The ground behind the letters is measured in a
+// picture of the page taken with the letters gone.
+const BEHIND = async (png) => {
+  const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+  const picture = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+  const canvas = new OffscreenCanvas(picture.width, picture.height), g = canvas.getContext("2d");
+  g.drawImage(picture, 0, 0);
+  const scale = picture.width / innerWidth, range = document.createRange();
+  range.selectNodeContents(document.querySelector("#land h1"));
+  const light = [];
+  const linear = (v) => (v <= 10.3 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+  for (const box of range.getClientRects()) {
+    const { data } = g.getImageData(box.x * scale, box.y * scale, box.width * scale, box.height * scale);
+    for (let i = 0; i < data.length; i += 4) light.push(0.2126 * linear(data[i]) + 0.7152 * linear(data[i + 1]) + 0.0722 * linear(data[i + 2]));
+  }
+  light.sort((a, b) => a - b);
+  return 1.05 / (light[Math.floor(light.length * 0.99)] + 0.05); // white letters against all but the brightest hundredth
+};
+for (const [width, height] of [[390, 844], [320, 568]]) {
+  for (const rows of [3, 5]) {
+    test(`BH-365 ${width} x ${height}, ${rows} rows: the headline stands on a dark shade, 3 to 1 or better`, LIMIT, async (t) => {
+      if (!chrome) return void t.skip(cannot);
+      const page = await openPage(chrome, ROOT, { size: "390", less: true });
+      t.after(() => page.close());
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
+      await page.load();
+      await page.run(ROWS, rows);
+      await sleep(1200);
+      assert.match(await page.run(() => getComputedStyle(document.querySelector("#land h1")).borderImageSource), /gradient/, "the shade");
+      await page.run(() => { const h = document.querySelector("#land h1"); h.style.color = "transparent"; h.style.textShadow = "none"; });
+      await sleep(200);
+      const ratio = await page.run(BEHIND, (await page.send("Page.captureScreenshot", { format: "png" })).data);
+      assert.ok(ratio >= 3, "contrast " + ratio.toFixed(2));
+    });
+  }
+}

@@ -22,7 +22,7 @@ test("a short district name or another word after a Berlin postcode does not ref
     const state = addText(createState(), text);
     assert.equal(state.notice, null, text);
     assert.equal(state.flats[3]?.query, `Karl-Marx-Allee 90, ${after.slice(0, 5)}`, text);
-    assert.doesNotMatch((await lookupAddress(text, register)).reason ?? "", /Berlin only/, text);
+    assert.doesNotMatch((await lookupAddress(text, register)).reason ?? "", /only know Berlin|Berlin only/, text);
   }
 });
 
@@ -33,7 +33,7 @@ test("a pasted listing with a short district name after its postcode adds the fl
     const state = addText(createState(), text);
     assert.ok(state.flats[3], after);
     assert.equal(state.flats[3].query, `Karl-Marx-Allee 90, ${after.slice(0, 5)}`, after);
-    assert.doesNotMatch(state.notice ?? "", /Berlin only/, after);
+    assert.doesNotMatch(state.notice ?? "", /only know Berlin|Berlin only/, after);
   }
 });
 

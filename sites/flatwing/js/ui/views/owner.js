@@ -54,6 +54,10 @@ export function noDataAnswer(fact) {
   return `<p><b>${a.head}</b> ${a.why}</p><div class="general"><b>In general, not about this flat</b><p>${a.general}</p>${source}</div><p>${a.confirm}</p>${ADD_LISTING}<p class="src">${a.then}</p>`;
 }
 
+// Picture 04: an answered line has a check, an open one an empty ring.
+const mark = (kind) => `<i class="mark ${kind}" aria-hidden="true"></i>`;
+export const RING = mark("ring");
+
 // The amber bird of the prototype: a question Flatwing can take to the owner.
 const BIRD = (size) => `<svg class="bd" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 13c9-1 14 3 17 10 3-7 8-11 17-10-3 9-8 14-17 20C11 27 6 22 3 13z" fill="#ffb52e"/></svg>`;
 
@@ -114,7 +118,8 @@ export function openQuestions(flat, questions = () => [], evidenceFor = () => nu
     return found ? [{ fact: `claim-${i}`, question: clearUpQuestion(found) }] : [];
   });
   const step = !asks && !addressOnly(flat) && !flat.signs && flat.company?.knows !== false ? [{ fact: "signs", question: REGISTER_STEP_1 }] : [];
-  return [...(asks ? [] : offered), ...rest, ...claims, ...sent, ...step];
+  const all = [...(asks ? [] : offered), ...rest, ...claims, ...sent, ...step];
+  return all.filter((one, i) => all.findIndex((other) => other.question === one.question) === i); // a sent question that is offered too stands once
 }
 
 /** What "Really on offer?" was answered, in the panel: the tile's words and who said it. The listing's word is no answer. */
@@ -156,7 +161,7 @@ function said(flat) {
     // A side the plan shows is nobody's word, so it is no line here.
     if (!got || got.source === "listing" || got.source === "plan" || (fact === "genuine" && got.value === "yes" && got.source !== "site")) return [];
     const who = got.source === "message" && got.by === "the owner, by message" ? `from the owner's reply, ${fullDay(got.date)}` : saidBy(got);
-    return [`<li><button class="tile a${refuses(got.value) ? " refused" : ""}" data-action="${fact === "genuine" ? "offer" : "ask"}" data-id="${fact}" aria-label="${esc(`${question} ${got.value}, ${who}`)}">${icon(glyph)}<b>${esc(words[got.value] ?? got.value)}</b><em>${esc(who)}</em></button></li>`];
+    return [`<li><button class="tile a${refuses(got.value) ? " refused" : ""}" data-action="${fact === "genuine" ? "offer" : "ask"}" data-id="${fact}" aria-label="${esc(`${question} ${got.value}, ${who}`)}">${mark("check")}<b>${esc(words[got.value] ?? got.value)}</b><em>${esc(who)}</em></button></li>`];
   });
   return lines.length ? `<ul id="owner-said">${lines.join("")}</ul>` : "";
 }
@@ -172,14 +177,14 @@ function genuineButton(flat, why) {
   return `<button class="tile q${hard ? " bad" : ""}" data-action="offer" data-id="genuine" aria-label="${esc(label)}">${BIRD(26)}<b>${GENUINE}</b>${under ? `<em>${esc(under)}</em>` : ""}</button>`;
 }
 
-const offeredItem = (flat) => (one) => `<li data-offered>${one.fact === "genuine" ? genuineButton(flat, one.why)
+const offeredItem = (flat) => (one) => `<li data-offered>${RING}${one.fact === "genuine" ? genuineButton(flat, one.why)
   : `<button class="tile" data-action="ask-offered" data-id="${esc(one.question)}"><b>${esc(one.question)}</b></button>${one.why ? `<p class="src">${esc(one.why)}</p>` : ""}`}</li>`;
 
 /** The field for a pasted reply, and what was read in it, which counts only after the visitor's yes. */
 function replyBox(flat) {
   const read = flat.replyRead;
-  const right = read?.found.length ? `<p class="say">I read: ${read.found.map((one) => esc(one.words)).join("; ")}. Right?</p><button class="big a" data-action="confirm" data-id="reply">Yes, tick it off</button><button class="big q" data-action="heard" data-id="no">No</button>` : "";
-  return `<div class="reply-box"><textarea id="reply" rows="3" aria-label="Paste the reply" placeholder="Paste the reply here"></textarea><button class="big" data-action="read">Read the reply</button><p class="say" role="status" data-reply>${esc(read?.why ?? "")}</p>${right}</div>`;
+  const right = read?.found.length ? `<p class="say"><b>I read this. Right?</b></p>${read.found.map((one) => `<p class="say">${esc(one.words)}</p>`).join("")}<button class="big a" data-action="heard" data-id="yes">Yes, tick it off</button><button class="big q" data-action="heard" data-id="no">No</button>` : "";
+  return `<div class="reply-box"><h4>Got a reply?</h4><p class="src">Paste it, and I tick off what it answers.</p><textarea id="reply" rows="3" aria-label="Paste the reply" placeholder="Paste the reply here"></textarea><button class="big" data-action="read">Read the reply</button><p class="say" role="status" data-reply>${esc(read?.why ?? "")}</p>${right}</div>`;
 }
 
 const codeFold = (flat) => `<details class="card-code"><summary>I have a code from the owner</summary>${cardNumber(flat)
@@ -194,11 +199,16 @@ function seeIt(flat) {
 
 /** The section "Only the owner knows" (BH-326). `questions` is lane tasks' offer, `list` draws "Check at the viewing". */
 export function ownerView(flat, state, { questions = () => [], evidenceFor, list = (entries) => entries.map((one) => one.html ?? "").join("") } = {}) {
-  const head = `<section id="owner-knows"><h3>${BIRD(24)}Only the owner knows</h3>`;
+  // Picture 04: how many lines are answered and how many are open, beside the title.
+  const head = (open) => {
+    const answered = (said(flat).match(/<li>/g) ?? []).length;
+    const count = [answered && `${answered} answered`, open && `${open} open`].filter(Boolean).join(", ");
+    return `<section id="owner-knows"><h3>${BIRD(24)}Only the owner knows</h3>${count ? `<small class="count">${count}</small>` : ""}`;
+  };
   const panel = state?.panel === "ask"; // the open panel holds its own reply and code field
   if (addressOnly(flat)) {
     const check = checkFlat(flat);
-    return `${head}<div class="tiles owner">${QUESTIONS.map((q) => button(flat, check, q)).join("")}</div>${registerEntryView(flat, state)}${list([])}</section>`;
+    return `${head(0)}<div class="tiles owner">${QUESTIONS.map((q) => button(flat, check, q)).join("")}</div>${registerEntryView(flat, state)}${list([])}</section>`;
   }
   const offered = questions(flat).map((one) => ({ ...one, fact: one.fact ?? FACT_OF[one.question] }));
   const line = asksOwner(flat);
@@ -207,9 +217,9 @@ export function ownerView(flat, state, { questions = () => [], evidenceFor, list
   const rest = `${panel ? "" : replyBox(flat)}`;
   if (!line && flat.company?.knows !== false) {
     const why = flat.silent ? SILENT(flat.silent.by) : NO_AGENT;
-    return `${head}<p class="no-agent">${esc(why)}</p>${said(flat)}${list(entries)}${rest}${answer}${registerEntryView(flat, state)}${panel ? "" : codeFold(flat)}</section>`;
+    return `${head(entries.length)}<p class="no-agent">${esc(why)}</p>${said(flat)}${list(entries)}${rest}${answer}${registerEntryView(flat, state)}${panel ? "" : codeFold(flat)}</section>`;
   }
   const offers = offered.length ? `<ol id="offered">${offered.map(offeredItem(flat)).join("")}</ol>` : "";
   const ask = line ? `<form id="ask-owner" autocomplete="off"><label for="owner-question">Ask the owner</label><input id="owner-question" maxlength="300"><button type="submit" class="big">Ask</button></form>` : "";
-  return `${head}${said(flat)}${offers}${ask}${answer}${registerEntryView(flat, state)}${list(entries)}${rest}${panel ? "" : codeFold(flat)}${seeIt(flat)}</section>`;
+  return `${head(offered.length)}${said(flat)}${offers}${ask}${answer}${registerEntryView(flat, state)}${list(entries)}${rest}${panel ? "" : codeFold(flat)}${seeIt(flat)}</section>`;
 }

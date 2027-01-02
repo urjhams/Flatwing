@@ -18,3 +18,6 @@ export const WINGS = (size) => `<svg width="${size}" height="${size}" viewBox="0
 
 // What the samples are: the note at the end of a screen (signs.js), and the tooltip of the start screen's "Sample" labels.
 export const SAMPLES_WORDS = "The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.";
+// Here, not in start.js: answers.js needs it while it loads, and start.js is on its own way to answers.js.
+export const KEY_FOLD = `<details id="free-key-line"><summary>Use your own AI key</summary><form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="free-model">Model name, optional</label><input id="free-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
+<p>With your key, your questions and the facts of your flats go to the company the key is from.</p></details>`;

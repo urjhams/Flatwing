@@ -166,12 +166,27 @@ function lastQuestion(sorted, canGo, weights, counts, limit) {
   return found ? { flat: found.e.id, owner: found.q.owner, asks: [found.q.id] } : null;
 }
 
+/** The rows of a table of these flats: what counts and is not about the same for all of them. */
+const rowsOf = (entries, counts) => counts.filter((f) => entries.some((a) => entries.some((b) => !alike(a, b, [f]))))
+  .map((fact) => ({ fact, of: Object.fromEntries(entries.map((e) => [e.id, e.of[fact]])) }));
+
+/**
+ * Up to 3 flats with one over the rent limit: it keeps its figures. `side` stays as BH-025 has it (no row and no line
+ * names such a flat), so the table's rows stand here, with the ids over the limit, said once, and in `only` the one flat
+ * left within it, where there is one: then the page does not say "About the same".
+ */
+function withOver(entries, counts, limit) {
+  const over = limit == null ? [] : entries.filter((e) => coldRent(e.flat) > limit);
+  if (!over.length || entries.length > 3) return null;
+  const within = entries.filter((e) => !e.out);
+  return { ids: over.map((e) => e.id), rows: rowsOf([...within, ...over], counts), ...(within.length === 1 && { only: within[0].id }) };
+}
+
 /** Up to 3 flats side by side: only what differs, and which to see first with a line for it and one against it. */
 function sideBySide(all, counts) {
   // A flat that is let, over the limit or failed a gate is in no row and no line.
   const sorted = all.filter((e) => !e.out);
-  const rows = counts.filter((f) => sorted.some((a) => sorted.some((b) => !alike(a, b, [f]))))
-    .map((fact) => ({ fact, of: Object.fromEntries(sorted.map((e) => [e.id, e.of[fact]])) }));
+  const rows = rowsOf(sorted, counts);
   const [top, ...others] = sorted;
   // Flats that share the first rank are about the same, so none of them is named.
   if (!top || others[0]?.rank === 1) return { rows, first: null };
@@ -240,6 +255,7 @@ export function compare(flats, { wants, limit, hard = [], compareNow = false } =
       return facts.length ? [{ id: e.id, facts, says: "not enough known" }] : [];
     }),
     side: sorted.length && sorted.length <= 3 ? sideBySide(sorted, counts) : null,
+    overLimit: withOver(sorted, counts, limit),
     canGo,
     question,
     shortlist: sorted.length > 3 && (compareNow || (!canGo.length && !question)) ? bestThree(sorted, counts, limit) : null,

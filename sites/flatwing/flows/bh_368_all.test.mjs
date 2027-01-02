@@ -101,6 +101,13 @@ test("BH-371 All flats asks the one question that can decide, with two equal but
   assert.match(view(none), /id="compare"/);
 });
 
+test("BH-371 a scam flat in the list does not take the one question away", () => {
+  const { kreuzberg, marzahn, karlshorst } = samples();
+  const html = view([copy(kreuzberg, "added-1", "Anton"), copy(marzahn, "added-2", "Berta"), copy(kreuzberg, "added-3", "Caesar"), copy(marzahn, "added-4", "Dora"), karlshorst]);
+  assert.ok(element(html, /<[a-z]+\b[^>]*id="decide"/), "the question");
+  assert.ok(buttons(html).some((b) => b.text === "Compare now"));
+});
+
 test("BH-372 All flats compares up to three side by side and says which to see first", () => {
   const { kreuzberg, marzahn } = samples();
   const three = [copy(kreuzberg, "added-1", "Anton"), copy(marzahn, "added-2", "Berta"), copy(kreuzberg, "added-3", "Caesar", 0.3)];
@@ -114,6 +121,43 @@ test("BH-372 All flats compares up to three side by side and says which to see f
   for (const line of ["For it", "Against it", "No rent limit"]) assert.ok(words(html).includes(line), line);
   assert.ok(buttons(html).some((b) => b.text === "Change"));
   assert.doesNotMatch(words(html), /you picked/i);
+});
+
+/** All flats on the real page, with five invented flats of the visitor. */
+async function fiveOnThePage(t) {
+  const page = await visit(t);
+  for (const [i, rent] of [600, 700, 800, 1500, 1600].entries()) await page.addListing(`Helle Wohnung\nKarl-Marx-Allee ${90 + i * 2}\n10243 Berlin\nKaltmiete: ${rent} €\nWohnfläche: 60 m²\nZimmer: 2`);
+  await page.press("open", "list");
+  const html = () => page.byId("pages").innerHTML;
+  const limit = async (value) => { await page.press("limit-open"); page.byId("rent-limit").value = value; await page.press("limit"); };
+  return { ...page, html, limit, said: () => words(html()) };
+}
+
+test("BH-370 on the page: Keep takes a row away, Set aside counts the flats and Undo brings them back", async (t) => {
+  const page = await fiveOnThePage(t);
+  await page.limit("900");
+  assert.match(page.said(), /2 of your 5 flats can go/);
+  await page.press("keep", "added-4");
+  assert.match(page.said(), /1 of your 5 flats can go/);
+  assert.equal(action(page.html(), "keep").length, 1);
+  await page.press("set-aside");
+  assert.match(page.said(), /1 set aside/);
+  await page.press("unaside");
+  assert.doesNotMatch(page.said(), /\d set aside/);
+  assert.equal(action(page.html(), "keep").length, 1);
+});
+
+test("BH-371 and BH-372 on the page: an answer moves the question on, Compare now compares, and the limit is used", async (t) => {
+  const page = await fiveOnThePage(t);
+  const asked = () => words(element(page.html(), /<[a-z]+\b[^>]*id="decide"/));
+  assert.match(asked(), /Karl-Marx-Allee 90/);
+  await page.press("decide", "added-1 genuine yes");
+  assert.doesNotMatch(asked(), /Is Karl-Marx-Allee 90 really/);
+  await page.press("compare-now");
+  assert.equal(asked(), "");
+  assert.match(page.said(), /No rent limit/);
+  await page.limit("900");
+  assert.match(page.said(), /Rent limit 900 €/);
 });
 
 test("BH-373 the flat page ends with two filled buttons with icons, and Remove offers Undo", async (t) => {

@@ -171,7 +171,8 @@ test("the 3D gets the rooms of the three samples, and their model is one questio
   assert.equal(set.get("marzahn").street, "left");
   for (const id of ["kreuzberg", "karlshorst", "marzahn"]) {
     await app.press("open", id);
-    await app.press("panel", "rooms");
+    // The open question goes along from flat to flat; a second press would close it (BH-089).
+    if (id === "kreuzberg") await app.press("panel", "rooms");
     assert.deepEqual(app.calls.filter(([n]) => n === "showLayer").at(-1)?.[1], "rooms", id);
     assert.equal(app.said(), "", "nothing asks for a plan");
   }

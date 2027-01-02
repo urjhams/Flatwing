@@ -46,6 +46,7 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;b
 /* a status under the box lifts the start's text onto the lit house: on a phone the night comes up behind it, from above the
    heading down. A border image takes no room and adds no scroll */
 @media(max-width:859px){#land:has([role=status]) h1{border-image:linear-gradient(#050a1f00,#050a1fcc 72px) fill 0//88px 100vw 100vh}}
+@media(max-width:859px){#land:has(.drop .row) h1{border-image:linear-gradient(#050a1f00,#050a1fcc 72px) fill 0//88px 100vw 100vh}}
 @media(min-width:860px) and (max-width:1100px){.bar{width:480px}}@media(max-width:350px){.seg button{min-width:0;padding:0 12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
 @media(prefers-reduced-motion:reduce){*{transition-delay:0s!important}}
@@ -67,10 +68,10 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;b
 .sent{border-radius:var(--r-card);padding:12px 16px 12px;font-size:17px;line-height:1.32}.out{background:var(--fill);margin-bottom:8px}.in{background:var(--card);box-shadow:inset 0 0 0 1.500px var(--co,#157a4a);margin-bottom:8px}.sent small{display:block;font-size:14px;color:var(--ink2);margin-bottom:4px}.hop{display:flex;align-items:center;gap:var(--s2);font-size:15px;font-weight:600;margin:4px 0 8px}.hop i{width:12px;height:12px;border-radius:var(--r-pill);background:var(--co)}
 .say-bar{position:fixed;z-index:7;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);height:56px;border-radius:var(--r-pill);display:flex;align-items:center;padding:0 8px;transition:transform .55s var(--spring),opacity .3s}.say-bar input{flex:1;height:100%;border:0;background:none;outline:0;font-size:17px;padding:0 4px}.say-bar input::placeholder{color:var(--ink2);opacity:1}.say-bar:focus-within{box-shadow:inset 0 0 0 2px var(--amber),0 8px 28px rgba(8,14,40,.2)}.say-bar .go{height:44px;min-width:44px;width:44px}.say-bar .ib{width:44px;height:44px}.land .say-bar,.fly .say-bar{transform:translateY(130%);opacity:0;visibility:hidden}
 #whom{position:fixed;z-index:8;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);width:306px}#whom small{display:block;font-weight:400;font-size:14px;color:var(--ink2);line-height:1.3}#whom button{padding:8px 16px;align-items:flex-start}#whom button svg{margin-top:0;flex:none}
-.site{position:fixed;z-index:5;right:16px;top:calc(env(safe-area-inset-top,0px) + 72px);width:232px;border-radius:var(--r-card);background:#fff;color:#111318;overflow:hidden;box-shadow:0 12px 40px rgba(10,16,44,.28);animation:pop .4s var(--spring);transform-origin:100% 0}.site header{background:var(--co);color:#fff;padding:8px 12px 8px;font-weight:600;font-size:15px;line-height:1.2}.site header small{display:block;font-weight:400;font-size:13px;opacity:.9}.site p{margin:0;padding:12px 12px 12px;font-size:15px;line-height:1.32}.site .dots i{background:#8a90a0}
+
 #bird{/* exception: half of its own size, to centre it */position:fixed;left:0;top:0;z-index:6;width:44px;height:44px;margin:-22px 0 0 -22px;opacity:0;pointer-events:none;filter:drop-shadow(0 3px 5px rgba(10,16,44,.35))}#bird svg{display:block}#bird.on{opacity:1}#bird.on .wl,#bird.on .wr{animation:flap .26s ease-in-out infinite alternate;transform-origin:20px 22px}@keyframes flap{to{transform:scaleY(-.35)}}
 .tag.st{background:#ffc79c}.tag.yd{background:#b5dfcb}.tag.big1{background:#fff;font-size:15px}.page{padding-bottom:24px}.edge{display:grid;gap:var(--s2)}.edge p{font-size:15px}.edge p+p{margin-top:var(--s1)}.edge .sw{justify-content:stretch}.edge .sw button{flex:1;width:auto;font-weight:600;font-size:15px}
-@media(min-width:860px){.say-bar{left:32px;right:auto;width:386px;bottom:32px}#whom{left:32px;bottom:98px}.site{right:20px;top:84px;width:270px}.tabs .run{touch-action:auto}}
+@media(min-width:860px){.say-bar{left:32px;right:auto;width:386px;bottom:32px}#whom{left:32px;bottom:98px}.tabs .run{touch-action:auto}}
 @media(max-width:350px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .lst .say-bar{transform:translateY(130%);opacity:0;visibility:hidden}
@@ -149,9 +150,9 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
    only with more behind it (--l and --r, set by dom.js), so a tab that does not fit shows in part */
 .tabs .all{flex:none;width:48px;padding:0;justify-content:center}.tabs .all::after{content:"All"}
 .tabs .run{position:relative;flex:1;min-width:0;display:flex;gap:var(--s2);padding:0 8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:24px;scrollbar-width:none;touch-action:pan-x;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent)}.tabs .run::-webkit-scrollbar{display:none}
-/* a long name is cut at its own end, and leaves a part of the next tab to be seen: as much as the fade is wide. An only tab
-   has no next one and takes the row */
-.tabs button[data-action=open]{max-width:min(230px,100% - 24px);scroll-snap-align:start}.tabs button[data-action=open]:only-of-type{max-width:100%}.tabs button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tabs button i{flex:none}
+/* a tab is as wide as its name, and the row scrolls (BH-374). Only a name wider than the row itself is cut, and a part of
+   the next tab is still to be seen: as much as the fade is wide. An only tab has no next one and takes the row */
+.tabs button[data-action=open]{max-width:calc(100% - 24px);scroll-snap-align:start}.tabs button[data-action=open]:only-of-type{max-width:100%}.tabs button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tabs button i{flex:none}
 /* the dark ground of the open tab glides to the next one: it lies over the tabs' grounds and under their words. To All it
    fades out, while the words on it stay light for as long as it is dark */
 .glide{display:none;opacity:0;transition:opacity .25s,display .25s allow-discrete;position:absolute;left:0;top:0;height:44px;border-radius:var(--r-pill);background:var(--ink);z-index:1;pointer-events:none}.run.lit .glide{display:block;opacity:1;transition:transform .32s var(--spring),width .32s var(--spring)}.run button>*{position:relative;z-index:2}.tabs .run.lit button[aria-current=true]{background:transparent}.tabs .run.lit button[aria-current=true]:focus-visible{position:relative;z-index:2}
@@ -288,7 +289,7 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
 #pages .page:has(.flats)>.note{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:8px 12px 8px 16px;border-radius:var(--r-card);margin-top:8px}.page:has(.flats)>.note>:is(b,p,details){grid-column:1;min-width:0}.page:has(.flats)>.note>b{font-size:16px}.page:has(.flats)>.note>p{margin:4px 0 0;font-size:17px;line-height:1.25}.page:has(.flats)>.note>p:empty{display:none}.page:has(.flats)>.note>.big{grid-column:2;grid-row:1/span 3;width:auto;max-width:172px;margin:0;padding:8px 12px;font-size:14px;line-height:1.2;height:auto;min-height:44px}.page:has(.flats)>.note:not(:has(>.big)){display:block}.note summary{font-size:14px;text-decoration:underline}.note:has(details[open])>details{grid-column:1/-1;grid-row:auto}
 .wants{padding-top:8px}.wants h2{font-size:17px}.chips.wishes{margin-top:8px}.chips[role=group].chips.wishes{flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.chips.wishes .pill{font-size:15px;padding:0 12px}.chips.wishes::after{content:"";flex:none;width:12px}h3.rank{margin:8px 4px 0}h3.rank+.flats{margin-top:0}
 @media(max-width:859px){.page:has(.flats)>.note>p{display:none}.page:has(.flats)>.note>b{grid-row:1/span 3;align-self:center}}
-.keep-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;margin-top:8px;padding:8px 8px 0 16px}.keep-ask>p{grid-area:1/1/auto/-1}.keep-ask>p b{display:block;font-size:14px;line-height:1.2}.keep-ask .row{grid-area:2/2;margin:0;display:flex;gap:var(--s2)}.keep-ask .pill{font-size:14px;padding:0 12px}.keep-ask details{grid-area:2/1}.keep-ask summary{display:inline-flex;cursor:pointer;font-size:14px;color:var(--ink2)}.keep-ask summary::before{content:"What is kept?"}.keep-ask summary::-webkit-details-marker{display:none}.keep-ask details[open]{grid-area:3/1/auto/-1;margin-top:var(--s2);padding-bottom:8px}
+.keep-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;margin-top:0;padding:4px 8px 0 16px}.keep-ask>p{grid-area:1/1/auto/-1}.keep-ask>p b{display:block;font-size:14px;line-height:1.2}.keep-ask .row{grid-area:2/2;margin:0;display:flex;gap:var(--s2)}.keep-ask .pill{font-size:14px;padding:0 12px}.keep-ask details{grid-area:2/1}.keep-ask summary{display:inline-flex;cursor:pointer;font-size:14px;color:var(--ink2)}.keep-ask summary::before{content:"What is kept?"}.keep-ask summary::-webkit-details-marker{display:none}.keep-ask details[open]{grid-area:3/1/auto/-1;margin-top:var(--s2);padding-bottom:8px}
 
 /* judge 3, task A: a label of the assistant's answer is a small heading on its own line */
 .ai-one .ai-label{display:block;margin-top:8px;font-size:15px}
@@ -349,3 +350,53 @@ body.night #sheet:has(#pages .page:not(.l,.r) [data-d=allow]:not([hidden] *)) .p
 :is(.claims, .early) ul { list-style: none; padding: 0; }
 :is(.claims, .early) li { margin: 0 0 8px; overflow-wrap: anywhere; }
 :is(.claims, .early) .src { display: block; }
+/* picture 01: one white card, a row for each claim: a short title, the exact words, the action at the right; the fitting ones in one line */
+.claims:has(li) { background: var(--card); border-radius: var(--r-card); padding: 4px 16px; }
+.claims ul { margin: 0; }
+.claims > .say { font-size: 14px; font-weight: 400; color: var(--ink2); }
+.claims li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; margin: 0; padding: 8px 0 8px 32px; border-bottom: 1px solid var(--line); }
+.claims li > * { grid-column: 1; margin: 0; }
+.claims li > b { text-transform: none; }
+.claims li > .lnk { grid-column: 2; grid-row: 1 / span 3; align-self: center; max-width: 136px; }
+.claims li::before { content: "!" / ""; position: absolute; left: 0; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #fdeecb; color: #7a4b00; font-weight: 700; text-align: center; line-height: 24px; }
+.claims li[data-result=ask]::before { content: "?" / ""; background: var(--fill); color: var(--ink2); }
+.claims li[data-result=fits]::before { content: "\2713" / ""; background: #dcf0e4; color: #157a4a; }
+/* "What the listing says" (BH-355): the action at the right, the fitting lines in one fold */
+#listing-says>ul{margin:0}
+#listing-says li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--s2);align-items:center}
+#listing-says li>*{grid-column:1}
+#listing-says li>:is(.lnk,.ask-this+.lnk){grid-column:2;grid-row:1/3;margin:0}
+.fits summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+/* "Only the owner knows" (BH-326, picture 04): a check for an answered line, an empty ring for an open one */
+.mark{display:inline-block;flex:none;width:20px;height:20px;border-radius:var(--r-pill);vertical-align:middle;margin-right:8px;font-style:normal}
+.mark.ring{border:2px solid var(--ink2);opacity:.6}
+.mark.check{background:rgba(21,122,74,.15);color:var(--ok)}.mark.check::before{content:"\2713";display:block;text-align:center;font-size:14px;font-weight:700;line-height:20px}
+#offered li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:4px}
+#offered li>.src{grid-column:2;margin:4px 0 0}
+#viewing-check li>.tile{display:inline-flex;vertical-align:middle}
+/* a heading with nothing under it is none */
+.page h3:has(+.end){display:none}
+/* picture 04: the open questions are rows, not dashed tiles; a scam flat's red tile keeps its red edge */
+#offered .tile,#viewing-check .tile{min-height:0;background:none;padding:8px 0;width:100%}
+#offered .tile:not(.bad),#viewing-check .tile:not(.bad){border:0}
+#offered .tile .bd,#viewing-check .tile .bd{display:none}
+#offered .tile.bad{padding:8px 12px}
+#owner-knows .count{/* exception: it stands on the title's line */float:right;margin-top:-28px;font-size:14px;color:var(--ink2)}
+#owner-knows .count+*{clear:both}
+#offered li{grid-template-columns:auto minmax(0,1fr) auto}
+#offered li::after{content:"Ask" / "";grid-column:3;grid-row:1 / span 2;color:#7a4b00;font-weight:600;font-size:15px}
+#offered li:has([data-action=offer])::after{content:"Check" / ""}
+body.night #offered li::after{color:#ffb52e}
+/* All flats (views/stand.js, views/all.js): the map, what can go, the one question, and the ready questions above the box. */
+.page>.citymap{margin:8px auto 0;border-radius:var(--r-card)}
+.go-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding:12px 16px;background:#fff;border-radius:var(--r-card)}.go-row .why{font-size:16px;color:var(--ink2)}.go-row .why b{color:var(--ink)}.go-row .label{display:inline-block;margin:0 8px 0 0;padding:4px 12px;border-radius:var(--r-pill);background:#a52a16;color:#fff;font-size:14px;font-weight:600}.go-row:has(.label){flex-wrap:wrap;justify-content:flex-start}
+.house-card{margin-top:8px;padding:12px 16px;background:#fff;border-radius:var(--r-card)}.house-card :is(h4,p){margin:4px 0}
+#decide .two,.asided{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}#decide .two{margin:12px 0}#decide .two .pill{flex:1;min-height:var(--h-field)}
+#pages .page>.float{bottom:40px}
+#pages .page>.chips.asks{position:sticky;bottom:-24px;z-index:1;flex-wrap:nowrap;overflow-x:auto;gap:var(--s2);margin:12px -16px 0;padding:8px 16px;background:#f3f5f8}.asks .pill{flex:none}
+#pages .page:has([data-action="all-send"])>.chips.asks{position:static}/* a card waits: nothing sticks over its button */
+body:not(.night):has(#sky.night) #pages .page>.chips.asks{background:#c6c9da}body.night #pages .page>.chips.asks{background:#111938}
+section#viewing-check ul{list-style:none;padding:0}/* the ring is the mark (picture 04) */
+/* With three flats or fewer the question is one quiet row (D-044). */
+.page:has(.flats):not(:has(.flats>.flat:nth-child(4)))>.note{background:#fff;color:var(--ink)}
+#compare th[lang],.go-row b{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}

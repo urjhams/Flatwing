@@ -109,7 +109,7 @@ test("in the running page the 3D and the floor plan are connected to the buttons
   elements.q.value = "Turmstraße 21, 10559 Berlin";
   await listeners.submit({ preventDefault() {} });
   await until(() => flat("added-1")?.address, "the register answered");
-  await press("panel", "rooms");
+  // Rooms is the open question and goes along to the new flat: a second press would close it (BH-089).
   await until(() => steps.length === 2, "the added flat has its own plan step");
 
   // BH-006: the listed size is typed under the plan step, and the step gets it.

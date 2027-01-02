@@ -40,6 +40,8 @@ const sample = async (page, id = "kreuzberg") => page.sample(id, 700);
 async function askPanel(page) {
   await page.click(inRow("money"));
   await page.click(inRow("rent"));
+  // BH-366: the short rent panel folds what comes after its verdict, the owner's button too
+  await page.run(() => document.querySelectorAll("#pages .pan details:not([open])").forEach((d) => { d.open = true; }));
   await page.click(act("ask", "built"));
 }
 /** A listing without a size and without an address the city knows: no plan yet, and the field for the listed size. */
@@ -110,7 +112,7 @@ const aboveField = (page) => page.run(() => {
 });
 
 /** The button of a question in the row (D-040); the rent check is a row of the Cost panel. */
-const inRow = (id) => `${id === "rent" ? "#pages .pan" : "#pages .qrow"} ${act("panel", id)}`;
+const inRow = (id) => `${id === "rent" ? "#pages .pan" : "#pages .nine"} ${act("panel", id)}`;
 
 /* ---- 1. one gap between the blocks of a panel ---- */
 describe("the field for the listed size does not touch what stands above it", () => {
@@ -311,7 +313,7 @@ describe("there is one drawing of the ×", () => {
     await sample(page);
     await page.click(act("panel", "night"));
     const night = await cross(page, "#pages .pan");
-    await page.click(`#pages .qrow ${act("panel", "rooms")}`);
+    await page.click(`#pages .nine ${act("panel", "rooms")}`);
     const plan = await cross(page, "#pages .pan");
     isCross(plan, "floor plan");
     assert.deepEqual([plan.svg, plan.drawn], [night.svg, night.drawn]);
@@ -359,8 +361,8 @@ describe("Escape closes the open panel and the focus goes back to the button tha
   test("on a wide screen too, and after another tile was pressed it goes to that one", LIMIT, async () => {
     const page = await visit(1280);
     await sample(page);
-    await page.click(`.qrow ${act("panel", "night")}`);
-    await page.click(`.qrow ${act("panel", "food")}`);
+    await page.click(`.nine ${act("panel", "night")}`);
+    await page.click(`.nine ${act("panel", "food")}`);
     await escape(page);
     await closedTo(page, act("panel", "food"));
   });
@@ -368,7 +370,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
   test("after a button inside the panel was pressed", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
-    await page.click(`.qrow ${act("panel", "rooms")}`);
+    await page.click(`.nine ${act("panel", "rooms")}`);
     await page.click(act("street", "top"));
     await escape(page);
     await closedTo(page, act("panel", "rooms"));
@@ -425,11 +427,15 @@ describe("Escape closes the open panel and the focus goes back to the button tha
         const page = await visit(390);
         await sample(page);
         await page.click(act("list"), { scroll: null });
-        await focus(page, "#all");
+        await focus(page, "#q");
         await page.send("Input.insertText", { text: words });
+        // The one box sends words of the visitor's own to the assistant: the chip asks them of all flats (BH-369).
+        const own = words !== "Are pets allowed?";
         if (send === "press") await page.click('[data-action="all"]:not([data-id])');
         else {
-          await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+          if (own) await focus(page, '#pages [data-action="all"]:not([data-id])');
+          // A button takes Enter as a press only with the character it types.
+          await page.send("Input.dispatchKeyEvent", own ? { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" } : { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
           await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
         }
         await page.until(() => Boolean(window.view.find("#asked")));
@@ -583,7 +589,7 @@ describe("Escape keeps what it does today", () => {
     test(`in the question box ${typed ? "with words in it" : "while it is empty"}: the panel stays, and so do the words`, LIMIT, async () => {
       const page = await visit(390);
       await sample(page);
-      await page.click(`.qrow ${act("panel", "money")}`);
+      await page.click(`.nine ${act("panel", "money")}`);
       await focus(page, "#q");
       await page.run((typed) => { document.querySelector("#q").value = typed; }, typed);
       await escape(page);
@@ -658,7 +664,7 @@ describe("Escape keeps what it does today", () => {
     test(`in the form that adds a flat${typed ? ", with words in its field" : ""}: the form closes, the panel behind it stays and the focus is on the plus`, LIMIT, async () => {
       const page = await visit(390);
       await sample(page);
-      await page.click(`.qrow ${act("panel", "money")}`);
+      await page.click(`.nine ${act("panel", "money")}`);
       await page.click(act("add-flat"), { scroll: null });
       await focus(page, "#add-text");
       if (typed) await page.send("Input.insertText", { text: typed });
@@ -673,8 +679,7 @@ describe("Escape keeps what it does today", () => {
   test("with no panel open: the page and the focus stay", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
-    await page.click("#pages .pan header .x"); // a flat opens on Cost (D-040): closed, for no panel
-    const tile = `.qrow ${act("panel", "night")}`;
+    const tile = `.nine ${act("panel", "night")}`;
     await focus(page, tile);
     const before = await page.run(() => document.querySelector("#pages").innerHTML);
     await escape(page);

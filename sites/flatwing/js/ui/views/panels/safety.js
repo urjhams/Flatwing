@@ -1,7 +1,8 @@
 // The safety panel: the police's figures for the area against Berlin's.
-import { BERLIN } from "../../../flats.js";
+import { BERLIN_ALL } from "../../../flats.js";
+import { cityOf } from "../city.js";
 import { esc } from "../html.js";
-import { line, missing, src } from "./common.js";
+import { line, missing, more, src } from "./common.js";
 
 // The safety panel by situation: [name, the police table's group, the sample's key in flats.js].
 const ROBBERY = "Straßenraub, Handtaschen-raub";
@@ -51,10 +52,22 @@ export function safety({ area, berlin } = {}) {
   const name = area.value.name ? ` ${esc(area.value.name)}` : "";
   // Berlin's figures come from the same table as a rule; where they do not, their own source is said.
   const beside = berlin?.value && src(berlin) !== src(area) ? line(`Berlin's figures: ${src(berlin)}`) : "";
+  const times = timesOf({ crime: { area, berlin } });
+  const SAYS = { "Above average": "More reported crime than average", "Below average": "Less reported crime than average", "About average": "Reported crime is about average" };
+  const bar = (what, group, theirs = all[group]) => (known(mine[group], theirs) ? `<div class="b"><span>${what}</span>${meter(mine[group], theirs).replace('class="m ', 'class="gauge ')}</div>` : "");
+  const bars = [bar("All, close to home", "Kieztaten", all.Kieztaten ?? BERLIN_ALL), bar("Break-ins", BREAK_INS), bar("Bike theft", "Fahrraddiebstahl")].join("");
+  const short = (times ? line(`<b>${SAYS[times.word]}</b>`) : "") + `<div class="saf">${bars}</div>` + line("The mark is Berlin. Areas with many visitors look worse.");
   // The source stands above the rows: seven of them are longer than a phone's screen.
-  return (meaning ? line(`<b>${meaning}</b>`) : "") + line(src(area)) + beside + `<div class="saf">${rows}</div>` + ten + line(`The dark mark on each bar is Berlin. Cases per 100,000 residents in the police area${name}. Areas with many visitors look worse, because the count is per resident.`);
+  return short + more((meaning ? line(`<b>${meaning}</b>`) : "") + line(src(area)) + beside + `<div class="saf">${rows}</div>` + ten + line(`The dark mark on each bar is Berlin. Cases per 100,000 residents in the police area${name}. Areas with many visitors look worse, because the count is per resident.`));
 }
 
-export const robberies = (city) => latest(city.crime?.area)?.[ROBBERY];
-/** How often a street robbery happens here against all of Berlin. */
-export const againstBerlin = (city) => `${(robberies(city) / (latest(city.crime.berlin)?.[ROBBERY] ?? BERLIN.street_robbery)).toFixed(1)}×`;
+/** The figure of D-038 (BH-352): the area's Kieztaten per 100,000 residents against Berlin's, as { times, text, word }, or null. */
+export function timesOf(city) {
+  const mine = latest(city.crime?.area)?.Kieztaten;
+  if (mine == null) return null;
+  const times = mine / (latest(city.crime.berlin)?.Kieztaten ?? BERLIN_ALL);
+  const word = times < 0.75 ? "Below average" : times > 1.25 ? "Above average" : "About average";
+  // Two decimals close to Berlin's rate, so that an area shows how close it is.
+  return { times, text: `${times.toFixed(times >= 0.9 && times <= 1.1 ? 2 : 1)}×`, word };
+}
+export const safetyOf = (flat) => timesOf(cityOf(flat));

@@ -61,7 +61,7 @@ test("a count of flats or members in a listing without street and postcode does 
     assert.equal(elsewhere(count), null, count);
     const state = addText(createState(), ["Schöne Wohnung", "Wir vermieten", count, "Kaltmiete: 700 €", "Wohnfläche: 60 m²", "Zimmer: 2"].join("\n"));
     assert.ok(state.flats[3], count);
-    assert.doesNotMatch(state.notice ?? "", /Berlin only/, count);
+    assert.doesNotMatch(state.notice ?? "", /only know Berlin|Berlin only/, count);
   }
 });
 
@@ -114,7 +114,7 @@ test("a trailing Berlin, district of it or Germany after street and number is re
 test("another city after street and number is still refused, also with the country behind it", () => {
   for (const typed of ["Turmstr. 21, Hamburg", "Turmstr. 21, Hamburg, Germany", "Turmstr. 21, München, Deutschland"]) {
     const state = addText(createState(), typed);
-    assert.match(state.notice ?? "", /Berlin only/, typed);
+    assert.match(state.notice ?? "", /only know Berlin|Berlin only/, typed);
     assert.equal(state.flats.length, 3, typed);
   }
 });

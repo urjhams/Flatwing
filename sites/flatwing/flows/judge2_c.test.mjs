@@ -22,7 +22,7 @@ test("All flats: one line, the wishes in one row, then the ranking under its hea
   before(html, 'class="chips wishes"', ">Your ranking</h3>");
   before(html, ">Your ranking</h3>", 'class="flat"');
   before(html, 'class="flats"', "Go and see it");
-  before(html, 'class="flats"', "One question for all flats");
+  before(html, 'class="flats"', "Ask all flats");
   // D-017: the flat with a hard sign is not first, and its warning is in its row.
   const rows = [...html.matchAll(/<button class="flat[^"]*"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => words(m[1]));
   assert.equal(rows.length, 3);

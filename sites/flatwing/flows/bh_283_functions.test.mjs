@@ -294,7 +294,7 @@ test("BH-287 step 1 shows its sentence and what the owner said, and a no stands 
   await page.press("open", "kreuzberg");
   page.byId("reply").value = "Nein, die Wohnungsgeberbestätigung unterschreibe ich nicht.";
   await page.press("read");
-  await page.click("confirm");
+  await page.press("heard", "yes");
   for (const part of ["will not sign the Wohnungsgeberbestätigung", "from the owner's reply", day(new Date().toISOString().slice(0, 10))]) {
     assert.ok(headline(page.byId("pages").innerHTML).includes(part), part);
   }

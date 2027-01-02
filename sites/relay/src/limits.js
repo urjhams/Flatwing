@@ -20,6 +20,10 @@ export const OUTPUT_RATE = 27273;
 // measured prompt without a picture was 89 tokens in all (spike/model/NOTES.md, "Binding and measured results").
 export const TEMPLATE_TOKENS = 500;
 export const EVERYBODY = 'everybody'; // the key of the day's row for the whole relay; an address hash is 64 hex digits
+// ponytail: Otari's day is one more row of hits, with millionths of a dollar in the column "neurons" and its calls
+// in n, so the database needs no change. Give it a column of its own if anything ever sums that column over rows.
+export const OTARI = 'otari';
+export const OTARI_DAY_USD = 0.1; // the default of the setting OTARI_DAY_USD
 
 const price = (input, output) => (input * INPUT_RATE + output * OUTPUT_RATE) / 1e6;
 const neurons = (input, output) => Math.ceil(price(input, output));
@@ -110,4 +114,18 @@ export async function giveBack(db, { day, who }, reserved) {
 export async function settle(db, { day, who }, reserved, used) {
   await db.prepare('UPDATE hits SET neurons = neurons + ? WHERE day = ? AND who IN (?, ?)')
     .bind(used - reserved, day, who, EVERYBODY).run();
+}
+
+// Otari's day in millionths of a dollar. Reserves the worst case of one call; false when it does not fit under
+// the limit, and then nothing is reserved. Checked and added in one statement, as above.
+export async function reserveDollars(db, day, worst, limit) {
+  await db.prepare('INSERT OR IGNORE INTO hits (day, who, n, neurons) VALUES (?, ?, 0, 0)').bind(day, OTARI).run();
+  const counted = await db.prepare('UPDATE hits SET n = n + 1, neurons = neurons + ? WHERE day = ? AND who = ? AND neurons + ? <= ? RETURNING n')
+    .bind(worst, day, OTARI, worst, limit).first('n');
+  return counted !== null;
+}
+
+// Puts what an Otari call really cost in the place of its reservation.
+export async function settleDollars(db, day, reserved, used) {
+  await db.prepare('UPDATE hits SET neurons = neurons + ? WHERE day = ? AND who = ?').bind(used - reserved, day, OTARI).run();
 }

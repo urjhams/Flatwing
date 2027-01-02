@@ -1,0 +1,14 @@
+{
+ "id": "private-1",
+ "kind": "private",
+ "note": "one warm price, no cold rent, old rent",
+ "text": "Hallo zusammen, ich suche ab dem 01.02.2027 eine Nachmieterin!\nDie Wohnung ist in der Simon-Dach-Straße 14, 10245 Berlin, Hinterhaus, 1. Stock.\n2 Zimmer, ca. 52 qm.\nIch zahle 890 € warm. Beim Einzug 2019 waren es noch 760 €.",
+ "expected": {
+  "warm": 890,
+  "size": 52,
+  "rooms": 2,
+  "floor": 1,
+  "ready": "2027-02-01",
+  "address": "Simon-Dach-Straße 14, 10245 Berlin"
+ }
+}

@@ -2,7 +2,7 @@
 import { floorOf } from "../../store.js";
 import { wallNames } from "../../noise.js";
 import { esc } from "../html.js";
-import { line, ownSide, src, wallSide, yours } from "./common.js";
+import { line, more, ownSide, src, wallSide, yours } from "./common.js";
 
 /** Hours of sun as one figure, or as a range where the floor is not known or the walls of a side differ (D-021). */
 export const hours = (range) => (!range ? "" : range.low === range.high ? `${range.low} h` : `${range.low} to ${range.high} h`);
@@ -34,7 +34,7 @@ export function sunPanel(flat, figure) {
     : floor !== null ? `The city's register counts no floor ${esc(floor)} in this house, so this is the range from the lowest to the highest floor.`
     : "From the lowest to the highest floor, until you say which one is yours.";
   return `${flat.sample ? "" : floorChoice(flat)}<table class="hours"><thead><tr><td></td>${head}</tr></thead><tbody>${rows}</tbody></table>`
-    + line(src(figure)) + line(about) + line("Trees, balconies and roof shapes are not counted.");
+    + line("Hours of direct sun by wall.") + more(line(src(figure)) + line(about) + line("Trees, balconies and roof shapes are not counted."));
 }
 
 /** Whose sun the tile shows. Where the panel names the walls by compass, so does the tile (D-019). */

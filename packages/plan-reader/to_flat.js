@@ -1,6 +1,6 @@
 import { readPlan, openings, rooms } from "./read_plan.js";
 import { SECONDS, darkWalls, degrained, plain, resized } from "./sheet/find_flat.js";
-import { isPlan, isShaded } from "./ui/plan_math.js";
+import { isPlan, isShaded, joined } from "./ui/plan_math.js";
 /**
  * From a picture to a flat in metres. x runs right, y runs down, both from the middle of the drawing. A flat that comes out as
  * one room is read once more for very thin inner walls, and that reading stands where it finds more than one. Where a
@@ -14,11 +14,12 @@ export function toFlat(image, size, names = [], door) {
 
 /** The flat that the dark grey lines of a coloured picture give, read twice, or null. */
 function greyWalls(image, size, names, door) {
-  const walls = darkWalls(image), dark = walls && !isShaded(image) ? agreedFlat(walls, size, names, door) : null;
+  const walls = darkWalls(image), read = walls && !isShaded(image, true) ? agreedFlat(walls, size, names, door) : null;
+  const dark = read && joined(read, walls); // on the walls alone: the grain of a wood floor looks like ink between two crumbs
   // every room of a flat has a way in, window frames in a photo have none
   if (!dark || !isPlan(dark) || dark.open.length < Math.max(1, dark.rooms.length - 1)) return null;
   const f = walls.width / image.width, { ppm, cx, cy } = dark.px;
-  return { ...dark, px: { ppm: ppm / f, cx: cx / f, cy: cy / f, w: image.width, h: image.height } };
+  return { ...dark, dark: true, px: { ppm: ppm / f, cx: cx / f, cy: cy / f, w: image.width, h: image.height } };
 }
 
 function closer(image, size, names, door) {
@@ -69,7 +70,8 @@ function reading(image, size, names, door, fine) {
  */
 export function toFlatTwice(picture, size, names = [], door) {
   const flat = twice(picture, size, names, door);
-  return flat && isPlan(flat) ? flat : greyWalls(picture, size, names, door) ?? flat;
+  // uneven to the eye can be the grain of a floor, which also cuts rooms in two: the grey walls then say it better
+  return flat && isPlan(flat) && !isShaded(picture) ? flat : greyWalls(picture, size, names, door) ?? flat;
 }
 
 function twice(picture, size, names, door) {

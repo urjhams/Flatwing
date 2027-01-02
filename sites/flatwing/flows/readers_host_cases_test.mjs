@@ -135,3 +135,37 @@ test("in Chrome, with the real headers, a scanned PDF page is still decoded, wit
   assert.deepEqual(read, { no: null, page: null, white: true });
   assert.ok(page.asked.includes("/js/vendor/pdf/wasm/jbig2_nowasm_fallback.js"), "decoded by the script our site serves");
 });
+
+// An invented listing at a public Berlin street, as a one page PDF (WinAnsi, so that "ä" is one byte).
+const LISTING_LINES = ["2-Zimmer-Wohnung", "Karl-Marx-Allee 90", "10243 Berlin", "Kaltmiete: 900 \\200", "Warmmiete: 1100 \\200", "Wohnfl\\344che: 61 m2"];
+function pdfListing() {
+  const stream = `BT /F1 14 Tf 60 760 Td ${LISTING_LINES.map((line) => `(${line}) Tj 0 -24 Td`).join(" ")} ET`;
+  const objects = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>", `<</Length ${stream.length}>>stream\n${stream}\nendstream`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"];
+  let text = "%PDF-1.4\n";
+  const at = objects.map((object, i) => { const here = text.length; text += `${i + 1} 0 obj\n${object}\nendobj\n`; return here; });
+  return text + `xref\n0 6\n0000000000 65535 f \n${at.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${text.length}\n%%EOF\n`;
+}
+
+// BH-258: "the facts show" means the flat page, not the row.
+test("BH-258 a read PDF's rent, size and rooms stand on the flat page after Search and See this flat", LIMIT, async (t) => {
+  const page = await browser(t);
+  if (!page) return;
+  const shown = await page.call(`async () => {
+    // Nothing leaves the machine: the register and every other site get a stand-in answer.
+    const real = window.fetch, house = { geometry: { type: "Point", coordinates: [392000, 5819000] }, properties: { adressid: "a1", str_name: "Karl-Marx-Allee", hnr: 90, plz: "10243", ort_name: "Friedrichshain", plr_nr: "02100101" } };
+    window.fetch = (url, options) => (new URL(url, location.href).origin === location.origin ? real(url, options) : Promise.resolve(Response.json(String(url).includes("gdi.berlin.de") ? { features: [house] } : {})));
+    const wait = async (what) => { for (let i = 0; i < 600; i++) { const found = what(); if (found) return found; await new Promise((done) => setTimeout(done, 100)); } throw new Error("not there: " + what + " in " + document.body.innerText.slice(0, 400)); };
+    const files = new DataTransfer();
+    files.items.add(new File([new TextEncoder().encode(${JSON.stringify(pdfListing())})], "listing.pdf", { type: "application/pdf" }));
+    const box = document.querySelector("#files");
+    box.files = files.files;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => /Address found/.test(document.querySelector("#land .row")?.innerText ?? ""));
+    document.querySelector("#q").closest("form").requestSubmit();
+    (await wait(() => document.querySelector('[data-action="see-flat"]'))).click();
+    await wait(() => document.querySelector("#pages .nine"));
+    await new Promise((done) => setTimeout(done, 1000));
+    return document.querySelector("#pages .page").innerText;
+  }`);
+  for (const fact of [/1,100 €/, /61 m²/, /2 rooms/]) assert.match(shown, fact);
+});

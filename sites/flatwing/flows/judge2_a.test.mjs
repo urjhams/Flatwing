@@ -64,7 +64,7 @@ test("a listing without an address says so at the top and takes one in a field",
     assert.ok(page.indexOf('id="place"') < page.indexOf("What the city knows"), listing);
     assert.equal(own(placeAt(state, flat.id, "Frankfurter Allee 172")).query, "Frankfurter Allee 172");
     assert.equal(placeAt(state, flat.id, "somewhere nice").notice, NOT_AN_ADDRESS);
-    assert.match(placeAt(state, flat.id, "Marienplatz 1, 80331 München").notice, /Berlin only/);
+    assert.match(placeAt(state, flat.id, "Marienplatz 1, 80331 München").notice, /only know Berlin|Berlin only/);
   }
   assert.ok(!flatView(add(`Adresse: Oranienstraße 25, 10999 Berlin\n${COSTS}`)).includes('id="place"'));
 });

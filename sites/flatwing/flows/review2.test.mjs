@@ -316,7 +316,7 @@ test("on an added address the page says that the rent is not compared", async (t
 
 const ask = async (page, typed) => {
   await page.click("list");
-  page.get("all").value = typed;
+  page.get("q").value = typed;
   await page.click("all");
   return page.shown();
 };

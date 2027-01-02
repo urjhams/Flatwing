@@ -142,7 +142,6 @@ for (const question of ["Can I bring my cat?", "can i bring my cat", "Darf ich m
     await page.click("open", "marzahn");
     await page.type(question);
     assert.ok(page.shown().includes(PETS), page.shown());
-    assert.equal(page.get("all").value, question);
     assert.equal(page.get("q").value, "", "the box is free again");
     assert.equal(page.sent.length, 0, "nothing leaves before Send it");
   });
@@ -153,9 +152,9 @@ waiting("a question nobody offers stands to check at the viewing, as typed (BH-0
   const page = await visit(t);
   // Since the free assistant, such a question typed in the page's box goes there: by message it is asked on All flats.
   await page.click("list");
-  page.get("all").value = "Is there a lift?";
+  page.get("q").value = "Is there a lift?";
   await page.click("all");
-  assert.match(page.shown(), /One question for all flats/);
+  assert.match(page.shown(), /Ask all flats/);
   await page.click("open", "marzahn");
   atViewing(page.html(), /Is there a lift\?/);
 });
@@ -173,7 +172,7 @@ test("an address that ends in a question mark is still an address, and other wor
   await page.type("Turmstraße 5, 10559 Berlin?");
   assert.match(page.html(), /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 5<\/span><\/button>/);
   await page.type("nice sunny home");
-  assert.doesNotMatch(page.shown(), /One question for all flats/);
+  assert.doesNotMatch(page.shown(), /Ask all flats/);
   // changed by the plan of 2026-12-25, part A: two words or more go to the assistant, after the line that says so
   assert.match(page.get("free-ask").innerHTML, /free AI model/);
 });

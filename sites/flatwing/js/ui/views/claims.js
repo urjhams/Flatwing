@@ -3,17 +3,21 @@ import { resultWords } from "../../tasks/claim_words.js";
 import { clearable, clearUpQuestion } from "../clear_up.js";
 import { asksOwner } from "../owner_line.js";
 import { day, esc } from "./html.js";
+import { hardSign } from "../store.js";
+import { cityOf, rentOf } from "../../rent_agent.js";
 
-
-function item(flat, claim, evidenceFor) {
+function item(flat, claim, evidenceFor, marks, praise) {
   const { quote, kind, place, result, source, date } = claim;
-  const said = [resultWords(claim), source, date && day(date)].filter(Boolean).map(esc).join(", ");
+  const result_ = resultWords(claim), title = result_ ? `<b>${esc(kind.charAt(0).toUpperCase() + kind.slice(1))}: ${esc(result_)}</b>` : "";
+  const said = [source, date && day(date)].filter(Boolean).map(esc).join(", ");
   // No green sign at a rent: it says where the rent stands and praises nothing.
-  const tone = result === "fits" && kind !== "rent" ? ' data-tone="good"' : "";
+  const tone = praise && result === "fits" && kind !== "rent" ? ' data-tone="good"' : "";
   const done = flat.cleared?.[quote];
   const can = clearable(claim) && flat.company?.knows !== false;
   const ask = can && asksOwner(flat) && !done?.by ? `<button class="lnk" data-action="clear-up" data-id="${flat.id}" data-quote="${esc(quote)}">Clear this up</button>` : can && !asksOwner(flat) ? itself(claim, evidenceFor) : "";
-  return `<li data-place="${esc(place)}"${tone}><q>${esc(quote)}</q>${said ? `<span class="src">${said}</span>` : ""}${ask}${cleared(claim, done)}</li>`;
+  // "Is this rent normal?" (BH-315) is the rent claim's own action.
+  const rent = kind === "rent" && !rentOf(flat).missing?.includes("cold rent") ? `<button class="lnk" data-action="rent-normal">Is this rent normal?</button>${marks}` : "";
+  return `<li data-result="${esc(result)}" data-place="${esc(place)}"${tone}>${title}<q>${esc(quote)}</q>${said ? `<span class="src">${said}</span>` : ""}${ask}${rent}${cleared(flat, claim, done)}</li>`;
 }
 
 /** Where nobody can be asked, what the data says and the question itself (BH-321). */
@@ -22,15 +26,28 @@ function itself(claim, evidenceFor) {
   return found ? `<p class="src">${esc(found.data)}</p><p class="ask-this">${esc(clearUpQuestion(found))}</p>` : "";
 }
 
+/** One small house for each of the city's count; green: the class of years that holds the year the data fits (BH-360). */
+function houses(flat, { kind, quote }, done) {
+  const ages = cityOf(flat)?.ages, counts = ages?.value?.counts;
+  if (kind !== "year built" || !counts?.length) return "";
+  const words = done.fits === "the owner" ? done.statement : done.fits === "the listing" ? quote : "";
+  const year = Number(/\b(1[6-9]\d\d|20\d\d)\b/.exec(words)?.[1]);
+  const fits = ({ from, to }) => year >= (from ?? -Infinity) && year <= (to ?? Infinity);
+  const all = counts.reduce((sum, one) => sum + one.houses, 0), green = counts.filter(fits).reduce((sum, one) => sum + one.houses, 0);
+  const row = counts.map((one) => `<i class="house${fits(one) ? " fits" : ""}"></i>`.repeat(one.houses)).join("");
+  return `<div class="houses" aria-hidden="true">${row}</div><p class="src">${green} of the ${all} houses in this block fit: ${esc(ages.source.replace(/,?\s*https?:\/\/[^\s,]+/g, ""))}, ${day(ages.date)}.</p>`;
+}
+
 const FITS = { "the listing": "The data fits the listing.", "the owner": "The data fits the owner.", neither: "The data fits neither.", "not known": "The data does not say which one is right." };
 
 /** What came of "Clear this up": nothing sent, an owner who does not know the flat, or both statements side by side. */
-function cleared({ quote, source, date }, done) {
+function cleared(flat, claim, done) {
+  const { quote, source, date } = claim;
   if (!done) return "";
   if (done.sentence) return `<p class="say" role="status">${esc(done.sentence)}</p>`;
   if (done.known === false) return `<p class="say" role="status">${esc(done.by.split(" ")[0])} does not know this flat</p>`;
-  const said = (words, by, when) => `<p><q>${esc(words)}</q><span class="src">${[by, when && day(when)].filter(Boolean).map(esc).join(", ")}</span></p>`;
-  return `<section data-statements>${said(quote, source, date)}${said(done.statement, done.by, done.as_of)}<p class="fits">${FITS[done.fits] ?? FITS["not known"]}</p></section>`;
+  const said = (words, by, when, fits) => `<p${fits ? ' class="fit-one"' : ""}><q>${esc(words)}</q><span class="src">${[by, when && day(when)].filter(Boolean).map(esc).join(", ")}</span></p>`;
+  return `<section data-statements>${said(quote, source, date, done.fits === "the listing")}${said(done.statement, done.by, done.as_of, done.fits === "the owner")}<p class="fits">${FITS[done.fits] ?? FITS["not known"]}</p>${houses(flat, claim, done)}</section>`;
 }
 
 /** "2 things to ask about." for the claims that differ from something that is no wish, else null: no headline praises such a flat (BH-281). */
@@ -47,9 +64,17 @@ export function earlyView(flat) {
   return `<div class="early"><h3>Too early to ask</h3><ul>${lines.map(line).join("")}</ul><p class="src">${esc(note)}</p></div>`;
 }
 
-export function claimsView(flat, evidenceFor) {
+/** "What the listing says" (BH-355): the claims to look at first, the ones that fit folded into one line. */
+export function claimsView(flat, evidenceFor, marks = "") {
   const claims = flat?.claims ?? [];
   const why = flat?.claimsWhy ? `<p class="say" role="status">${esc(flat.claimsWhy)}</p>` : "";
   if (!claims.length && !why) return "";
-  return `<div class="claims">${why}${claims.length ? `<h3>What the listing says</h3><ul>${claims.map((claim) => item(flat, claim, evidenceFor)).join("")}</ul>` : ""}</div>`;
+  const praise = !hardSign(flat) && !flat.early?.noPraise;
+  const list = (some) => (some.length ? `<ul>${some.map((claim) => item(flat, claim, evidenceFor, marks, praise)).join("")}</ul>` : "");
+  const fit = claims.filter((c) => c.result === "fits");
+  const look = claims.filter((c) => c.result !== "fits").sort((a, b) => (b.result === "differs") - (a.result === "differs"));
+  const line = !look.length ? `${fit.length} ${fit.length === 1 ? "line of the listing fits" : "lines of the listing fit"}`
+    : `${fit.length} more ${fit.length === 1 ? "line fits" : "lines fit"}`;
+  const fold = fit.length ? `<details class="fits"><summary>${line}</summary>${list(fit)}</details>` : "";
+  return `<section id="listing-says" class="claims">${why}${claims.length ? `<h3>What the listing says</h3>${list(look)}${fold}` : ""}</section>`;
 }

@@ -127,7 +127,8 @@ const NEW_HOUSES = () => [
 
 test("part F 3: for a house of 2014 or later the rent never leads the headline", () => {
   for (const [about, state] of NEW_HOUSES()) assert.doesNotMatch(headline(state), /€|above|official range/i, about);
-  assert.match(headline(at("Baujahr: 2013", NONE)), /above the official range/, "a house of 2013: as today");
+  // BH-354: the sentence stands in the lines under the headline.
+  assert.match(words(/<div class="lead">([^]*?)<\/div>/.exec(flatView(at("Baujahr: 2013", NONE)))[1]), /above the official range/, "a house of 2013: as today");
 });
 
 test("part F 3: the panel says first that the rent cap probably does not apply, and shows no table of the 10 percent rule", () => {

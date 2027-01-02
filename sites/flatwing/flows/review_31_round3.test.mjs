@@ -183,7 +183,7 @@ test("the reader's answer reaches a reply that waits beside a newer one", LIMIT,
   await hear(page, "kreuzberg", "side", "Hofseite, sehr ruhig", { ask: false });
   answer();
   await done;
-  assert.match(view(page.get(), "marzahn", "pets"), /cat yes, dogs no\. Right\?/);
+  assert.match(view(page.get(), "marzahn", "pets"), /I read this\. Right\?[\s\S]*cat yes, dogs no/);
 });
 
 // 5b

@@ -70,7 +70,8 @@ test("in the plan step, good corners give areas and no sentence", async () => {
   const s = await step("3-balcony-screen");
   await s.read();
   assert.deepEqual(s.shown(), []);
-  assert.match(s.text(), /4 rooms, \d+\.\d m²/);
+  // Every drawn space is counted, bath and kitchen too, so the word is "spaces": "rooms" is the German count (BH-333).
+  assert.match(s.text(), /4 spaces, \d+\.\d m²/);
 });
 
 // BH-044

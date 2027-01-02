@@ -1,0 +1,579 @@
+{
+ "id": "print-2",
+ "kind": "print",
+ "note": "house number with a letter, heating inside the charges, garage price, two sizes",
+ "expected": {
+  "rent": 1380,
+  "service": 285,
+  "warm": 1665,
+  "size": 81.5,
+  "rooms": 3,
+  "floor": 4,
+  "floors": 4,
+  "year": 1930,
+  "address": "Boxhagener Straße 26A, 10245 Berlin"
+ },
+ "pages": [
+  {
+   "width": 1800,
+   "height": 7400,
+   "text": true,
+   "words": [
+    [
+     "Impressum",
+     280,
+     7274,
+     364,
+     7292
+    ],
+    [
+     "Datenschutz",
+     480,
+     7274,
+     583,
+     7292
+    ],
+    [
+     "AGB",
+     680,
+     7274,
+     708,
+     7292
+    ],
+    [
+     "Kontakt",
+     880,
+     7274,
+     946,
+     7292
+    ],
+    [
+     "Suchen",
+     280,
+     55,
+     342,
+     75
+    ],
+    [
+     "Merkzettel",
+     470,
+     55,
+     574,
+     75
+    ],
+    [
+     "Nachrichten",
+     660,
+     55,
+     774,
+     75
+    ],
+    [
+     "Anbieten",
+     850,
+     55,
+     933,
+     75
+    ],
+    [
+     "angemeldet als Jonas Muster",
+     1300,
+     55,
+     1581,
+     75
+    ],
+    [
+     "Beschreibung",
+     280,
+     3048,
+     455,
+     3076
+    ],
+    [
+     "Ein Stellplatz im Hof kann für 95 € im Monat dazu gemietet werden.",
+     280,
+     3100,
+     966,
+     3120
+    ],
+    [
+     "Zur Wohnung gehört ein Keller.",
+     280,
+     3134,
+     592,
+     3154
+    ],
+    [
+     "Lage",
+     280,
+     3320,
+     338,
+     3348
+    ],
+    [
+     "Boxhagener Straße 26A, Friedrichshain, 10245 Berlin",
+     280,
+     3357,
+     810,
+     3377
+    ],
+    [
+     "3 Zimmer nahe Boxhagener Platz",
+     280,
+     700,
+     904,
+     740
+    ],
+    [
+     "Boxhagener Straße 26A, Friedrichshain, 10245 Berlin",
+     280,
+     780,
+     916,
+     804
+    ],
+    [
+     "Karte",
+     1100,
+     780,
+     1162,
+     804
+    ],
+    [
+     "1.380 €",
+     280,
+     850,
+     426,
+     890
+    ],
+    [
+     "Kaltmiete",
+     280,
+     906,
+     364,
+     924
+    ],
+    [
+     "3",
+     620,
+     850,
+     641,
+     890
+    ],
+    [
+     "Zi.",
+     620,
+     906,
+     648,
+     924
+    ],
+    [
+     "81,5 m²",
+     960,
+     850,
+     1106,
+     890
+    ],
+    [
+     "Wohnfläche",
+     960,
+     906,
+     1054,
+     924
+    ],
+    [
+     "1.665 €",
+     1300,
+     850,
+     1446,
+     890
+    ],
+    [
+     "Warmmiete",
+     1300,
+     906,
+     1384,
+     924
+    ],
+    [
+     "16,93 €/m²",
+     376,
+     906,
+     470,
+     924
+    ],
+    [
+     "Kaltmiete:",
+     280,
+     1968,
+     384,
+     1988
+    ],
+    [
+     "1.380 €",
+     470,
+     1968,
+     543,
+     1988
+    ],
+    [
+     "Nebenkosten:",
+     280,
+     1999,
+     405,
+     2019
+    ],
+    [
+     "+ 285 €",
+     470,
+     1999,
+     543,
+     2019
+    ],
+    [
+     "Heizkosten:",
+     280,
+     2030,
+     394,
+     2050
+    ],
+    [
+     "in Nebenkosten enthalten",
+     470,
+     2030,
+     720,
+     2050
+    ],
+    [
+     "Gesamtmiete:",
+     280,
+     2060,
+     405,
+     2080
+    ],
+    [
+     "1.665 €",
+     470,
+     2060,
+     543,
+     2080
+    ],
+    [
+     "Garage/Stellplatz-Miete:",
+     280,
+     2091,
+     530,
+     2111
+    ],
+    [
+     "95 €",
+     470,
+     2091,
+     512,
+     2111
+    ],
+    [
+     "Kaution o. Genossenschaftsanteile:",
+     659,
+     1968,
+     1013,
+     1988
+    ],
+    [
+     "4.140 €",
+     1040,
+     1968,
+     1113,
+     1988
+    ],
+    [
+     "Kosten",
+     280,
+     1926,
+     367,
+     1954
+    ],
+    [
+     "Weitere Einheiten",
+     280,
+     5094,
+     563,
+     5126
+    ],
+    [
+     "4-Zimmer-Wohnung im 1. OG",
+     280,
+     5170,
+     566,
+     5192
+    ],
+    [
+     "Reichenberger Straße 80, 10999 Berlin",
+     280,
+     5206,
+     665,
+     5226
+    ],
+    [
+     "Kaltmiete:",
+     280,
+     5246,
+     384,
+     5266
+    ],
+    [
+     "1.650 €",
+     500,
+     5246,
+     573,
+     5266
+    ],
+    [
+     "Wohnfläche:",
+     280,
+     5278,
+     394,
+     5298
+    ],
+    [
+     "104 m²",
+     500,
+     5278,
+     562,
+     5298
+    ],
+    [
+     "Zimmer:",
+     280,
+     5310,
+     353,
+     5330
+    ],
+    [
+     "4",
+     500,
+     5310,
+     510,
+     5330
+    ],
+    [
+     "Typ:",
+     280,
+     1053,
+     322,
+     1073
+    ],
+    [
+     "Etagenwohnung",
+     520,
+     1053,
+     655,
+     1073
+    ],
+    [
+     "Etage:",
+     280,
+     1084,
+     342,
+     1104
+    ],
+    [
+     "4 von 4",
+     520,
+     1084,
+     593,
+     1104
+    ],
+    [
+     "Wohnfläche ca.:",
+     280,
+     1115,
+     436,
+     1135
+    ],
+    [
+     "81,5 m²",
+     520,
+     1115,
+     593,
+     1135
+    ],
+    [
+     "Nutzfläche ca.:",
+     280,
+     1146,
+     436,
+     1166
+    ],
+    [
+     "7 m²",
+     520,
+     1146,
+     562,
+     1166
+    ],
+    [
+     "Zimmer:",
+     280,
+     1177,
+     353,
+     1197
+    ],
+    [
+     "3",
+     520,
+     1177,
+     530,
+     1197
+    ],
+    [
+     "Baujahr:",
+     280,
+     2659,
+     363,
+     2679
+    ],
+    [
+     "1930",
+     520,
+     2659,
+     562,
+     2679
+    ],
+    [
+     "Ist die Kaltmiete verhandelbar?",
+     280,
+     1232,
+     570,
+     1250
+    ],
+    [
+     "Bonitätsauskunft",
+     280,
+     1310,
+     480,
+     1334
+    ],
+    [
+     "Bonitätscheck starten",
+     280,
+     1390,
+     498,
+     1410
+    ],
+    [
+     "Internetgeschwindigkeit",
+     280,
+     1650,
+     567,
+     1674
+    ],
+    [
+     "Bis zu 1.000 Mbit/s an dieser Adresse",
+     280,
+     1690,
+     626,
+     1708
+    ],
+    [
+     "Dieses Angebot wurde 187 mal angesehen",
+     280,
+     1780,
+     636,
+     1798
+    ],
+    [
+     "Wie hoch ist die Kaution?",
+     280,
+     2955,
+     514,
+     2973
+    ],
+    [
+     "Beispiel Hausverwaltung GmbH",
+     959,
+     5700,
+     1250,
+     5720
+    ],
+    [
+     "Kantstraße 44, 10625 Berlin",
+     959,
+     5734,
+     1240,
+     5754
+    ],
+    [
+     "Telefon 030 0000000",
+     959,
+     5768,
+     1157,
+     5788
+    ],
+    [
+     "Weiteres vom Anbietenden",
+     280,
+     6017,
+     679,
+     6049
+    ],
+    [
+     "3-Zimmer-Wohnung mit Garten",
+     280,
+     6090,
+     589,
+     6112
+    ],
+    [
+     "Lindenstraße 7, 10969 Berlin",
+     280,
+     6126,
+     571,
+     6146
+    ],
+    [
+     "Kaltmiete:",
+     280,
+     6166,
+     384,
+     6186
+    ],
+    [
+     "1.780 €",
+     500,
+     6166,
+     573,
+     6186
+    ],
+    [
+     "Wohnfläche:",
+     280,
+     6198,
+     394,
+     6218
+    ],
+    [
+     "88 m²",
+     500,
+     6198,
+     552,
+     6218
+    ],
+    [
+     "Zimmer:",
+     280,
+     6230,
+     353,
+     6250
+    ],
+    [
+     "4",
+     500,
+     6230,
+     510,
+     6250
+    ]
+   ]
+  }
+ ],
+ "text": "Suchen Merkzettel Nachrichten Anbieten\nangemeldet als Jonas Muster\n3 Zimmer nahe Boxhagener Platz\nBoxhagener Straße 26A, Friedrichshain, 10245 Berlin Karte\n1.380 € 3 81,5 m² 1.665 €\nKaltmiete 16,93 €/m²\nZi.\nWohnfläche\nWarmmiete\nTyp: Etagenwohnung\nEtage: 4 von 4\nWohnfläche ca.: 81,5 m²\nNutzfläche ca.: 7 m²\nZimmer: 3\nIst die Kaltmiete verhandelbar?\nBonitätsauskunft\nBonitätscheck starten\nInternetgeschwindigkeit\nBis zu 1.000 Mbit/s an dieser Adresse\nDieses Angebot wurde 187 mal angesehen\nKosten\nKaltmiete: 1.380 €\nKaution o. Genossenschaftsanteile: 4.140 €\nNebenkosten: + 285 €\nHeizkosten: in Nebenkosten enthalten\nGesamtmiete: 1.665 €\nGarage/Stellplatz-Miete: 95 €\nBaujahr: 1930\nWie hoch ist die Kaution?\nBeschreibung\nEin Stellplatz im Hof kann für 95 € im Monat dazu gemietet werden.\nZur Wohnung gehört ein Keller.\nLage\nBoxhagener Straße 26A, Friedrichshain, 10245 Berlin\nWeitere Einheiten\n4-Zimmer-Wohnung im 1. OG\nReichenberger Straße 80, 10999 Berlin\nKaltmiete: 1.650 €\nWohnfläche: 104 m²\nZimmer: 4\nBeispiel Hausverwaltung GmbH\nKantstraße 44, 10625 Berlin\nTelefon 030 0000000\nWeiteres vom Anbietenden\n3-Zimmer-Wohnung mit Garten\nLindenstraße 7, 10969 Berlin\nKaltmiete: 1.780 €\nWohnfläche: 88 m²\nZimmer: 4\nImpressum Datenschutz AGB\nKontakt"
+}

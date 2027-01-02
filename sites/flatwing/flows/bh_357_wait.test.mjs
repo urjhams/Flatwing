@@ -110,11 +110,13 @@ test("BH-361 the capsule says who is asked, and that the answer is there", () =>
 });
 
 test("BH-363 the check for a copied listing runs when a flat opens, once for each flat", async (t) => {
-  const page = await visit(t);
-  for (const text of [LISTING, `${LISTING.replace("Allee 90", "Allee 92")}\nCode: FW-7K2M`]) {
+  const page = await visit(t, { lanes: {} });
+  const numbered = `${LISTING}\nObjekt-Nr.: 12345678`;
+  for (const text of [numbered, `${numbered.replace("Allee 90", "Allee 92").replace("12345678", "12345679")}\nCode: FW-7K2M`]) {
     await page.fire("paste", { target: page.byId("q"), clipboardData: { getData: () => text }, preventDefault() {} });
   }
   await page.search();
+  await page.click("see-flat");
   const shown = () => page.byId("pages").innerHTML;
   const ids = [...new Set([...shown().matchAll(/data-action="open" data-id="(added-\d+)"/g)].map((m) => m[1]))];
   assert.equal(ids.length, 2, "premise: two flats");

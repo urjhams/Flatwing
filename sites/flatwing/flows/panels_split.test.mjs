@@ -53,7 +53,8 @@ function readAll() {
   }]));
 }
 
-const BEFORE = at("./fixtures/panels_before.json");
+// The panels became short on purpose (BH-366): their record is the one of the short panels. bh_366 keeps the older one.
+const BEFORE = at("./fixtures/panels_short.json");
 if (process.env.RECORD_PANELS) writeFileSync(BEFORE, JSON.stringify(readAll(), null, 1) + "\n");
 
 test("every panel and figure of the samples and of added flats reads as before the split", () => {

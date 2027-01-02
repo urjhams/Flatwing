@@ -104,7 +104,7 @@ test("the headline says what matters about the flat, and follows the answer abou
 
 test("every fact of the city is a solid button", () => {
   const html = flatView(sample("kreuzberg"));
-  for (const [name, value] of [["Night noise", /39.*60/], ["Sun", /6\.8 h/], ["To Alex", /13 min/], ["Groceries", /151 m/], ["Kitas", /19/], ["Safety", /464|6\.3/]]) {
+  for (const [name, value] of [["Night noise", /39.*60/], ["Sun", /6\.8 h/], ["To Alex", /13 min/], ["Groceries", /151 m/], ["Kitas", /19/], ["Safety", /2\.4×/]]) {
     const b = tile(html, name);
     assert.ok(!classes(b).includes("q"), `${name} is solid`);
     assert.match(figures(sample("kreuzberg"), name), value, name);
@@ -285,7 +285,7 @@ test("a city question is its button, a short figure with its label, and the icon
     const html = flatView(state);
     for (const [name, glyph, line] of rows) {
       const b = tile(html, name), pan = press(state, name).pan;
-      assert.equal(b.text.replace(/^Way$/, "To Alex"), name, "the button says its name");
+      assert.ok(b.text.replace(/^Way /, "To Alex ").startsWith(`${name} `), `the tile says its name and its value: ${b.text}`);
       assert.ok(pan.split("</header>")[0].includes(icon(glyph).match(/ d="([^"]+)"/)[1]), `${name}: the icon "${glyph}" of prototype/icons.js`);
       const lines = [...press(state, name).pan.matchAll(/<(\w+)\b[^>]*class="(?:[^"]*\s)?src(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => words(m[2]));
       assert.ok(lines.some((source) => line.test(source)), `${name}: ${line} is in the panel's sources: ${lines}`);

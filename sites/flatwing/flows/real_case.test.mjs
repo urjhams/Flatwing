@@ -153,7 +153,7 @@ test("what is missing or cannot be used is said in one sentence", () => {
     ["Karl-Marx-Allee", "I read: Karl-Marx-Allee. There is no house number: type it after the street name."],
     ["Karl-Marx-Allee 90 near the park", 'I read: Karl-Marx-Allee 90. I can\'t use "near the park", so type only the street and house number.'],
     ["https://www.immowelt.de/expose/abc", PORTAL],
-    ["Hauptstraße 5, 14467 Potsdam", "I read: Hauptstraße 5, 14467 Potsdam. Flatwing knows Berlin only for now."],
+    ["Hauptstraße 5, 14467 Potsdam", "This flat is in Potsdam. I only know Berlin."],
   ]) assert.equal(addText(createState(), typed).notice, notice, typed);
   assert.equal(isQuestion(createState(), "https://www.immowelt.de/expose/abc?"), false);
   assert.match(addText(createState(), "Karl-Marx-Allee 90 ist es ruhig?").notice, /^I can't find an address or a listing/);

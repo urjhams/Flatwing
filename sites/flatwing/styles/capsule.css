@@ -1,17 +1,31 @@
-/* The row of questions about a flat, and the capsule of the low stop (order of 27 December, parts 1 and 2). */
-/* from edge to edge of the sheet: the page's 16 px are the row's own room, under which it fades */
-.qrow{position:relative;display:flex;gap:var(--s2);margin:8px -16px 0;padding:4px 16px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none;scroll-padding-inline:24px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent)}
-.qrow::-webkit-scrollbar{display:none}
-.qrow button{flex:none;height:44px;border-radius:var(--r-pill);padding:0 16px;background:var(--card);font-size:15px;font-weight:600;white-space:nowrap}
-.qrow [aria-pressed=true]{background:#111318;color:#fff}
-body.night .qrow [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--rim)}
+/* The nine tiles about a flat (BH-084, BH-350) and the capsule of the low stop (order of 27 December, part 2). */
+.nine{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin-top:12px}
+.nine>button{min-width:0;display:grid;grid-template-rows:auto auto 20px;align-content:start;justify-items:start;gap:4px;padding:12px 8px;border-radius:var(--r-field);background:var(--card);text-align:left;line-height:1.2}
+.nine>button>span:first-child{font-size:14px;color:var(--ink2)}
+.nine>button>b{font-size:19px;letter-spacing:-.025em;overflow-wrap:anywhere}
+.nine>[aria-pressed=true]{background:#111318;color:#fff;--ink:#fff;--ink2:#c9ccd4;--fill:rgba(255,255,255,.2)}
+body.night .nine>[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--rim)}
+.nine>.pan{grid-column:1/-1;margin-top:0}
+/* the capsule's picture of the question, half as high */
+.nine .pic{font-style:normal;display:flex;align-items:center;height:20px;margin:0;border-radius:0;overflow:visible;background:none;color:var(--ink2);pointer-events:none}
+.nine .pic>svg{width:20px;height:20px}
+.nine .pic .cap-donut{width:20px;height:20px;-webkit-mask:radial-gradient(circle,transparent 5px,#000 6px);mask:radial-gradient(circle,transparent 5px,#000 6px)}
+.nine .pic .cap-bars{height:20px}.nine .pic .cap-bars i{width:8px}
+.nine .pic .ln{font-size:13px;line-height:18px;margin:0;min-width:0}
+/* amber: a real limit is passed (BH-353), on the tile, the panel's heading and the capsule */
+.nine>[data-over]>b,.pan>header em[data-over],.cap-words[data-over] b{color:#9a5b00}
+.nine>[data-over] :is(.cap-rate s,.cap-donut){background:#d98200}
+body.night :is(.nine>[data-over]>b,.pan>header em[data-over],.cap-words[data-over] b),.nine>[aria-pressed=true][data-over]>b{color:var(--amber)}
+.pan>header{flex-wrap:wrap}
+.pan>header em{order:1;width:100%;font-style:normal;font-weight:700;font-size:19px;white-space:nowrap}
 /* the rent check, a row of the Cost panel */
 .pan .tile.wide{width:100%;min-height:0;margin-top:12px;background:var(--fill);display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px}.tile.wide svg{grid-row:1/3;margin:0}.tile.wide :is(b,em){margin:0}
 /* as before the row: an open panel stands for the facts, the address stays. A flat with a hard sign keeps them. */
-:not([data-warn])+.lead:has(~.pan) .sub:not(h2+.sub,.ready){display:none}
-.lead:has(~.pan) h2{font-size:22px}
+:not([data-warn])+.lead:has(~.pan,~.nine>.pan) .sub:not(h2+.sub,.ready){display:none}
+.lead:has(~.pan,~.nine>.pan,#assistant:not([hidden])) h2{font-size:22px}
 /* only a plain summary of good facts makes room, and only on a low screen: a warning, or what to do, is never taken away */
-@media(max-height:600px){[data-plain]+.lead:has(~.pan) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* still read out, and found by its heading */
+@media(max-height:600px){[data-plain]+.lead:has(~.pan) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(max-height:600px){[data-plain]+.lead:has(~.nine>.pan) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* still read out, and found by its heading */
 /* a warning, or what to do, sticks to the top of the sheet's page (order of 27 December, F2). Its .lead gives up its box, so that it
    sticks as long as the page scrolls; dom.js leaves its room free when it brings something to the top. The ground is the sheet's, opaque */
 [data-says]~.lead{display:contents}
@@ -29,7 +43,49 @@ body.night .pan:has([data-action$="send"]),body.night #ask-card{background:#1119
 /* no ask button while a consent card waits for its answer: it lay on "Do not send", and it is no moment to ask something else */
 #sheet:has(#pages :is([data-action$="send"],.ns-consent-actions,#ask-card):not([hidden] *))>#askround{display:none!important}
 /* and no room is kept for it under a scroll (sheet.css, 72 px on a low screen): it pushed a long card's title under the headline. */
-@media(max-height:599px){#sheet:has(#pages :is([data-action$="send"],.ns-consent-actions,#ask-card):not([hidden] *)) .page{padding-bottom:0;scroll-padding-bottom:0}}
+@media(max-height:599px){#sheet:has(#pages :is([data-action$="send"],.ns-consent-actions,#ask-card):not([hidden] *)) .page{padding-bottom:4px;scroll-padding-bottom:0}} /* 4 px: a last "Undo" stood half a pixel under the screen */
+/* Waiting for an owner's agent (BH-357, BH-359): the edge is a real clock; its length and where it stands come with it. */
+.waiting{position:relative;overflow:hidden}
+.clock{position:absolute;left:24px;right:24px;top:0;height:4px;border-radius:2px;background:#d98200;transform-origin:left;pointer-events:none;animation:clock linear both}
+@keyframes clock{from{transform:scaleX(0)}}
+.clock.done{background:#157a4a;animation:gone 1s linear both}
+@keyframes gone{to{opacity:0;visibility:hidden}}
+#capsule .clock{left:36px;right:36px}
+@media(prefers-reduced-motion:reduce){.clock{animation:none!important}.clock.done{display:none}}
+.steps,.steps ul{list-style:none;margin:8px 0;padding:0}
+.steps{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.steps li[data-step]{padding:8px 12px;border:1.5px solid transparent;border-radius:var(--r-pill);background:var(--fill);font-size:14px;font-weight:600}
+.steps li[data-step=done]:not(:first-child)::before,.steps .frame li[data-step=done]::before{content:"\2713  "}
+.steps>li[data-step]:first-child{background:#111318;color:#fff}
+.steps>li:not(:last-child){position:relative}
+.steps>li:not(:last-child)::after{content:"" / "";position:absolute;left:100%;top:50%;width:12px;border-top:2px dashed var(--ink2)}
+.steps li[data-step=now]{border-color:#d98200}
+.steps li[data-step=next]{background:none;border:1.5px dashed var(--ink2);color:var(--ink2)}
+.steps li[data-step=silent]{background:#fdeecb;color:#7a4b00}
+.steps li[data-step=silent]::before{content:"\00D7  "}
+.steps .frame{border:2px solid var(--line);border-radius:var(--r-field);padding:0 8px}
+.steps .frame ul{display:grid;gap:4px;margin:8px 0}
+/* the two statements side by side, and the block's houses (BH-360): green, the city's data fits */
+[data-statements]{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+[data-statements]>:not(p:has(q)){grid-column:1/-1}
+[data-statements]>p:has(q){margin:0;padding:12px;border-radius:var(--r-field);background:var(--fill);overflow-wrap:anywhere}
+[data-statements]>p.fit-one{background:rgba(21,122,74,.14)}
+[data-statements]>p:has(q) .src{display:block}
+.houses{display:flex;flex-wrap:wrap;gap:4px}
+.house{width:9px;height:12px;background:#c9ced8;clip-path:polygon(50% 0,100% 40%,100% 100%,0 100%,0 40%)}
+.house.fits{background:#1f8a55}
+.read::first-letter{text-transform:uppercase}
+/* the card that asks an owner (BH-325): who is asked in small words, and the request in its box */
+p.who:not([data-who]),p.site{margin:0;font-size:15px;font-weight:400;color:var(--ink2)}
+p.who:not([data-who])::before{content:none}
+@media(max-height:599px){#ask-card>:is(h3,div,p){margin-block:0 8px!important}} /* at 320 x 568 a warning headline stays whole over the card's buttons */
+#ask-card{position:relative}
+#ask-card>.x{position:absolute;right:4px;top:22px;margin:0;width:44px;height:44px;display:grid;place-items:center;color:var(--ink2)} /* beside the heading: the sheet may rest 6 px above it, and the card's top is then out of view */
+@media(max-height:599px){#ask-card>.x{top:12px}}
+#ask-card>h3{padding-right:40px}
+#ask-card .sent p{margin:0;font-weight:600}
+#ask-card .sent p:first-child{font-weight:400;font-size:15px;color:var(--ink2)}
+
 /* a heading with nothing under it is none */
 .page h3:has(+h3){display:none}
 

@@ -208,7 +208,9 @@ export function planView(state, flatId) {
   const name = (room) => esc(room.name ?? `Room ${number.get(room.id)}`);
   // Of a sales sheet: a room agrees with its printed area, or it is shown as not sure (BH-394).
   const witness = (r) => (plan.source !== "sheet" ? "" : r.sure ? ", agrees with the sheet" : r.printed === undefined ? ", not sure" : `, not sure: the sheet prints ${r.printed.toFixed(2)} m²`);
-  const rooms = `<p class="sizes">${list.map((r) => `<span>${name(r)}${r.m2 === undefined ? "" : `: <b>${r.m2.toFixed(1)} m²</b>${witness(r)}`}</span>`).join(" ")}</p>`;
+  // What the AI model read on the sheet, on his tap (rows.js lookedRow): names and printed areas, never a measure of its own.
+  const printed = (state.aiRooms?.[flatId] ?? []).map((r) => `<span>${esc(r.name)}: <b>${esc(r.area)} m²</b> printed, read by the AI model</span>`).join(" ");
+  const rooms = `<p class="sizes">${list.map((r) => `<span>${name(r)}${r.m2 === undefined ? "" : `: <b>${r.m2.toFixed(1)} m²</b>${witness(r)}`}</span>`).join(" ")}</p>${printed && `<p class="sizes">${printed}</p>`}`;
   // Which rooms have a window on the street, and which only on the other side. Nothing before the street is said.
   const facing = (label, has) => {
     const names = plan.street ? list.filter((r) => has(r.sides ?? [])).map(name) : [];

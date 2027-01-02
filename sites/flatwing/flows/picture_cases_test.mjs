@@ -219,11 +219,11 @@ test("the way to centre question shows the map, by day, also after the dark", LI
 });
 
 // BH-089
-// changed by the order of 27 December 2026, D-040, and the lead's ruling: a flat opens on Cost.
-test("every question has its own picture, a flat opens with the Cost picture, and closed it shows its house", LIMIT, async (t) => {
+// changed by D-122: a flat opens with every tile closed.
+test("every question has its own picture, a flat opens showing its house, and closed it shows it again", LIMIT, async (t) => {
   const page = await visit(t);
   await page.press("open", "kreuzberg");
-  assert.deepEqual([page.panel(), page.stand.layer], ["money", "money"]);
+  assert.deepEqual([page.panel(), page.stand.layer], [null, null]);
   for (const id of ["night", "sun", "rooms", "work", "food", "kids", "green", "safety", "money"]) {
     await page.ask(id);
     assert.equal(page.stand.layer, id, "the picture of " + id);
@@ -295,9 +295,9 @@ test("the light button switches light and dark and nothing else: the open questi
     const page = await visit(t);
     await page.press("open", id);
     await page.press("sky");
-    assert.deepEqual([page.dark(), page.panel()], [true, "money"], id + ": dark, and the question is the one it opened with");
+    assert.deepEqual([page.dark(), page.panel()], [true, null], id + ": dark, and no question came with it");
     await page.press("sky");
-    assert.deepEqual([page.dark(), page.panel()], [false, "money"], id + ": light again");
+    assert.deepEqual([page.dark(), page.panel()], [false, null], id + ": light again");
   }
 });
 
@@ -444,8 +444,8 @@ test("pressed by hand: the light button darkens the flat and lights it again, an
   await page.light();
   await sleep(700); // fixed: the assertion is that nothing happens
   assert.equal((await page.seen()).night, true, "dark");
-  // Lead's ruling of 28 December: a flat with no open question opens on Cost.
-  assert.equal(await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.get().panel)), "money", "and no other panel came with it");
+  // BH-089: a flat opens with every tile closed.
+  assert.equal(await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.get().panel)), null, "and no panel came with it");
   await page.light();
   assert.equal((await page.seen()).night, false, "light");
   await page.press('#pages [data-action="panel"][data-id="night"]', { wait: 900 });

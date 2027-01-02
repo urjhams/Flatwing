@@ -9,7 +9,7 @@ import { grossOnly, possible, sumOf } from "../cost.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
-import { BERLIN_ONLY, elsewhere, parseAddress, STREET_WORD } from "../berlin.js";
+import { awayReason, elsewhere, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { normalise, split, suggest } from "../streets.js";
 import { districtsOf } from "./suggest.js";
@@ -370,7 +370,8 @@ export function placeAt(state, flatId, typed) {
   const flat = state.flats.find((f) => f.id === flatId);
   if (!flat || flat.sample || flat.address || flat.looking) return state;
   const line = typedForm(String(typed).trim()).line;
-  if (elsewhere(line)) return show(state, { notice: refusal(line, BERLIN_ONLY) });
+  const town = elsewhere(line);
+  if (town) return show(state, { notice: awayReason(line, town) });
   const at = parseAddress(line);
   if (!at || !/\p{L}/u.test(at.street)) return show(state, { notice: NOT_AN_ADDRESS });
   const street = `${at.street} ${at.number}${at.suffix || ""}`;
@@ -429,7 +430,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
   // A number over 999 is read as a year in a listing. Typed behind a street, it is a house the register cannot have.
   const big = !listed && !place.address && kind === "text" && !typed.includes("\n") && parseAddress(tidied.line);
   if (big && big.number > 999 && STREET_WORD.test(big.street)) return show(state, { notice: refusal(readBack(typed), NO_ADDRESS) });
-  if (place.elsewhere) return show(state, { notice: refusal(readBack(typed, place.elsewhere), BERLIN_ONLY) });
+  if (place.elsewhere) return show(state, { notice: awayReason(readBack(typed, place.elsewhere), place.elsewhere) });
   if (place.outside && !at) return show(state, { notice: refusal(`the map pin ${place.coords.join(", ")}`, OUTSIDE) });
   if (!at && !listed && !place.coords) {
     const street = kind === "text" && !ASKS.test(typed) ? houseless(typed) : undefined;
@@ -462,7 +463,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
     // A floor the visitor typed with the address gives way to the one the listing names.
     const { floor, ...fix } = home.fix ?? {};
     const filled = {
-      ...home, text: kept, rent: says.rent, size: says.size, ...numbersOf(kept),
+      ...home, text: kept, rent: says.rent, size: says.size, rooms: says.rooms, ...numbersOf(kept),
       ...(says.floor !== undefined && { fix }),
       facts: { ...home.facts, ...(cost && { monthly_eur: { value: cost } }) },
     };
@@ -478,7 +479,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
     id: `added-${state.next}`,
     name: (at && spelled) || street || project || place.district || "Pasted listing",
     ...(project && { project }),
-    ...(listed ? { text: kept, rent: says.rent, size: says.size, ...numbersOf(kept) } : {}),
+    ...(listed ? { text: kept, rent: says.rent, size: says.size, rooms: says.rooms, ...numbersOf(kept) } : {}),
     // What the page still has to ask the city's register: findAddress(query), or addressAt(...coords).
     ...(at ? { looking: true, query: [street, at.plz].filter(Boolean).join(", ") } : listed ? {} : { looking: true, coords: place.coords, rough: place.rough }),
     info: {},
@@ -804,7 +805,7 @@ export function correct(state, flatId, field, value) {
     const before = { ...read, ...flat.fix };
     const own = costOf(now, flat.text), moved = own === undefined && monthly_eur && now.rent && before.rent ? monthly_eur.value + now.rent - before.rent : undefined;
     const cost = own ?? (moved !== undefined && possible(moved, now, flat.text) ? moved : undefined);
-    return withSide({ ...flat, fix, rent: now.rent, size: now.size, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts });
+    return withSide({ ...flat, fix, rent: now.rent, size: now.size, rooms: now.rooms, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts });
   });
 }
 

@@ -274,6 +274,7 @@ test("a wall button plays its wall, a second press stops it, and closing the pan
   await page.click("listen", "street", { db: "60" });
   assert.equal(audio.log.levels.at(-1), 0);
   assert.deepEqual(heard(), ["false", "false"]);
+  await page.click("panel", "night"); // closes it, as a second tap does (BH-089)
   for (const leave of [["open", "kreuzberg"], ["open", "marzahn"]]) {
     await page.click("panel", "night");
     await page.click("listen", "yard", { db: "39" });
