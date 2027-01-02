@@ -151,6 +151,14 @@ The way back takes at most 17. `flows/scene_smooth_cases_test.mjs` holds these n
 
 By night, Rooms brings the day during the flight. The shadow map is not drawn for each step of it: it is drawn at the start, where the walls begin to cast, and at the end. In pictures taken every 50 ms the long shadows under the flat stay longer than a map drawn in every frame would have them, and shorten in one step on arrival. Building the meshes of a flat takes under 1 ms here, so it is not sliced.
 
+## Streets and trees around the samples
+
+Built and measured on 2 January 2027 (D-056, D-102), for the three samples only. `ground_data.js` holds the carriageways of the city's street survey (2014 and 2015) and up to 80 trees of its register for each house, baked by `bake_ground.mjs`. Source: City of Berlin, gdi.berlin.de, Datenlizenz Deutschland Zero 2.0, read on the day in the head of the file. Trees without a height or a crown in the register, inside a house, or between the camera and the flat's house are left out.
+
+`planted()` in `city.js` makes one mesh of ground, streets and trees with the material of the plain ground, and it takes the plain ground's place: no draw call, no shader and no shadow is added. That is why the trees are not an InstancedMesh, as D-056 says: the draw calls are at their limits. It is built after the first picture, and a slow machine gives it up first (`giveUp` in `index.js`).
+
+**Not shown to be as fast as before**: the worst frame of the first flight was higher in all three houses, so it waits on its branch. An added address has no streets and trees.
+
 ## How to look at it
 
 From the root of the repository:

@@ -13,6 +13,9 @@ const mix = (a, b, k) => a + (b - a) * k;
 // aD distance from the flat, aB 1 for a house in front of the camera, aH height, aY height of a window
 const GROW = "float gk = clamp((uWave - aD) / 70., 0., 1.); gk = 1. - pow(1. - gk, 3.); gk *= 1. - aB * uClear * .97; gk *= 1. - uFlat;";
 const NAMES = ["aD", "aB", "aH", "aY"];
+// Streets and trees, as a share of the ground's own colour: so they are dark by night without a word.
+const STREET = [0.7, 0.71, 0.74], CROWN = [0.5, 0.72, 0.42], TRUNK = [0.45, 0.36, 0.3], UP = [0, 1, 0];
+const STREET_UP = 0.15, LOW = 0.2; // metres above the ground; what stays of the height inside the flat: with less the streets flicker
 const TRUE = ["aD", "aB"]; // a true shape has its height in its corners already
 
 /** The outline of a roof with its courtyards. */
@@ -51,7 +54,8 @@ export function createCity(scene) {
   const HERE = lookOf(U), THERE = lookOf(LATE);
 
   const flatOnGround = (radius, parts, material) => { const m = new T.Mesh(new T.CircleGeometry(radius, parts), material); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m); return m; };
-  const ground = flatOnGround(14000, 64, new T.MeshStandardMaterial({ roughness: 1 }));
+  const ground = flatOnGround(14000, 64, new T.MeshStandardMaterial({ roughness: 1, vertexColors: true }));
+  ground.geometry.setAttribute("color", new T.BufferAttribute(new Uint8Array(ground.geometry.attributes.position.count * 4).fill(255), 4, true));
   const pad = flatOnGround(900, 48, new T.MeshStandardMaterial({ roughness: 1, transparent: true, depthWrite: false })); // the calm floor around a flat: it hides nothing below
   pad.visible = false;
 
@@ -157,6 +161,41 @@ export function createCity(scene) {
     yield () => { h.far = { ...town, g: new T.Group(), wave: 0 }; h.far.g.visible = false; h.far.g.add(town.walls, town.windows); h.g.add(h.far.g); };
   }
 
+  /**
+   * The ground of a sample with its streets and trees (ground_data.js), in place of the plain one: one mesh with the
+   * material of the plain ground, so it costs no draw call, no shader and no shadow of its own. Its height (scale.y) is what the trees grow by.
+   */
+  function* planted(h, { streets: { points, faces }, trees }) {
+    const disc = ground.geometry, plain = disc.attributes.position, crown = new T.IcosahedronGeometry(1, 0), ball = [], sides = [0, 1, 2].map((i) => (i * 2 * Math.PI) / 3);
+    for (let i = 0; i < 60; i++) { // the 12 corners of a crown, and which three are a face
+      const p = new T.Vector3().fromBufferAttribute(crown.attributes.position, i), at = ball.findIndex((q) => q.distanceTo(p) < 0.01);
+      ball.push(at < 0 ? p : ball[at]);
+    }
+    const corners = [...new Set(ball)], top = Math.max(...corners.map((p) => p.y)), round = ball.map((p) => corners.indexOf(p)), count = plain.count + points.length / 2 + (trees.length / 4) * (corners.length + 6);
+    const position = new Float32Array(count * 3), normal = new Int8Array(count * 4), color = new Uint8Array(count * 4), index = [];
+    let n = 0;
+    const put = (x, y, z, [nx, ny, nz], rgb) => { position.set([x, y, z], n * 3); normal.set([nx * 127, ny * 127, nz * 127, 0], n * 4); color.set([...rgb.map((c) => c * 255), 255], n * 4); return n++; };
+    yield () => {
+      for (let i = 0; i < plain.count; i++) put(plain.getX(i), 0, -plain.getY(i), UP, [1, 1, 1]);
+      for (const i of faces) index.push(n + i);
+      for (let i = 0; i < points.length; i += 2) put(points[i] / 10, STREET_UP, -points[i + 1] / 10, UP, STREET);
+    };
+    for (let t = 0; t < trees.length; t += 4) yield () => {
+      const [x, y, high, wide] = trees.slice(t, t + 4).map((v) => v / 10), r = wide / 2, tall = Math.min(high * 0.75, wide * 1.3) / 2, trunk = n;
+      for (const up of [0, high - tall]) for (const a of sides) put(x + Math.cos(a) * 0.25, up, -y + Math.sin(a) * 0.25, [Math.cos(a), 0, Math.sin(a)], TRUNK);
+      for (const i of [0, 1, 2]) { const j = (i + 1) % 3; index.push(trunk + i, trunk + 3 + i, trunk + j, trunk + j, trunk + 3 + i, trunk + 3 + j); }
+      for (const i of round) index.push(n + i);
+      for (const p of corners) put(x + p.x * r, high - tall + (p.y / top) * tall, -y + p.z * r, p.toArray(), CROWN);
+    };
+    yield () => {
+      index.push(...disc.index.array); // the ground last: what it lies under is drawn already, and no pixel is worked out twice
+      const body = new T.BufferGeometry();
+      body.setAttribute("position", new T.BufferAttribute(position, 3)); body.setAttribute("normal", new T.BufferAttribute(normal, 4, true)); body.setAttribute("color", new T.BufferAttribute(color, 4, true));
+      body.setIndex(index); body.boundingSphere = new T.Sphere(new T.Vector3(), 14000);
+      h.ground = new T.Mesh(body, ground.material); h.ground.receiveShadow = true; h.ground.userData.grown = 0; h.g.add(h.ground); crown.dispose();
+    };
+  }
+
   /** Builds the neighbourhood in small steps for runSteps(): one house at a time. eye: where the camera rests before the house. */
   function* steps(h, eye = null) {
     h.eye = eye;
@@ -208,11 +247,13 @@ export function createCity(scene) {
   }
 
   /** Puts the state of the camera and the light of this moment on everything. */
-  function update(s, h, now) {
+  function update(s, h, now, bare = false) { // bare: a slow machine gave the streets and trees up
     const { day, flat, clear, wave, glass, haze, dist } = s, night = nightShare(day), near = Math.max(glass, night), whole = !h.layer?.stack, open = near * (1 - flat);
     U.uDay.value = day; U.uWave.value = wave; U.uClear.value = clear; U.uFlat.value = flat;
     LATE.uWave.value = Math.min(wave, h.far?.wave ?? 0);
     for (const material of [wall, HERE.wall, THERE.wall]) material.color.setRGB(...now.base); ground.material.color.setRGB(...now.ground);
+    ground.visible = !h.ground || bare;
+    if (h.ground) { h.ground.visible = !bare; h.ground.scale.y = mix(LOW, 1, h.ground.userData.grown * (1 - flat)); }
     pad.visible = flat > 0.02; pad.position.set(h.spot.position.x, h.spot.position.y - 0.17, h.spot.position.z);
     pad.material.opacity = flat * flat; pad.material.color.copy(ground.material.color).lerp(C.white, 0.75 * day);
     const { solid, glass: skin, lines, glow, lamp } = h;
@@ -228,12 +269,12 @@ export function createCity(scene) {
   function free(h) {
     houses.delete(h); scene.remove(h.g);
     h.g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
-    for (const o of [h.around, h.windows, h.far?.walls, h.far?.windows, h.solid, h.lines, ...h.band.children]) o?.geometry.dispose();
+    for (const o of [h.around, h.windows, h.far?.walls, h.far?.windows, h.ground, h.solid, h.lines, ...h.band.children]) o?.geometry.dispose();
     for (const m of [h.solid?.material, h.glass?.material, h.lines?.material, h.amber, h.glow?.material]) m?.dispose();
   }
 
   return {
-    common: [ground, pad], begin, steps, further, update, storey, free,
+    common: [ground, pad], begin, steps, further, planted, update, storey, free,
     dispose() {
       for (const h of [...houses]) free(h);
       for (const m of [ground, pad]) { m.geometry.dispose(); m.material.dispose(); scene.remove(m); }

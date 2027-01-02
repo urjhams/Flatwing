@@ -18,6 +18,7 @@ const START_BUDGET = 8, LATER_BUDGET = 4; // ms of building per frame: before th
 const FIRST_LIGHT = { after: 150, takes: 2200 }; // the first picture comes out of the haze
 const RISE = { after: 200, takes: 500 }; // the walls of a flat that was just read
 const SPREAD = { from: 110, to: 420, takes: 1600 }; // the houses further out grow in a ring that runs outward, metres and ms
+const GROW = 1200; // ms in which the trees of a sample grow when they come while somebody looks
 const KEPT = 3; // added houses that stay on the graphics card, about 2 MB each (analysis-rendering, 24 December 2026)
 const PACE = 100; // ms a frame: slower than this is a slow machine
 const SLOW_FRAMES = 10; // that many in a row: one stall (a tab that comes back) is not a slow machine
@@ -49,9 +50,9 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     return null;
   }
   // What a machine whose frames stay above PACE gives up, one after the other, until the next flat. Never the building,
-  // the flat or an answer. Trees and then streets go in front of "ratio" when they are drawn. "ratio": flights at 1.5,
+  // the flat or an answer. "ground": the streets and trees of a sample. "ratio": flights at 1.5,
   // only with ?ratio=flight in the address: changing the canvas's size twice about doubles a flight's worst frame.
-  const address = new URLSearchParams(globalThis.location?.search), giveUp = address.get("ratio") === "flight" ? ["ratio"] : [];
+  const address = new URLSearchParams(globalThis.location?.search), giveUp = ["ground", ...(address.get("ratio") === "flight" ? ["ratio"] : [])];
   const between = ["1.8", "2.6"].includes(address.get("flight")) ? address.get("flight") * 1000 : TIMES.between;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.debug.checkShaderErrors = false; renderer.toneMapping = T.NoToneMapping; renderer.setClearColor(0, 0);
@@ -105,7 +106,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   }
   function pose(s, h, turning = false) { // everything for one picture except drawing it. turning: the camera goes into or out of the flat
     const now = skyAt(s.day), sunAt = h.layer?.sunAt ?? null;
-    city.update(s, h, now); rooms.update(s, h);
+    city.update(s, h, now, given.has("ground")); rooms.update(s, h);
     const span = light.update(s, h.spot.position, now, sunAt);
     aim(s, h.house);
     // key: all that a shadow depends on. cast: of that, what a flight does not change bit by bit: what throws a shadow
@@ -237,6 +238,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     if (dead) return;
     moveSun();
     if (at) spread(at);
+    if (growing(at)) grow(at);
     const moved = camera.tick(clock);
     if (claims && at) followClaims();
     paintSky();
@@ -277,7 +279,30 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     if (!(await warm(job, h, looks(h), first))) return;
     built.set(job.id, h);
     fit(job.id); furnish(h); dress(h);
-    tidy(); addFar(job.id);
+    tidy(); addFar(job.id); addGround(job.id);
+  }
+  /** The streets and trees of a sample, once its house stands. They hold nothing up, and nobody is told when they do not come. */
+  async function addGround(id) {
+    await new Promise(whenReady); // never before the first picture
+    const h = built.get(id), key = `${id} ground`;
+    if (dead || !h?.house.hm) return;
+    const job = { id, next: null };
+    try {
+      const { GROUND } = await import("./ground_data.js");
+      if (dead) return;
+      jobs.set(key, job);
+      if (!(await run(job, city.planted(h, GROUND[id]))) || !(await warm(job, h, [h.ground]))) return;
+      if (calm || h !== at) h.ground.userData.grown = 1; else h.ground.userData.start = clock;
+      dirty = true;
+    } catch (error) {
+      console.error(`The 3D city has no streets and trees for ${id}`, error);
+    } finally {
+      jobs.delete(key);
+    }
+  }
+  const growing = (h) => h?.ground?.userData.start !== undefined && h.ground.userData.grown < 1;
+  function grow({ ground }) {
+    ground.userData.grown = soft(Math.min(1, (clock - ground.userData.start) / GROW)); dirty = true;
   }
   const farJob = (id) => `${id} far`;
   /** The houses further out, for a house that stands: built and warmed up like the others, then they grow. */
@@ -712,7 +737,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     // Not in the contract yet, see README.md
     look, prepare, widen, rejoin, showClaims, faster: tapped,
     /** False when the picture stands still: it is there, no flight, view, haze, sun or bar is on its way. The start page still swings a little. */
-    get busy() { return !dead && !broken && (!at || arriving || !!cross || stills.length > 0 || camera.busy || !!(claims?.on && claims.stops.moving) || spreading(at) || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
+    get busy() { return !dead && !broken && (!at || arriving || !!cross || stills.length > 0 || camera.busy || !!(claims?.on && claims.stops.moving) || spreading(at) || growing(at) || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
     /** True when a flight to this flat has nothing to wait for: its house stands, and this machine keeps up. */
     flies(flat) { return built.has(idOf(flat)) && pace < PACE; },
     /** True when the house of this flat can be seen: it is in the picture and the haze is open. */

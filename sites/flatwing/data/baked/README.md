@@ -18,5 +18,8 @@ Files the page reads instead of asking a service.
   in the brochure. Its sources and dates are in its header. Bake again with `node scripts/bake_mietspiegel.mjs
   <brochure.pdf> <one-page table.pdf>`, print it with `node scripts/bake_mietspiegel.mjs --print`.
 - `mietspiegel2026.js`: the same table as a module for the page, written by the same bake.
+- Streets and trees around the three sample houses: `js/world/ground_data.js`, City of Berlin, gdi.berlin.de (street survey
+  `strassenbefahrung`, register of trees `baumbestand`), Datenlizenz Deutschland Zero 2.0
+  (`sites/flatwing/js/world/bake_ground.mjs`). Its date is inside.
 - `sample_rent.js`: the location class and the block's years of the three sample houses, read once on 25 December 2026
   from gdi.berlin.de. Its header says how.
