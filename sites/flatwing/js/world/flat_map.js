@@ -67,6 +67,12 @@ function pointMap(flat, flats, here) {
 /** The map of a flat as HTML, or null while nobody knows where it is. flats: all of the page. night: the night noise is open. */
 export function mapOf(flat, { flats = [], night = false } = {}) {
   if (flat.sample) return HOMES[flat.id] ? sampleMap(flat, night) : null;
+  // A house the city does not have, once number next door was taken (BH-387): the place is the neighbour's.
+  if (!flat.address && flat.nextDoor?.at) {
+    return svg(flat.name, REACH, [0, 0], `<circle class="point" r="4" fill="#ffb52e" stroke="#fff" stroke-width="1.2"/>`, [
+      `${flat.name}: new house, not in the city's model yet`, "The amber point is the house next door, north is up.",
+    ], "address");
+  }
   if (!flat.address?.at) return null;
   const { value, date } = flat.city?.house ?? {}, [x, y] = flat.address.at, here = (ring) => ring.map(([e, n]) => [e - x, n - y]);
   if (!value?.outline?.length) return pointMap(flat, flats, here);

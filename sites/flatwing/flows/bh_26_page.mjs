@@ -77,8 +77,8 @@ export const soon = async () => {
 const element = (id, add) => ({ id, dataset: {}, style: { setProperty() {} }, textContent: "", innerHTML: "", value: "", hidden: false, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, append() {}, setAttribute() {}, getAttribute: () => null, addEventListener: add, querySelector: () => null, querySelectorAll: () => [], focus() {}, closest: () => null, matches: () => false });
 
 let visits = 0;
-/** The real js/ui/dom.js on a stand-in document. The city's register knows no address, and nothing is sent. */
-export async function visit(t, { lanes } = {}) {
+/** The real js/ui/dom.js on a stand-in document. The city's register answers with `features` (no address unless given), and nothing is sent. */
+export async function visit(t, { lanes, features = [] } = {}) {
   const made = {}, listeners = {}, created = [];
   if (lanes) globalThis.__lanes = { ...QUIET, ...lanes };
   const listen = (type, listener) => (listeners[type] ??= []).push(listener);
@@ -89,7 +89,7 @@ export async function visit(t, { lanes } = {}) {
   const stored = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
   const fetched = [];
   // With stand-ins for the lanes the page also gets its list of sites, which a consent card is built from.
-  const fetch = async (url) => (fetched.push(String(url)), { ok: true, status: 200, json: async () => (lanes && String(url).endsWith("data/directory.json") ? JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8")) : { features: [] }) });
+  const fetch = async (url) => (fetched.push(String(url)), { ok: true, status: 200, json: async () => (lanes && String(url).endsWith("data/directory.json") ? JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8")) : { features }) });
   const globals = { document, history: { pushState() {}, back() {} }, location: { hostname: "flatwing.example", origin: "https://flatwing.example", href: "https://flatwing.example/", pathname: "/", search: "", hash: "" }, sessionStorage: stored(), localStorage: stored(), fetch, addEventListener: listen };
   for (const [name, value] of Object.entries(globals)) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);

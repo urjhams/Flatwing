@@ -1073,9 +1073,13 @@ test("the only address of the file is suggested, cut to the address, where readi
 
 // BH-082
 test("one address that is not whole is suggested by its street and number", async () => {
-  for (const [line, expected] of [["Papierweg 8", ["Papierweg 8"]], ["Papierweg 8, 80331 München", ["Papierweg 8"]], ["Papierweg 8-10, 10999 Berlin", ["Papierweg 8"]]]) {
+  for (const [line, expected] of [["Papierweg 8", ["Papierweg 8"]], ["Papierweg 8-10, 10999 Berlin", ["Papierweg 8"]]]) {
     await asks([TITLE(), w(line, 60, 84), ...RENT()], expected, line);
   }
+  // Quân's addition of 1 January 2027, section 4 (BH-383): a house under another town's postcode is not Berlin's street
+  // of the same name. Before it: suggested as "Papierweg 8".
+  const away = await read([sheet([TITLE(), w("Papierweg 8, 80331 München", 60, 84), ...RENT()])]);
+  assert.deepEqual([away.suggestedAddresses, away.elsewhere, away.flat.rent], [[], { plz: "80331", town: "München" }, 890]);
 });
 
 // BH-082
@@ -1204,7 +1208,8 @@ test("a postcode alone, or another town's, is no place", async () => {
 
 // BH-082
 test("a postcode that is not the street's is left off the suggestion", async () => {
-  for (const words of [[w("Papierweg 8, 10623 Berlin", 60, 84)], [w("Papierweg 8, 80331 München", 60, 84)], [w("Papierweg 8", 60, 84), w("10623 Berlin", 60, 97)]]) {
+  // "Papierweg 8, 80331 München" stood here too: since BH-383 it is another town's (see "one address that is not whole").
+  for (const words of [[w("Papierweg 8, 10623 Berlin", 60, 84)], [w("Papierweg 8", 60, 84), w("10623 Berlin", 60, 97)]]) {
     const got = await read([sheet([TITLE(), ...words, ...RENT()])]);
     assert.deepEqual([got.place, got.from.address], [{}, undefined]);
     assert.deepEqual(got.suggestedAddresses.map(fields), [{ ...PAPIER, plz: null }]);
@@ -1515,9 +1520,11 @@ test("a line is read at 300 characters and not at 301, a word at 60 and not at 6
 });
 
 // BH-082
-test("three unknown lines may stand above the first fact, not four", async () => {
+// Quân's addition of 1 January 2027, section 1 (BH-380): "Words above the first fact must not end the reading. Today
+// HEAD_LINES = 3 does." Before it: three lines may stand there, not four.
+test("unknown lines above the first fact do not end the reading, three or four", async () => {
   const above = ["Zeile eins", "Zeile zwei", "Zeile drei", "Zeile vier"].map((text, i) => w(text, 60, 20 + i * 20));
-  for (const [count, flat] of [[3, { rent: 890 }], [4, {}]]) {
+  for (const [count, flat] of [[3, { rent: 890 }], [4, { rent: 890 }]]) {
     const got = await read([sheet([...above.slice(0, count), ...table([["Kaltmiete:", "890 €"]])])]);
     assert.deepEqual(got.flat, flat, `${count} lines`);
   }

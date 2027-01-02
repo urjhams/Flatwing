@@ -23,8 +23,7 @@ export const DROPPED = "This browser no longer remembers your flats: what the pa
 export const GONE = "Everything this page kept on this device is gone.";
 export const NOT_GONE = "Your flats are gone, but this browser did not let the page remove the houses it kept. Clear this site's data in the browser's settings.";
 
-/** A day in words: "21 November", with its year when that is not this one. */
-export const longDay = (date, now = new Date()) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC", ...(Number(date.slice(0, 4)) !== now.getUTCFullYear() && { year: "numeric" }) });
+export const longDay = day; // BH-375: always with the year
 
 const own = (state) => state.flats.some((f) => !f.sample && f.id !== state.waiting);
 const small = (text) => `<p class="src">${text}</p>`;

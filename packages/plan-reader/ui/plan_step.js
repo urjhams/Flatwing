@@ -38,13 +38,15 @@ const pixels = (c) => c.getContext("2d").getImageData(0, 0, c.width, c.height);
 
 /**
  * Mounts the step. `size` is the listed size in m², or nothing when it is not known. onFlat(flat, about) is called after every
- * reading and after every room that is tapped away or brought back. `about` has kind, corners, picture, ms and gone, the rooms
+ * reading and after every room that is tapped away or brought back. sheet(image, { size }), if given, is readSheet(): where it
+ * reads the room table of a sales sheet, its flat takes the place of the first reading of a scan. `about` has kind, corners, picture, ms and gone, the rooms
  * left out. onFlat(null, null) says that the last reading no longer holds.
  * Returns load(blob, { kind }), setSize(m2), destroy(), and two empty places for the page around it: top and bottom.
  */
-export function mountPlanStep(container, { size, onFlat } = {}) {
+export function mountPlanStep(container, { size, onFlat, sheet } = {}) {
   let picture = null, kind = null, corners = null, desk = null, shot = false, flat = null, gone = new Set(), ms = 0, note = "", busy = false, turn = 0, tool = null, watch = null;
   let last = null; // the last good reading. When the same picture is read again, the rooms tapped away stay away
+  let reads = 0; // a late answer of the sheet reader counts only for the reading it was asked for
   const top = h("div"), bottom = h("div"), head = h("div", { className: "ps-head" }), kinds = h("div", { className: "ps-kinds", role: "group", "aria-label": "What is in the picture?" });
   const stage = h("div", { className: "ps-stage" }), acts = h("div", { className: "ps-acts" }), stop = h("p", { className: "ps-stop", role: "alert", hidden: true }), stay = h("p", { className: "ps-stay" });
   stay.innerHTML = LOCK; stay.append("The picture stays on this device.");
@@ -60,7 +62,7 @@ export function mountPlanStep(container, { size, onFlat } = {}) {
   const focus = () => head.querySelector("h2").focus();
   const clear = () => { tool?.destroy(); tool = null; watch?.disconnect(); watch = null; stage.replaceChildren(); };
   const refuse = (text) => { note = text; stop.textContent = text; stop.hidden = !text; if (text) stop.scrollIntoView({ block: "nearest" }); };
-  const forget = () => { if (flat) onFlat?.(null, null); flat = null; gone = new Set(); };
+  const forget = () => { reads++; if (flat) onFlat?.(null, null); flat = null; gone = new Set(); };
   const tell = () => onFlat?.(without(flat, gone), { kind, corners: kind === "photo" ? corners : null, picture: { width: picture.canvas.width, height: picture.canvas.height, from: picture.from }, ms, gone: flat.rooms.filter((r) => gone.has(r.id)) });
 
   root.addEventListener("dragover", (e) => e.preventDefault());
@@ -102,7 +104,8 @@ export function mountPlanStep(container, { size, onFlat } = {}) {
   function showFlat() {
     clear();
     const now = without(flat, gone), n = now.rooms.length, area = new Map(now.rooms.map((r) => [r.id, r.m2])), order = [...flat.rooms].sort((p, q) => q.m2 - p.m2).map((r) => r.id);
-    title(`${n} ${n === 1 ? "room" : "rooms"}, ${m2(total(now.rooms))}`, now.scale === "bar" ? "Scale from the bar under the plan" : `Scale from the listed size of ${size} m²`, true);
+    const scale = now.source === "sheet" ? "Room names and printed areas from the table on the sheet" : now.scale === "bar" ? "Scale from the bar under the plan" : `Scale from the listed size of ${size} m²`;
+    title(`${n} ${n === 1 ? "room" : "rooms"}, ${m2(total(now.rooms))}`, scale, true);
     kinds.hidden = true;
     const toggle = (id) => {
       if (gone.has(id)) gone.delete(id); else if (n > 1) gone.add(id); else return;
@@ -150,13 +153,20 @@ export function mountPlanStep(container, { size, onFlat } = {}) {
     acts.querySelector(".a")?.replaceChildren(h("span", { className: "ps-spin" }), "Reading the plan");
     await new Promise((r) => setTimeout(r, 40)); // lets the button change first
     if (mine !== picture) return;
-    const got = work();
+    const got = work(), at = ++reads, asked = kind === "scan" && sheet, failed = typeof got === "string";
+    const fail = () => { forget(); showPicture(); refuse(got); };
+    const show = (next) => {
+      const how = String([kind, kind === "photo" ? corners : ""]);
+      gone = last?.picture === picture && last.how === how ? stillOut(last.flat, last.gone, next) : new Set();
+      flat = next; last = { picture, how, flat, gone };
+      showFlat(); tell();
+    };
+    if (!failed) { busy = false; show(got); focus(); }
+    // The words of a sheet take seconds to read: the walls are shown first, and the sheet's reading follows.
+    const found = asked ? fromSheet(await sheet(pixels(paint(mine.canvas, MOST)), { size }).catch(() => null)) : null;
+    if (at !== reads || mine !== picture || kind !== (asked ? "scan" : kind)) return;
     busy = false;
-    if (typeof got === "string") { forget(); showPicture(); return refuse(got); }
-    const how = String([kind, kind === "photo" ? corners : ""]);
-    gone = last?.picture === picture && last.how === how ? stillOut(last.flat, last.gone, got) : new Set();
-    flat = got; last = { picture, how, flat, gone };
-    showFlat(); focus(); tell();
+    if (found) { refuse(""); show(found); if (failed) focus(); } else if (failed) fail();
   }
 
   /** The flat, or the sentence that says why not. */
@@ -175,6 +185,16 @@ export function mountPlanStep(container, { size, onFlat } = {}) {
     setSize(next) { if (next === size || (!(next > 0) && !(size > 0))) return; size = next; if (flat) read(); else if (note === NO.size) refuse(""); },
     destroy() { turn++; picture = null; clear(); root.remove(); },
   };
+}
+
+/** The flat of a sales sheet, its rooms with the table's names and printed areas, or null where no table was read. */
+function fromSheet(read) {
+  if (!read?.flat || read.no || !read.rooms.some((r) => r.printed !== undefined)) return null;
+  const rooms = read.flat.rooms.map((r) => {
+    const own = read.rooms.find((q) => q.id === r.id);
+    return { ...r, name: own?.names.join(" and ") || r.name, sure: Boolean(own?.sure), printed: own?.printed };
+  });
+  return { ...read.flat, rooms, source: "sheet", sheetFloor: read.facts.floor?.value };
 }
 
 /** Draws walls, openings and rooms into the width of `box`. at(x, y) tells which room is there. */

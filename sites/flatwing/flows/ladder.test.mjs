@@ -89,10 +89,15 @@ async function visit(t, { units = [], ask } = {}) {
       assert.ok(button, `a button ${name} on the page: ${page.shown()}`);
       await page.click(button);
     },
+    // BH-326: an open question has no button of its own any more. Its way in is its entry of "Check at the viewing" with the
+    // field for a reply; the panel of one question opens as the assistant opens it (the action "ask").
     tile(fact) {
       const hit = buttons(page.html()).find((b) => b.tile && b.data.id === fact);
-      assert.ok(hit, `a tile for ${fact}`);
-      return hit;
+      if (hit) return hit;
+      const entry = new RegExp(`<li data-fact="${fact}">([\\s\\S]*?)</li>`).exec(page.html());
+      assert.ok(entry, `an entry of Check at the viewing for ${fact}`);
+      assert.match(page.html(), /<textarea\b[^>]*id="reply"/, "with the field for a reply");
+      return { attrs: "", text: words(entry[1]), data: { action: "ask", id: fact }, tile: true, dashed: true };
     },
     /** The names of the flats in the tabs, best first. */
     order: () => buttons(page.html()).filter((b) => b.data.action === "open" && !b.tile).map((b) => b.data.id),
@@ -229,7 +234,7 @@ test("the reply 2 turns the button solid, quotes the reply and moves the ranking
   assert.deepEqual(page.order(), before, "the ranking from before");
 });
 
-waiting("BH-326 the reply 2 turns the button solid, quotes the reply and moves the ranking; Undo takes it back", async (t) => {
+test("BH-326 the reply 2 turns the button solid, quotes the reply and moves the ranking; Undo takes it back", async (t) => {
   const page = await visit(t);
   await page.flat("marzahn");
   await page.ladder("side");
@@ -239,7 +244,7 @@ waiting("BH-326 the reply 2 turns the button solid, quotes the reply and moves t
   assert.match(listed(page.html()), /Bedroom side/, "open again");
 });
 
-waiting("BH-326 an unclear reply changes nothing and says why", async (t) => {
+test("BH-326 an unclear reply changes nothing and says why", async (t) => {
   const page = await visit(t);
   await page.flat("marzahn");
   await page.ladder("side");

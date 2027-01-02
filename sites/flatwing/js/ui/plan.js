@@ -3,8 +3,9 @@
 import { MARZAHN_FLAT } from "../marzahn_flat.js";
 import { settle } from "../settle.js";
 import { sunOf } from "../sun.js";
+import { readPlanSheet } from "./read_file.js";
 import { KREUZBERG_FLAT } from "../world/sample_flat.js";
-import { correct } from "./store.js";
+import { correct, floorOf, setFloor } from "./store.js";
 import { esc, unitIn } from "./views/html.js";
 import { icon } from "./views/icons.js";
 
@@ -60,7 +61,7 @@ async function asBlob({ data, width, height }) {
  * load: () => the plan step's module. box: () => a new element. onFlat: (flatId, reading or null).
  * pictureOf: (flatId) => the floor plan its file held, or null: the step then opens with it (BH-256).
  */
-export function createStep({ load, box, onFlat, pictureOf = () => null, toBlob = asBlob }) {
+export function createStep({ load, box, onFlat, pictureOf = () => null, toBlob = asBlob, sheet = readPlanSheet }) {
   const steps = new Map();
   return {
     /** After every redraw while the plan of this flat is open. */
@@ -74,7 +75,7 @@ export function createStep({ load, box, onFlat, pictureOf = () => null, toBlob =
         const { mountPlanStep } = await load();
         // The rooms tapped away go along: the drawing still counts them when it numbers its rooms.
         const told = (reading, about) => onFlat(flat.id, about?.gone?.length && reading ? { ...reading, gone: about.gone } : reading ?? null);
-        step.mounted = mountPlanStep(step.element, { size: flat.size, onFlat: told });
+        step.mounted = mountPlanStep(step.element, { size: flat.size, onFlat: told, sheet });
         creditUnder(step);
         const picture = pictureOf(flat.id);
         // A picture that cannot be handed over leaves the step as it is: the visitor chooses one.
@@ -147,7 +148,12 @@ export function takePlan(state, flatId, reading) {
   // The plan step says "no reading" before it reads another picture. So a reading that follows one is of the same
   // picture, with a room tapped away or another listed size: what the visitor said about it stays.
   const said = reading && before ? { street: before.street, sleep: samePlace(before, reading, before.sleep) ? before.sleep : undefined } : {};
-  return keep(state, flatId, reading && { ...reading, ...said });
+  const next = keep(state, flatId, reading && { ...reading, ...said });
+  // The floor printed on a sales sheet counts where nobody said one, and the page says where it is from (BH-394).
+  const floor = reading?.sheetFloor;
+  if (!Number.isInteger(floor) || floorOf(next.flats.find((f) => f.id === flatId)) !== null) return next;
+  const told = setFloor(next, flatId, floor);
+  return told === next ? next : { ...told, flats: told.flats.map((f) => (f.id === flatId ? { ...f, floorFrom: floor } : f)) };
 }
 
 /** The listed size typed under the plan step: the step needs it to scale a plan that has no scale bar. */
@@ -200,7 +206,9 @@ export function planView(state, flatId) {
   const number = numbers(plan);
   const list = [...plan.rooms].sort((a, b) => number.get(a.id) - number.get(b.id));
   const name = (room) => esc(room.name ?? `Room ${number.get(room.id)}`);
-  const rooms = `<p class="sizes">${list.map((r) => `<span>${name(r)}${r.m2 === undefined ? "" : `: <b>${r.m2.toFixed(1)} m²</b>`}</span>`).join(" ")}</p>`;
+  // Of a sales sheet: a room agrees with its printed area, or it is shown as not sure (BH-394).
+  const witness = (r) => (plan.source !== "sheet" ? "" : r.sure ? ", agrees with the sheet" : r.printed === undefined ? ", not sure" : `, not sure: the sheet prints ${r.printed.toFixed(2)} m²`);
+  const rooms = `<p class="sizes">${list.map((r) => `<span>${name(r)}${r.m2 === undefined ? "" : `: <b>${r.m2.toFixed(1)} m²</b>${witness(r)}`}</span>`).join(" ")}</p>`;
   // Which rooms have a window on the street, and which only on the other side. Nothing before the street is said.
   const facing = (label, has) => {
     const names = plan.street ? list.filter((r) => has(r.sides ?? [])).map(name) : [];

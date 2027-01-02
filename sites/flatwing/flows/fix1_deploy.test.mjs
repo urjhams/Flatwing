@@ -12,7 +12,7 @@ import { READERS } from "./reader_files.mjs";
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const PACKAGE = fileURLToPath(new URL("../../../packages/plan-reader", import.meta.url));
 const CHECK = join(SITE, "scripts/check_deploy.mjs");
-const REACHED = ["flatten.js", "pdf/read_pdf.js", "read_plan.js", "sheet/checks.js", "sheet/facts.js", "sheet/find_flat.js", "sheet/lines.js", "sheet/marks.js", "sheet/ocr.js", "sheet/read_sheet.js", "sheet/thin_walls.js", "sheet/words.js", "slant.js", "square.js", "to_flat.js", "ui/corner_math.js", "ui/corners.js", "ui/plan_math.js", "ui/plan_step.css", "ui/plan_step.js"];
+const REACHED = ["flatten.js", "pdf/read_pdf.js", "read_plan.js", "sheet/checks.js", "sheet/facts.js", "sheet/find_flat.js", "sheet/lines.js", "sheet/marks.js", "sheet/ocr.js", "sheet/read_sheet.js", "sheet/table.js", "sheet/thin_walls.js", "sheet/words.js", "slant.js", "square.js", "to_flat.js", "ui/corner_math.js", "ui/corners.js", "ui/plan_math.js", "ui/plan_step.css", "ui/plan_step.js"];
 const VENDOR = ["js/vendor/three.module.js", "js/vendor/three.core.js"];
 
 function temporary(t) {

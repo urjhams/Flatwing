@@ -62,7 +62,7 @@ test("the sun of an added address is worked out from the register's house, and w
   const text = panel(state, "sun");
   // changed by the plan of 2026-12-25, parts N and S (D-021): three dates, and the walls in two columns
   assert.match(text, /Street wall Yard wall 21 March 1[12](\.\d)? h on every floor 0(\.\d)? h on every floor/);
-  assert.match(text, /our own calculation from the city of Berlin's building model, clear sky, 21 March, 21 June and 21 December, 2026-12-24/);
+  assert.match(text, /our own calculation from the city of Berlin's building model, clear sky, 21 March, 21 June and 21 December, 24 Dec 2026/);
   assert.equal(figure(flatWith({}, true), "sun"), "looking it up street side");
 });
 
@@ -81,7 +81,7 @@ test("the next parks come from the city's green spaces of at least 3,000 m², to
   assert.match(parks.date, /^20\d\d-\d\d-\d\d$/);
   const state = flatWith({ parks });
   assert.equal(figure(state, "green"), "202 m Skalitzer Str. 121");
-  assert.match(panel(state, "green"), /Bethanien: 235 m.*gruenanlagen.*date it was read, 20\d\d/);
+  assert.match(panel(state, "green"), /Bethanien: 235 m.*gruenanlagen.*date it was read, \d{1,2} [A-Z][a-z]{2} 20\d\d/);
   const none = await berlin.parks(MATCH.at, stand({}));
   assert.equal(none.value, null);
   assert.match(none.reason, /no green space of 3,000 m² or more within 1 km/);
@@ -96,7 +96,7 @@ test("the next shops come from the baked OpenStreetMap list, with its date and c
   assert.match(shops.source, /© OpenStreetMap contributors/);
   const state = flatWith({ shops });
   assert.equal(figure(state, "food"), "30 m Near");
-  assert.match(panel(state, "food"), /Grocery shop 50 m.*straight line.*© OpenStreetMap contributors.*2026-12-24/);
+  assert.match(panel(state, "food"), /Grocery shop 50 m.*straight line.*© OpenStreetMap contributors.*24 Dec 2026/);
   assert.equal(state.flats.at(-1).facts.supermarket_m.value, 30);
   const failed = await berlin.shops(MATCH.at, async () => { throw new Error("down"); });
   assert.equal(failed.value, null);

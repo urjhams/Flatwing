@@ -983,6 +983,25 @@ export class AssistantMount {
   }
 
   /**
+   * The answer of a partner's agent network to one question, outside the chat (BH-328). The visitor said yes on the
+   * page's own card. It throws where there is no model or no answer.
+   */
+  static async partner(url, text, { load = () => AssistantMount.load(), kit = () => import(new URL("runtime/runner.js", SITE).href) } = {}) {
+    const engine = await load();
+    if (!engine || AssistantMount.needsKey(engine)) throw new Error("no model");
+    if (!engine.top) await engine.loadTop();
+    const { DeadlineClock } = await kit();
+    const session = await (engine.resolveUnguarded ?? engine.resolveRemote.bind(engine))(url, []);
+    const composition = { remoteCalls: 0, peerCalls: new Map(), maxRemoteCalls: 0, maxCallsPerPeer: 0, agentCalls: 0, maxAgentCalls: 4, deadline: Date.now() + 45_000 };
+    composition.clock = new DeadlineClock(composition);
+    try {
+      return (await session.invoke({ user_message: { text } }, { composition })).result.text;
+    } finally {
+      composition.clock.end();
+    }
+  }
+
+  /**
    * Hand a question to the kit's chat. Answers shows what comes back.
    *
    * :param wanted: Tells, once the runtime is there, whether the question is still to be sent.

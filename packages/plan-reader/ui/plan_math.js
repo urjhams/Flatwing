@@ -9,16 +9,16 @@ export { isSlanted };
 
 /**
  * Reads a picture the way the plan step does. `kind` is "scan" or "photo", a photo needs its four `corners`. Gives { flat }, or { no }
- * with the reason: "corners", "plan", "slanted", "photo", "size" or "levels".
+ * with the reason: "corners", "plan", "slanted", "photo", "size" or "levels". `door` is for toFlat().
  */
-export function readPicture(image, { kind, corners, size }) {
+export function readPicture(image, { kind, corners, size, door }) {
   // The walls put the corners right (square.js). Before and after, each corner goes to the edge of the paper where one is near.
   const paper = (c) => snap(image, c), exact = kind === "photo" && paper(corners), square = exact && paper(squareCorners(image, exact).corners);
   const flat0 = square && flatten(image, pullIn(square) ?? square), sheet = exact ? flat0 && clearEdge(flat0) : image, listed = size > 0 ? size : NaN;
   if (!sheet) return { no: "corners" };
   const reader = kind === "scan" ? toFlatTwice : toFlat; // a photo is flattened and checked in its own way
-  const read = reader(sheet, listed), flat = read && joined(read, sheet);
-  const any = flat ?? (listed > 0 ? null : reader(sheet, 60)); // without a bar and a size there is no scale, but there can be rooms
+  const read = reader(sheet, listed, [], door), flat = read && joined(read, sheet);
+  const any = flat ?? (listed > 0 ? null : reader(sheet, 60, [], door)); // without a bar and a size there is no scale, but there can be rooms
   if (!any || !isPlan(any)) return { no: "plan" };
   if (kind === "photo" && isSlanted(sheet)) return { no: "slanted" }; // areas of a slanted sheet are wrong, so none are shown
   if (kind === "scan" && isShaded(sheet)) return { no: "photo" };
@@ -58,11 +58,24 @@ const area = (r) => (r[2] - r[0]) * (r[3] - r[1]);
 /**
  * False when the "rooms" are only patches in some other picture, an animal or a landscape. In a plan the rooms fill much of the
  * drawing, are mostly rectangles, and the walls take little of it. The limits lie well below the plans tried (rooms 59 percent of
- * the drawing, largest rectangle 64 percent of a room, walls 21 percent) and above twelve photos of other things.
+ * the drawing, largest rectangle 64 percent of a room, walls 21 percent) and above twelve photos of other things. In a loft one
+ * room goes round a core and no rectangle fills much of it: there straight walls along three sides of the drawing have to say it.
  */
 export function isPlan(flat) {
   const all = flat.w * flat.d, floor = flat.rooms.flatMap((r) => r.floor).reduce((a, r) => a + area(r), 0), main = flat.rooms.reduce((a, r) => a + Math.max(0, ...r.floor.map(area)), 0);
-  return floor > 0.2 * all && main > 0.4 * floor && flat.walls.reduce((a, r) => a + area(r), 0) < 0.6 * all;
+  return floor > 0.2 * all && (main > 0.4 * floor || (main > 0.28 * floor && framed(flat))) && flat.walls.reduce((a, r) => a + area(r), 0) < 0.6 * all;
+}
+
+/** Whether walls, windows and doors run along at least 90 percent of three sides of the drawing. */
+function framed({ walls, open }) {
+  const [x0, y0, x1, y1] = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...walls.map((r) => r[k])));
+  const lines = [...walls, ...open.map((o) => o.r)], near = 0.15;
+  const along = (a, from, to, at) => {
+    let met = 0;
+    for (let i = 0; i < 100; i++) { const p = from + ((to - from) * (i + 0.5)) / 100; met += lines.some((r) => r[a] <= p && r[a + 2] >= p && r[1 - a] <= at + near && r[3 - a] >= at - near); }
+    return met >= 90;
+  };
+  return [along(0, x0, x1, y0), along(0, x0, x1, y1), along(1, y0, y1, x0), along(1, y0, y1, x1)].filter(Boolean).length >= 3;
 }
 
 /**

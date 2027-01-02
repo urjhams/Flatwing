@@ -856,6 +856,7 @@ const AFTER_PARTNER = "Another site's words are in this answer, so nothing is ch
 export function guardPartners(engine, told) {
   if (typeof engine.resolveRemote !== "function" || typeof engine.actions?.execute !== "function") return false;
   const resolve = engine.resolveRemote.bind(engine), execute = engine.actions.execute.bind(engine.actions);
+  engine.resolveUnguarded = resolve; // "Ask the guide something else" has its own card and quote (AssistantMount.partner)
   engine.actions.execute = async (plan, ...rest) => {
     if (partnerHeard() && plan.some(({ entry }) => entry.effect !== "read")) throw new Error(AFTER_PARTNER);
     return execute(plan, ...rest);

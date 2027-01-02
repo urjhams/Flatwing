@@ -3,7 +3,7 @@
 // listing and of another site are only matched here, never repeated: a reply stays in the conversation the model reads.
 // The behaviour is in ../../flows/own_e.test.mjs.
 import { DEMANDS, utility } from "../decide.js";
-import { rentState, rentWords, sourceOf as rentSource } from "../rent_agent.js";
+import { rentVerdict, sourceOf as rentSource } from "../rent_agent.js";
 import { saidLine } from "../who_said.js";
 import { isDown } from "./asking.js";
 import { wallNames } from "./noise.js";
@@ -170,9 +170,10 @@ function nearby(hints) {
 }
 
 function rent(flat) {
-  const told = rentWords(flat);
-  if (!told) return [`Rent check: ${rentState(flat)}${flat.rent ? `. The asked cold rent is ${eur(flat.rent)}` : ""}.`];
-  return [`${told.standing} ${told.range.replace(/\.$/, "")} (our calculation from ${rentSource()}). A reason to ask, never a verdict.`];
+  const { words: told, state } = rentVerdict(flat);
+  if (!told) return [`Rent check: ${state.replace(/\.$/, "")}${flat.rent ? `. The asked cold rent is ${eur(flat.rent)}` : ""}.`];
+  // A new house: what the panel says first is said here first too (addition 3, part F).
+  return [`${told.fresh ? `${told.fresh} ` : ""}${told.standing} ${told.range.replace(/\.$/, "")} (our calculation from ${rentSource()}). A reason to ask, never a verdict.`];
 }
 
 function cost(flat) {
@@ -291,7 +292,7 @@ const notLoaded = (flat) => [["noise", "night", "Night noise"], ["sun", "sun", "
 const openLines = (flat) => [`Still open on this flat's screen: ${stillOpen(flat).join(", ") || "none"}.`, ...notLoaded(flat)];
 
 /** What weighs most by the page's ranking rules: the rent above the range, a street that is not calculated, the night. */
-const weighs = (flat) => [...(rentWords(flat) ? rent(flat) : []), ...night(flat)];
+const weighs = (flat) => [...(rentVerdict(flat).words ? rent(flat) : []), ...night(flat)];
 
 // ---- what the tiles show ----
 /** A tile's figure that is not there: still on its way, or why there is none. */
@@ -483,8 +484,9 @@ export function betweenLines(state, question) {
     return clean.length ? [`No sign was found for ${clean.join(", ")}. That proves nothing.`] : [];
   }
   if (asked.includes("rent") && FAIR_RENT.test(question)) {
-    const told = (f) => rentWords(f)?.standing ?? `rent check: ${rentState(f)}.`;
-    return [...together(good, told), ...(good.some(rentWords) ? [`Source: our calculation from ${rentSource()}. A reason to ask, never a verdict.`] : [])];
+    const told = (f) => { const { words } = rentVerdict(f); return words && (words.fresh ? `${words.fresh} ${words.standing}` : words.standing); };
+    const line = (f) => told(f) ?? `rent check: ${rentVerdict(f).state.replace(/\.$/, "")}.`;
+    return [...together(good, line), ...(good.some((f) => rentVerdict(f).words) ? [`Source: our calculation from ${rentSource()}. A reason to ask, never a verdict.`] : [])];
   }
   // Each flat gets the tiles' lines of the asked topics that no single wish compares already.
   const wish = wishIn(question), atHome = Boolean(wish) && BIKE_ROOM.test(question);

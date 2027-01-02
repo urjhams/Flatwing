@@ -32,7 +32,7 @@ test("for the fairest rent the page gives each flat's rent check, not the lowest
   assert.deepEqual(lines, [
     "Kreuzberg: The asked rent is 241 to 504 € a month above the top of the official range.",
     "Marzahn: The asked rent is inside the official range.",
-    "Source: our calculation from Berliner Mietspiegel 2026, data of 1 September 2025. A reason to ask, never a verdict.",
+    "Source: our calculation from Berliner Mietspiegel 2026, data of 1 Sep 2025. A reason to ask, never a verdict.",
   ]);
   const text = checkedReply("Marzahn has the fairest rent.", question, state);
   assert.match(text, /This page: Marzahn: The asked rent is inside the official range\./);

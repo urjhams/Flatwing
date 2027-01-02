@@ -38,6 +38,7 @@ test("Send it on an owner's card sends the flat number to that site and opens WS
   assert.equal(asked.length, 1);
   assert.deepEqual(asked[0].slice(1), ["check_unit", { refs: ["WS-101"] }]);
   assert.match(asked[0][0], /lindenhof/);
+  await page.press("see-flat", "kreuzberg"); // BH-280: the flat's page opens on "See this flat"
   assert.match(page.byId("pages").innerHTML, /data-id="kreuzberg" aria-current="true"/, "the sample WS-101 is open");
   assert.doesNotMatch(page.byId("land").innerHTML, /Ask Lindenhof Homes/);
 });
@@ -67,6 +68,7 @@ test("a dropped file's floor plan reaches the Rooms step of its flat (BH-256)", 
   page.byId("pages").querySelector = (s) => (s === "#planstep" ? { replaceChildren() {} } : null);
   await drop(page, "expose.pdf");
   await page.search();
+  await page.press("see-flat", "added-1"); // BH-280
   await page.press("panel", "rooms");
   assert.deepEqual(loaded, [[{ blobOf: plan.data }, { kind: "scan" }]]);
 });

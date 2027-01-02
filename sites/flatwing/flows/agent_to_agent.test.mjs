@@ -176,7 +176,7 @@ for (const [partner, question, words] of [PARTNER_CASES[0], PARTNER_CASES[3]]) {
     assert.match(said, asked(partner));
     assert.match(said, quoted(partner === LINDENHOF ? ABOUT + question : question));
     assert.match(said, answered(partner));
-    assert.match(said, /answered\b[^“"]{0,20}5 January 2027[^“"]{0,12}10[:.]07/, "the date and the time it was received");
+    assert.match(said, /answered\b[^“"]{0,20}5 Jan 2027[^“"]{0,12}10[:.]07/, "the date and the time it was received");
     assert.ok(said.includes(words), said);
     assert.ok(!said.includes(EM_DASH));
     assert.ok(!page.flatPage().includes(words) && !asked(partner).test(page.flatPage()), "in the answer panel only");

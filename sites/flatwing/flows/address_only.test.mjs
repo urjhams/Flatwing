@@ -170,7 +170,9 @@ waiting("a pasted listing that names no address is attached to the open address-
   assert.ok(checkFlat(flat), "it is checked like any listing");
   const html = flatView(state);
   assert.ok(!words(html).includes("needs the listing"));
-  assert.match(words(html), /Frau Weber/);
+  // BH-326: no line under a question names a person. A private owner has no agent, and the section says so.
+  assert.doesNotMatch(words(html), /Frau Weber/);
+  assert.match(words(html), /This owner has no agent yet\./);
   assert.match(asked("pets", state), /Haustiere sind erlaubt/);
   noMessage(asked("pets", state));
   atViewing(flatView(state), /./);

@@ -65,7 +65,11 @@ const SOURCE = { url: 1, date: 1 };
 const QUOTES = list({ source: 1, date: 1, words: 1 }, 1_400);
 /** What only the owner can say about the rent, from a site or a card: a year, yes or no, the id of an exception. */
 const RENT = Object.fromEntries(Object.values(RENT_UNIT).map(([field]) => [field, 1]));
+/** An owner's agent's answer to a question or about a claim (contract "Owner agent's answer"). */
+const OWNER = { ref: 1, known: 1, answer: 1, condition: 1, rule: 1, question: 1, statement: 1, kind: 1, onward: { by: 1, as_of: 1 }, by: 1, as_of: 1 };
 const USED = {
+  answer_question: OWNER,
+  answer_claim: OWNER,
   check_unit: {
     ref: 1, known: 1, other_listing: 1, by: 1, as_of: 1, trial: 1, answers: { side: 1, cats: 1, offer: 1, heat: 1, ...RENT },
     units: list({ ref: 1, known: 1, as_of: 1, bedroom: 1, floor: 1, pets: 1, viewings: 1, ...RENT }, 6_000),
@@ -106,10 +110,15 @@ function used(reply, fields) {
 const DRAWN = [[/```[\s\S]*?(?:```|$)/g, " "], [/<\/?[a-z!][^<>]*>?/gi, " "], [/!?\[([^\]]*)\]\([^)]*\)/g, "$1"],
   [/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi, "(link removed)"], [/\*\*|__|`|^#+\s/gm, ""]];
 
+/** The same words with nothing drawn, line breaks kept and no cut at 600 (the guide's answer, js/tasks/register.js). */
+export function bareWords(text) {
+  const bare = String(text ?? "").slice(0, MOST.all).replace(/\p{Cf}+/gu, "");
+  return DRAWN.reduce((out, [what, by]) => out.replace(what, by), bare);
+}
+
 /** Free words of another site, as a partner's agent answers them: plain text, at most 600 characters. */
 export function plainWords(text) {
-  const bare = String(text ?? "").slice(0, MOST.all).replace(/\p{Cf}+/gu, "");
-  return clean(DRAWN.reduce((out, [what, by]) => out.replace(what, by), bare).replace(/\s+/g, " ").trim());
+  return clean(bareWords(text).replace(/\s+/g, " ").trim());
 }
 
 /** The manifest's text, up to the limit. A longer one is not read to its end. */

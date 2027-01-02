@@ -63,6 +63,8 @@ const OTHER_CITY = new RegExp(`,[ \\t]*(${LARGE_CITIES})(?:-\\p{Lu}\\p{L}+)?(?=(
 // What follows a hyphen is a part of the town, whatever its name: "Frankfurt-Innenstadt", "Frankfurt-Westend".
 const TOWN_OUTSIDE = new RegExp(`^(?:${LARGE_CITIES}|Schönefeld|Waltersdorf|Waßmannsdorf|Großziethen)(?!\\p{L})`, "iu");
 const BERLIN_NEXT = /^[\s,]*Berlin(?!\p{L})/iu;
+// Every postcode of the city's register of streets (data/baked/streets.json; data/tests/postcodes.test.mjs holds them equal).
+export const POSTCODES = new Set("10115,10117,10119,10178,10179,10243,10245,10247,10249,10315,10317,10318,10319,10365,10367,10369,10405,10407,10409,10435,10437,10439,10551,10553,10555,10557,10559,10585,10587,10589,10623,10625,10627,10629,10707,10709,10711,10713,10715,10717,10719,10777,10779,10781,10783,10785,10787,10789,10823,10825,10827,10829,10961,10963,10965,10967,10969,10997,10999,12043,12045,12047,12049,12051,12053,12055,12057,12059,12099,12101,12103,12105,12107,12109,12157,12159,12161,12163,12165,12167,12169,12203,12205,12207,12209,12247,12249,12277,12279,12305,12307,12309,12347,12349,12351,12353,12355,12357,12359,12435,12437,12439,12459,12487,12489,12524,12526,12527,12555,12557,12559,12587,12589,12619,12621,12623,12627,12629,12679,12681,12683,12685,12687,12689,13051,13053,13055,13057,13059,13086,13088,13089,13125,13127,13129,13156,13158,13159,13187,13189,13347,13349,13351,13353,13355,13357,13359,13403,13405,13407,13409,13435,13437,13439,13465,13467,13469,13503,13505,13507,13509,13581,13583,13585,13587,13589,13591,13593,13595,13597,13599,13627,13629,14050,14052,14053,14055,14057,14059,14089,14109,14129,14163,14165,14167,14169,14193,14195,14197,14199,15537,15566,15569".split(","));
 export const BERLIN_ONLY = "Flatwing knows Berlin only for now.";
 
 /** True when the text names Berlin or one of its districts. */
@@ -99,7 +101,9 @@ export function elsewhere(text) {
     const [, lead, plz, town = ""] = m;
     if (NOT_A_PLACE.test(town) || A_COUNT.test(town)) continue;
     if (BERLIN_NEXT.test(text.slice(m.index + lead.length + plz.length))) continue;
-    if (!(+plz < 10115 || +plz > 14199 || TOWN_OUTSIDE.test(town))) continue;
+    // A number in Berlin's range that the register does not have, with a town's name behind it, is another town's (12529
+    // Selchow). Without a name it may be mistyped, and is left to the register.
+    if (!(+plz < 10115 || +plz > 14199 || TOWN_OUTSIDE.test(town) || (!POSTCODES.has(plz) && PLACE_NAME.test(town.trim())))) continue;
     const at = before(text.slice(0, m.index + lead.length));
     // "Nur 2" is no street, so it needs a known town behind the number to read as one.
     const address = (at.numbered && (at.street || TOWN_OUTSIDE.test(town))) || ((at.atStart || at.street) && PLACE_NAME.test(town.trim()));
@@ -113,12 +117,14 @@ export function elsewhere(text) {
 }
 
 // What may follow street and number and says nothing more: Berlin, with a district or not, and the country.
+// A district between the number and the postcode, as portals write it: ", Kreuzberg" and ", Mitte (Ortsteil)".
+const DISTRICT_LAST = new RegExp(`(?<=\\d\\s?[a-z]?)\\s*,\\s*(?:${DISTRICTS.join("|")})(?:\\s*\\((?:Ortsteil|Bezirk)\\))?\\s*$`, "iu");
 const BERLIN_AFTER = new RegExp(`(?:[,\\s]+(?:Berlin(?:[-\\s](?:${DISTRICTS.join("|")}))?|Germany|Deutschland))+\\s*$`, "i");
 
 /** Read "Turmstr. 21, 10559 Berlin" as {street, number, suffix, plz}, or null. */
 export function parseAddress(text) {
   const plz = /\b(1[0-4]\d{3})\b/.exec(text)?.[1] || null;
-  const line = text.trim().replace(/(str\.)(?=\d)/gi, "$1 ").replace(/[,\s]*\b(?:D-)?1[0-4]\d{3}\b.*$/s, "").replace(BERLIN_AFTER, "");
+  const line = text.trim().replace(/(str\.)(?=\d)/gi, "$1 ").replace(/[,\s]*\b(?:D-)?1[0-4]\d{3}\b.*$/s, "").replace(BERLIN_AFTER, "").replace(DISTRICT_LAST, "");
   const m = /^(\p{L}.*?)\s+(\d{1,4})\s?([a-zA-Z])?$/su.exec(line);
   if (!m) return null;
   const street = m[1].replace(/(s)tr\.?$/iu, "$1traße").replace(/(s)tr\.(?=\s)/iu, "$1traße").replace(/(s)trasse/iu, "$1traße").replace(/\s+/g, " ").trim();
@@ -175,6 +181,23 @@ export async function findAddress(text, get) {
   // Without a letter, the plain number wins. When there are only lettered houses, they are the choice.
   const plain = found.filter((x) => !/\d[A-Z],/.test(x.label));
   return a.suffix || !plain.length ? found : plain;
+}
+
+/**
+ * For an address the register does not have: the nearest house of the same street that it has, as findAddress gives
+ * it, else null. Null too where the register has the address itself. The same number without its letter first, then
+ * one and two numbers on either side.
+ */
+// ponytail: five numbers asked one after the other; one request for the whole street if a sixth is ever needed.
+export async function nextDoor(text, get) {
+  const a = !(text.length <= SHORT && elsewhere(text)) && typedAddress(text);
+  if (!a || (await findAddress(text, get)).length) return null;
+  const town = a.plz ? `, ${a.plz} Berlin` : "";
+  for (const number of [a.suffix && a.number, a.number - 1, a.number + 1, a.number - 2, a.number + 2].filter((n) => n > 0)) {
+    const [house] = await findAddress(`${a.street} ${number}${town}`, get);
+    if (house) return house;
+  }
+  return null;
 }
 
 // A Berlin postcode, not a sum of money or a size.

@@ -37,7 +37,7 @@ export function mountSheet($, moved) {
   };
   // While a consent card waits for its answer the sheet has no low stop: it would put the card out of sight.
   const set = (to) => {
-    const at = STOPS[to].name === "low" && sheet.querySelector('#pages :is([data-action$="send"], .ns-consent-actions):not([hidden] *)') ? MIDDLE : to;
+    const at = STOPS[to].name === "low" && sheet.querySelector('#pages :is([data-action$="send"], .ns-consent-actions, #ask-card):not([hidden] *)') ? MIDDLE : to;
     STOPS.forEach((stop, i) => sheet.classList.toggle(stop.mark, i === at));
   };
   // The page moves the sheet too (a card, a typed field, the start screen): the handle says what is, whoever did it.

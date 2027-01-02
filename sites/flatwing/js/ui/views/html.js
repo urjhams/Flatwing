@@ -1,6 +1,14 @@
 // What the views share. Text from a listing is data, so it is escaped before it goes into HTML.
 export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export const day = (date) => (date ? new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "date not known");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/**
+ * The one date style of the page (BH-375): short with the year, "31 Dec 2026". Every date that is shown goes through here.
+ * The months are written out: browsers do not agree on them ("Sep" or "Sept").
+ */
+export function day(date) {
+  const at = new Date(date ?? NaN);
+  return Number.isNaN(at.getTime()) ? "date not known" : `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
+}
 /** Under an answer of another site of which js/peer.js left something out. */
 /** A number field with the unit its label names: the sheet draws it in the field, after the number (parts.css). */
 export const unitIn = (label, input) => { const unit = /€|m²/.exec(label)?.[0]; return unit ? `<span class="unit" data-unit="${unit}">${input}</span>` : input; };

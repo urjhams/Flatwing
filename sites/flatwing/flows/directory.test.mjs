@@ -75,6 +75,8 @@ function network(t, { list = DIRECTORY, manifest = MANIFEST, catalog = CATALOG, 
     fetch: async (url, options = {}) => {
       if (String(url).endsWith("/data/directory.json")) return seen.loaded++, Response.json(list);
       if (/gdi\.berlin\.de|bvg\.transport|\/data\/baked\//.test(url)) return Response.json({ features: [], journeys: [] });
+      // The two addresses of the model (BH-264: the page's own agent-manifest.json and the relay it names) are not counted.
+      if (/\/sites\/flatwing\/agent-manifest\.json$|\/chat\/completions$/.test(url)) return Response.json(manifest);
       seen.fetched.push(String(url));
       seen.options.push(options);
       return answer ? answer(options) : Response.json(manifest);

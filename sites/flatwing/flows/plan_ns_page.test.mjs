@@ -327,7 +327,7 @@ test("the running page asks for the night hints once, when the panel opens, and 
   await page.press("panel", "sun"); await page.press("panel", "night");
   assert.equal(files(), 1);
   const said = words(page.html().slice(page.html().indexOf("<h4>Worth a look at night"), page.html().indexOf("<h3>What the city knows")));
-  assert.match(said, /^Worth a look at night 2 bars or pubs within 100 m , a reason to ask or to visit at night\. This page: computed from © OpenStreetMap contributors \(ODbL\), 2026-12-25/);
+  assert.match(said, /^Worth a look at night 2 bars or pubs within 100 m , a reason to ask or to visit at night\. This page: computed from © OpenStreetMap contributors \(ODbL\), 25 Dec 2026/);
   assert.doesNotMatch(said, /\bdB\b|quiet/);
   assert.deepEqual(ranking(link.get()).map((r) => [r.id, r.mid]), before);
 });

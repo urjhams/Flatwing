@@ -176,8 +176,10 @@ export function readFacts(words) {
     const taken = new Set();
     line.forEach((whole, i) => {
       if (!taken.has(whole) && !LABELS.address.test(whole.text)) address(whole, false);
+      // "3. OG | 2 Zimmer | 52,62 m² | Balkon": one line that gives count and size between bars speaks of the flat
+      const said = parts(whole), heading = said.length > 2 && said.some((p) => ROOMS_FIRST.test(p.text)) && said.filter((p) => SIZE.test(p.text)).length === 1;
       const next = line[i + 1], near = next && next.box[0] - whole.box[2] < 20 * whole.h;
-      for (const part of parts(whole)) {
+      for (const part of said) {
         const { text, box } = part;
         let at = 0;
         for (const name of roomNames(text)) {
@@ -193,7 +195,8 @@ export function readFacts(words) {
         if (TOP.test(text)) top = true;
         const first = SIZE_FIRST.exec(text), count = ROOMS_FIRST.exec(text);
         if (first) add("size", size(first[1]), box, "label", LIVING.test(first[2]) || doubtful(whole, whole, line, first[2]));
-        if (count) add("rooms", rooms(count[1]), box, "line", stamp(whole, line) || owned(whole, whole, line, false));
+        if (heading && SIZE.test(text)) add("size", size(SIZE.exec(text)[1]), box, "line");
+        if (count) add("rooms", rooms(count[1]), box, "line", !heading && (stamp(whole, line) || owned(whole, whole, line, false)));
 
         for (const [key, re] of Object.entries(LABELS)) {
           const m = re.exec(text);

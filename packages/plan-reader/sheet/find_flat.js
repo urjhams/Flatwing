@@ -94,6 +94,25 @@ function plainOnce(image) {
   return { data: out, width: w, height: h };
 }
 
+/**
+ * Only the dark lines without colour of a coloured picture, black on white: dark grey walls on a wood floor as dark as they are,
+ * with tiles and furniture. At double size, as such walls are often 3 to 5 pixels thick. null where the picture has no colour.
+ * ponytail: fixed limits of grey and colour. Walls paler than 130 or tinted stay unread; take them from the picture when one shows up.
+ */
+export function darkWalls(image) {
+  const { data, width, height } = image, out = new Uint8ClampedArray(data.length).fill(255);
+  let coloured = 0;
+  for (let o = 0; o < data.length; o += 4) {
+    const r = data[o], g = data[o + 1], b = data[o + 2], most = Math.max(r, g, b), by = most - Math.min(r, g, b);
+    if (by > 45) coloured++;
+    // a thin line of a window on paper comes out paler than it was drawn: it keeps its grey
+    if (most < 160 && by < 32) out[o] = out[o + 1] = out[o + 2] = most < 130 ? 0 : most;
+  }
+  if (coloured < width * height * 0.02) return null;
+  const walls = { data: out, width, height };
+  return Math.max(width, height) <= 1400 ? resized(walls, 2) : walls;
+}
+
 /** Grain: most pixels differ from their neighbour. Paper and walls are even, so a clean or a soft picture has none. */
 function grainy({ data, width: w, height: h }, share = 0.5) {
   let even = 0, n = 0;
@@ -126,9 +145,9 @@ export function degrained(image) {
 /**
  * The flats in the ink of a picture: `frames`, the flat first and more than one only where something else looks like a second
  * level, which is then read with it and never left out without a word. Also the scale bar. `faint` also has the thin lines,
- * `shell` the strokes as thick as a wall.
+ * `shell` the strokes as thick as a wall. With `fine` a core of slimmer walls that stands free inside the flat is kept too, if it has a door.
  */
-export function flats(ink, faint, w, h) {
+export function flats(ink, faint, w, h, fine = false) {
   // A wall is first taken to be as thick as its share of the page. Where nothing qualifies so, the walls are slimmer than that.
   for (let k = Math.max(5, Math.round(Math.max(w, h) / 150)); ; k = Math.max(5, k - 3)) {
     let found = flatsOf(ink, faint, w, h, k);
@@ -150,6 +169,10 @@ export function flats(ink, faint, w, h) {
       const [x0, y0, x1, y1] = g.box;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) found.shell[y * w + x] |= slim.shell[y * w + x];
       found.frames.push(g.box);
+    }
+    if (fine) for (const { box, gaps } of [...slim.groups, ...wide]) {
+      if (!gaps || box[0] < main.box[0] || box[1] < main.box[1] || box[2] > main.box[2] || box[3] > main.box[3] || area(box) < area(main.box) * 0.02) continue;
+      for (let y = box[1]; y <= box[3]; y++) for (let x = box[0]; x <= box[2]; x++) found.shell[y * w + x] |= slim.shell[y * w + x];
     }
     return found;
   }

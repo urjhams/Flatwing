@@ -100,10 +100,15 @@ async function visit(t, reply = ALL) {
       assert.ok(button, `a button ${name} on the page: ${page.shown()}`);
       await page.click(button);
     },
+    // BH-326: an open question has no button of its own any more. Its way in is its entry of "Check at the viewing" with the
+    // field for a reply; the panel of one question opens as the assistant opens it (the action "ask").
     tile(fact) {
       const hit = buttons(page.html()).find((b) => b.tile && b.data.id === fact);
-      assert.ok(hit, `a tile for ${fact}`);
-      return hit;
+      if (hit) return hit;
+      const entry = new RegExp(`<li data-fact="${fact}">([\\s\\S]*?)</li>`).exec(page.html());
+      assert.ok(entry, `an entry of Check at the viewing for ${fact}`);
+      assert.match(page.html(), /<textarea\b[^>]*id="reply"/, "with the field for a reply");
+      return { attrs: "", text: words(entry[1]), data: { action: "ask", id: fact }, tile: true, dashed: true };
     },
     order: () => buttons(page.html()).filter((b) => b.data.action === "open" && !b.tile).map((b) => b.data.id),
     async flat(id) {
@@ -193,7 +198,7 @@ test("the answers of the card show at once, by message, not checked, the ranking
   assert.deepEqual(page.order(), before);
 });
 
-waiting("BH-326 the answers of the card show at once, by message, not checked, the ranking moves and Undo takes them back", async (t) => {
+test("BH-326 the answers of the card show at once, by message, not checked, the ranking moves and Undo takes them back", async (t) => {
   const page = await marzahn(t);
   await open(page);
   await page.press(/^undo$/i);
@@ -280,20 +285,20 @@ test("an answer the card cannot give is not taken and not shown", async (t) => {
   assert.doesNotMatch(page.html(), /<img/i);
 });
 
-waiting("BH-326 an answer the card cannot give is not taken and not shown", async (t) => {
+test("BH-326 an answer the card cannot give is not taken and not shown", async (t) => {
   const page = await marzahn(t, card({ side: "<img src=x>", price: "1" }));
   await open(page);
   stillListed(page, [/Bedroom side/]);
 });
 
-waiting("BH-326 declining sends nothing and says so", async (t) => {
+test("BH-326 declining sends nothing and says so", async (t) => {
   const page = await marzahn(t);
   await page.code(CODE);
   await page.press(DECLINE);
   stillListed(page);
 });
 
-waiting("BH-326 what is not a code is never sent", async (t) => {
+test("BH-326 what is not a code is never sent", async (t) => {
   const page = await marzahn(t);
   await page.code("my budget is 1,200 €");
   stillListed(page);

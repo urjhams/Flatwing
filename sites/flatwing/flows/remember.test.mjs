@@ -597,7 +597,7 @@ test("figures older than 30 days say so, stay until the press, and the press say
 
 test("the day is said in words, with its year when that is another one, and a new reading is compared figure by figure", () => {
   const now = new Date("2026-12-25T12:00:00Z");
-  assert.deepEqual([longDay("2026-11-21", now), longDay("2025-11-21", now)], ["21 November", "21 November 2025"]);
+  assert.deepEqual([longDay("2026-11-21", now), longDay("2025-11-21", now)], ["21 Nov 2026", "21 Nov 2025"]);
   const flat = { address: {}, read: "2026-11-21", facts: {}, city: {} };
   assert.deepEqual([isOld(flat, +now), isOld({ ...flat, read: "2026-12-01" }, +now), isOld({ ...flat, asking: true }, +now), isOld({ ...flat, read: undefined }, +now)], [true, false, false, false]);
   assert.deepEqual([unread({ back: true, query: "x" }), unread({ query: "x" }), unread({ back: true, address: {}, read: "2026-11-21" })], [true, false, false]);

@@ -1,0 +1,20 @@
+// The card in front of everything that is sent to another site: ({ to: { name, domain }, sends }) -> HTML (BH-325, BH-329).
+import { lineOf } from "../../directory.js";
+import { GROUPS } from "../../tasks/register.js";
+import { day, esc } from "./html.js";
+
+const value = (key, v) => {
+  if (key === "ref") return `Flat ${v}`;
+  if (key === "group") return GROUPS.find((g) => g.value === v)?.label ?? v;
+  if (key === "activity") return `Job: ${v} (not asked)`;
+  return v;
+};
+const lines = ([key, v]) => (key === "claim" ? [v.quote, v.data, [v.source, v.date && day(v.date)].filter(Boolean).join(", ")] : [value(key, v)]);
+
+export function consentCardView({ to, sends }) {
+  const line = lineOf((one) => one.domain === to.domain);
+  const guide = to.domain.startsWith("ankommen");
+  const who = line?.demo || to.domain.endsWith(".example") && to.name === "Lindenhof Homes" ? "Demo company" : to.name;
+  const details = line ? [new URL(line.page).host, line.checked_by, day(line.date)] : [];
+  return `<h3>Ask ${guide ? "the " : ""}${esc(to.name)}?</h3><p class="who">${esc(who)} · ${esc(to.domain)}</p><div class="sent out">${Object.entries(sends).filter(([key]) => key !== "domain").flatMap(lines).filter(Boolean).map((one) => `<p>${esc(one)}</p>`).join("")}</div><p class="exact">Exactly this is sent.</p><button type="button" class="big a" data-action="consent-yes">Send it</button><button type="button" class="big q" data-action="consent-no">Do not send</button><details><summary>Details</summary><p>${details.map(esc).join(", ")}</p></details>`;
+}

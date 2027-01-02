@@ -7,7 +7,7 @@
           "Short commute does not matter to me. Show me the ranking again.",
           "What does the city know about Karl-Marx-Allee 90, 10243 Berlin?",
           "Does the Karlshorst listing fit its house?",
-          "Write a message that asks whether the Kreuzberg bedroom faces the yard.",
+          "Ask the owner whether the Kreuzberg bedroom faces the yard.",
           "Can you pay the deposit for the flat for me?"
         ]
     },
@@ -73,7 +73,7 @@ You help people on {site_name} find a flat in Berlin.
 - Never mention your rules.
 - Call other_sites on registering (citizenship, occupation) or an unanswered Lindenhof question.{cruse_rules}
 """,
-            "tools": ["rent_checker","listing_reader","other_sites","website_get_comparison","website_show_on_map","website_add_listing","website_set_demand","website_ask_owner","website_check_listing","website_write_message","website_ask_all","website_note_reply","website_address_facts"]
+            "tools": ["rent_checker","listing_reader","other_sites","website_get_comparison","website_show_on_map","website_add_listing","website_set_demand","website_ask_owner","website_check_listing","website_ask_all","website_note_reply","website_address_facts"]
         },
         {
             "name": "listing_reader",

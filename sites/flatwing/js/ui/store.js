@@ -13,12 +13,12 @@ import { BERLIN_ONLY, elsewhere, parseAddress, STREET_WORD } from "../berlin.js"
 import { forget, holds } from "../world/kept.js";
 import { normalise, split, suggest } from "../streets.js";
 import { districtsOf } from "./suggest.js";
-import { bedroomSide, houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
+import { bedroomSide, houseless, listedStreet, notReady, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
 import { askedOf } from "./views/answers.js";
 import { day } from "./views/html.js";
-import { officialRent } from "../rent_agent.js";
+import { listedYear, officialRent } from "../rent_agent.js";
 import { isRentFact, RENT_TITLES, rentValue } from "../rent_questions.js";
 
 // For dom.js, which takes nothing from js/world directly.
@@ -36,6 +36,9 @@ const NO_POSTCODE = "The city's register does not know this street and number un
 const OUTSIDE = "That place is outside Berlin. Flatwing only knows Berlin.";
 const NO_NUMBER = "The listing gives no house number, so the house cannot be shown yet: ask the owner for it, or type it if you know it.";
 const NO_STREET = "The listing gives no street and house number, so the house cannot be shown yet: ask the owner for them, or type them if you know them.";
+const PROJECT = /Neubauprojekt|Neubauvorhaben|\bim Bau\b/i;
+// All that the house next door lends (BH-387): the street's figures. Never the house, its floors, sun, noise or rent.
+const LENT = ["commute", "shops", "kitas", "parks", "crime"];
 /** A refusal names what was understood, so that the visitor sees why. */
 const refusal = (read, why) => `I read: ${read}. ${why}`;
 /** A short typed text as one line, else only the part that decided. */
@@ -371,7 +374,15 @@ export function placeAt(state, flatId, typed) {
   const at = parseAddress(line);
   if (!at || !/\p{L}/u.test(at.street)) return show(state, { notice: NOT_AN_ADDRESS });
   const street = `${at.street} ${at.number}${at.suffix || ""}`;
-  return step(state, { flats: change(state.flats, flatId, () => ({ looking: true, offline: undefined, which: undefined, name: street, query: [street, at.plz].filter(Boolean).join(", ") })) });
+  // What came from next door, and what was said about a house the register lacks, goes with the old address.
+  const gone = { unbuilt: undefined, door: undefined, project: undefined, ...(flat.nextDoor && { nextDoor: undefined, city: undefined, facts: flat.facts.monthly_eur ? { monthly_eur: flat.facts.monthly_eur } : {} }) };
+  return step(state, { flats: change(state.flats, flatId, () => ({ ...gone, looking: true, offline: undefined, which: undefined, name: street, query: [street, at.plz].filter(Boolean).join(", ") })) });
+}
+
+/** "Use number 9 next door for the street" (BH-387): the street's figures come from there, never the house's. */
+export function useNextDoor(state, flatId) {
+  if (!state.flats.some((f) => f.id === flatId && f.door)) return state;
+  return looked(state, everywhere(state, flatId, (f) => [{ ...f, nextDoor: f.door }]));
 }
 
 // The form that adds a flat (D-016, views/add.js). state.adding: the field that was last sent, "street" or "text".
@@ -435,7 +446,9 @@ export function addText(state, text, { attach, join, streets } = {}) {
 
   // A listing that names a street but no house keeps its flat, and says what is missing.
   const line = listed && !place.address && (place.plz || place.district) ? listedStreet(kept) : undefined;
-  const missing = line ? refusal(readBack(line, houseless(line)), NO_NUMBER) : null;
+  // A project that is still being built has no house number yet (BH-391): its page says so, and nothing is refused.
+  const project = line && (notReady(says.ready) || PROJECT.test(kept)) ? houseless(line) : "";
+  const missing = line && !project ? refusal(readBack(line, houseless(line)), NO_NUMBER) : null;
 
   const street = at && `${at.street} ${at.number}${at.suffix || ""}`;
   // A typed address keeps the visitor's own spelling as its name; the register gets the full one.
@@ -463,7 +476,8 @@ export function addText(state, text, { attach, join, streets } = {}) {
   }
   const flat = {
     id: `added-${state.next}`,
-    name: (at && spelled) || street || place.district || "Pasted listing",
+    name: (at && spelled) || street || project || place.district || "Pasted listing",
+    ...(project && { project }),
     ...(listed ? { text: kept, rent: says.rent, size: says.size, ...numbersOf(kept) } : {}),
     // What the page still has to ask the city's register: findAddress(query), or addressAt(...coords).
     ...(at ? { looking: true, query: [street, at.plz].filter(Boolean).join(", ") } : listed ? {} : { looking: true, coords: place.coords, rough: place.rough }),
@@ -616,7 +630,7 @@ function otherDistrict(state, flat, match) {
   return looked(state, { ...without(state, flat.id), ...view, notice, retry, take: match.label });
 }
 
-export function found(state, flatId, answered) {
+export function found(state, flatId, answered, { nextDoor } = {}) {
   const flat = state.flats.find((f) => f.id === flatId);
   if (!flat) return state; // removed while the register was answering
   // The visitor still waits for this flat: now there is something to show, so it opens.
@@ -642,6 +656,10 @@ export function found(state, flatId, answered) {
   if (houses.length === 1) return settled(state, flatId, houses[0], { ...view, ...said, ...corrected, ...kept });
   // In the form the choice is made there, under the sentence, so the wait goes on until it is (views/add.js).
   if (houses.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches: houses }]), ...(state.adding ? {} : view), ...said, ...corrected });
+  // A listing's house that the register does not have (BH-387, BH-392): the flat keeps its facts and opens, and its
+  // page says so. `door`: the register's neighbour, offered for the street.
+  // Without a neighbour and without a date in the listing nothing points at a new house: the refusal below stands.
+  if (flat.text && flat.query && (nextDoor || listedYear(flat.text) || fieldsOf(flat).ready)) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [{ ...f, unbuilt: true, ...(nextDoor && { door: nextDoor }) }]), ...view });
   const read = flat.query ?? `the map pin ${flat.coords.join(", ")}`;
   // A pasted listing stays without its address. A bare address that does not exist goes.
   if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: refusal(read, NO_ADDRESS) });
@@ -680,10 +698,20 @@ function factsOf({ commute, shops, kitas, school, crime }) {
   return Object.fromEntries(facts.filter(([, value]) => value != null).map(([key, value, from]) => [key, { value, source: from.source, date: from.date }]));
 }
 
+/** "9" of the neighbour's "Gartenstraße 9, 10115 Mitte". */
+export const doorNumber = (door) => /\s(\d+\s?[a-z]?)(?=,|$)/i.exec(door.label)?.[1] ?? "";
+const from = (figure, words) => (figure?.source ? { ...figure, source: `${figure.source}, ${words}` } : figure);
+// The safety figure is { area, berlin }: each has its own source.
+const lent = (city, door) => {
+  const words = `from number ${doorNumber(door)} next door`;
+  return Object.fromEntries(Object.entries(city).filter(([key]) => LENT.includes(key))
+    .map(([key, figure]) => [key, key === "crime" && figure ? { ...figure, area: from(figure.area, words) } : from(figure, words)]));
+};
+
 /** What the city said about an added flat (contract "City figure"), as it comes in. `asking`: more is on its way. `read`: the day on which all of it was read. */
 export const learned = (state, flatId, city, asking, read) =>
   looked(state, everywhere(state, flatId, (flat) => {
-    const all = { ...flat.city, ...city };
+    const all = { ...flat.city, ...(flat.nextDoor ? lent(city, flat.nextDoor) : city) };
     return [withSide({ ...flat, city: all, asking, ...(read && { read }), facts: { ...flat.facts, ...factsOf(all) } })];
   }));
 
@@ -729,8 +757,15 @@ const houseOf = ({ house, heat } = {}) => ({ floors: house?.value?.floors, floor
 const rentOf = ({ value, date } = {}) => value && { ...value, nearby_date: date, index_date: date };
 
 /** The listing, the replies and the answers about this flat against the city and the words (fit.js), or null without any. */
+// ponytail: kept per flat object. A flat is never changed in place (every step makes a new one), and the ranking asks
+// for the same check many times in one redraw.
+const checks = new WeakMap();
 export function checkFlat(flat) {
   if (!flat.text && !flat.replies?.length && !flat.otherListing) return null;
+  if (!checks.has(flat)) checks.set(flat, checkNow(flat));
+  return checks.get(flat);
+}
+function checkNow(flat) {
   const check = checkListing({
     text: flat.text ?? "", flat: flat.text ? fieldsOf(flat) : { ...flat.fix }, house: houseOf(flat.city), rent: rentOf(flat.city?.rent) ?? officialRent(flat),
     dismissed: flat.dismissed, confirmed: flat.confirmed,

@@ -82,8 +82,9 @@ export function readPlan(image, fine = false) {
   const read = straighten(plain(image)), { w, h, turn } = read, N = w * h;
   const { lum, ink, faint, cut } = inkOf(read);
   // the flat first: everything else on the sheet goes before the walls are measured
-  const flat = flats(ink, faint, w, h);
+  const flat = flats(ink, faint, w, h, fine);
   if (!flat.frames.length) return null;
+  const slimBar = thinBar(ink, faint, w, h, flat.frames);
   const sheetInk = fine && ink.slice();
   onlyFlats(flat, ink, lum, w);
   // a further group of walls with openings that stands apart from the flat is a second level
@@ -106,7 +107,7 @@ export function readPlan(image, fine = false) {
   const pieces = parts(wall, w, h);
   for (const { part } of pieces) if (part.length < usual * usual * 1.7 && part.length < w * h * 0.0006) for (const p of part) wall[p] = 0;
   // The scale bar under a plan is as thick as a wall. It must not become one, and it gives the true size.
-  const bar = scaleBar(pieces);
+  const bar = scaleBar(pieces) ?? slimBar;
   const rects = cover(wall, w, h);
   if (bar) {
     const [x0, y0, x1, y1] = bar.box, within = (r) => r[0] >= x0 - 2 && r[1] >= y0 - 2 && r[2] <= x1 + 2 && r[3] <= y1 + 2;
@@ -132,6 +133,21 @@ export function scaleBar(pieces) {
     }
   }
   return null;
+}
+
+/**
+ * A scale bar thinner than any wall, beside the flat: three black stretches or more, and the white ones between them framed.
+ * Dashes of a line have bare paper between them, and the print of a table is far shorter than a metre.
+ */
+function thinBar(ink, faint, w, h, frames) {
+  const beside = ({ box: b }) => frames.every((f) => b[2] < f[0] || b[0] > f[2] || b[3] < f[1] || b[1] > f[3]);
+  const bar = scaleBar(parts(solid(ink, w, h, 3), w, h).filter((p) => beside(p) && Math.max(p.box[2] - p.box[0], p.box[3] - p.box[1]) >= Math.max(w, h) * 0.025));
+  if (!bar || bar.steps < 5) return null;
+  const [x0, y0, x1, y1] = bar.box;
+  let drawn = 0;
+  const axis = x1 - x0 > y1 - y0 ? 0 : 1, long = bar.box[axis + 2] - bar.box[axis] + 1;
+  for (let p = bar.box[axis]; p <= bar.box[axis + 2]; p++) for (let m = axis ? x0 : y0; m <= (axis ? x1 : y1); m++) if (faint[axis ? p * w + m : m * w + p]) { drawn++; break; }
+  return drawn >= long * 0.95 ? bar : null;
 }
 
 /**

@@ -8,7 +8,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { test as waitingTest } from "../../../scripts/waiting.mjs";
 import { connect } from "../agents/page_link.js";
 import { registerRentActions } from "../agents/rent-actions.js";
 import { RENT_FACTS } from "../agents/rent_facts.js";
@@ -114,12 +113,13 @@ test("a listing's year of 2014 or later beside older block data carries it, in t
 });
 
 // BH-057
-test("then the 10 percent figure is said to be without that exception", LIMIT, () => {
+// Quân, 1 January 2027, part F: the table of the 10 percent rule is not shown for a new house as if it applied.
+test("then no 10 percent figure is said for a new house", LIMIT, () => {
   for (const [more] of LISTED) {
     const named = rentWords(flat(more)).named.find((n) => n.id === "first_use");
     assert.ok(named?.off, `${more}: the exception is not named`);
     assert.match(named.words, PROBABLY, more);
-    assert.match(rentSays(flat(more)).join(" "), /Without that exception: The 10 percent rule would allow/, more);
+    assert.doesNotMatch(rentSays(flat(more)).join(" "), /10 percent rule would allow/, more);
   }
 });
 
@@ -136,16 +136,15 @@ test("the listing's year carries it too where the city has no years for the bloc
 // BH-057, BH-058
 test("a listed year from after the table's end, with and without a range, carries it", LIMIT, () => {
   for (const [more, year] of [["Baujahr: 2025", 2025], ["Baujahr: 2026", 2026]]) {
-    const beside = flat(more);
-    assert.equal(rentOf(beside).kind, "ok", more);
-    carries(rentOf(beside).check, year, more);
-    saidInVerdict(rentSays(beside), more);
-    const alone = flat(more, NONE), state = rentOf(alone);
-    assert.equal(state.kind, "out", more);
-    carries(state.check, year, more);
-    saidInVerdict(rentSays(alone), more);
-    assert.match(noResult(alone, state), /^The table is not for this flat, so there is no result\./, more);
-    assert.match(noResult(alone, state), PROBABLY, more);
+    // Quân, 1 January 2027: the table does not cover a house ready after 2024, so there is no check, no range and no 10 percent line.
+    for (const one of [flat(more), flat(more, NONE)]) {
+      const state = rentOf(one);
+      assert.equal(state.kind, "late", more);
+      assert.equal(state.check, undefined, more);
+      assert.equal(noResult(one, state), `Built ${year}. The official rent table does not cover it.`, more);
+      assert.equal(rentSays(one)[0], noResult(one, state), more);
+      assert.doesNotMatch(rentSays(one).join(" "), /10 percent|€/, more);
+    }
   }
 });
 
@@ -179,17 +178,20 @@ test("the panel and the assistant's card show it without opening a fold, with it
       assert.match(unfolded(html), /does not know the date of the first letting/i, more);
       assert.match(unfolded(html), /§ 556f/, more);
     }
-    assert.match(plain(rentPanel(state, flatIn(state))), /What the 10 percent rule would allow, without that exception/, more);
+    assert.doesNotMatch(plain(rentPanel(state, flatIn(state))), /What the 10 percent rule would allow/, more);
   }
 });
 
 // BH-058
 test("a flat that is only too new for the table shows it on the panel and on the card", LIMIT, () => {
-  for (const one of [flat("Baujahr: 2025", NONE), said(flat(), 2026)]) {
-    for (const html of [rentPanel({ panel: "rent" }, one), rentCard(one)]) {
-      assert.match(unfolded(html), /The table is not for this flat/);
-      assert.match(unfolded(html), PROBABLY);
-    }
+  for (const html of [rentPanel({ panel: "rent" }, said(flat(), 2026)), rentCard(said(flat(), 2026))]) {
+    assert.match(unfolded(html), /The table is not for this flat/);
+    assert.match(unfolded(html), PROBABLY);
+  }
+  // Quân, 1 January 2027: a listed year after 2024 gets the one sentence, and no 10 percent line.
+  for (const html of [rentPanel({ panel: "rent" }, flat("Baujahr: 2025", NONE)), rentCard(flat("Baujahr: 2025", NONE))]) {
+    assert.match(unfolded(html), /Built 2025\. The official rent table does not cover it\./);
+    assert.doesNotMatch(unfolded(html), /10 percent/);
   }
 });
 
@@ -255,19 +257,19 @@ test("as today: an exception that was named keeps its own words", LIMIT, () => {
 });
 
 // BH-057, BH-058
-test("as today: a listed year from 2014 on leaves the tile and the low end of the range as they are", LIMIT, () => {
+test("a listed year later than the city's data is the only year of the tile and the range", LIMIT, () => {
   const one = flat("Baujahr: 2020"), { range } = rentOf(one).check;
-  assert.equal(rentState(one), "up to 502 € above");
-  assert.equal(range.low.eur_month, 318);
+  assert.equal(rentState(one), "inside the range");
+  assert.deepEqual(range, rentOf(said(flat(), 2020)).check.range);
   assert.equal(rentSays(one).at(-1), "A reason to ask, never legal advice or a verdict.");
 });
 
 // BH-330
-waitingTest("BH-330 a listed year from 2014 on that the block does not have keeps its note, and the range uses the city's years", LIMIT, () => {
-  assert.match(rentSays(flat("Baujahr: 2020")).join(" "), /the listing says 2020 \(not checked\)\..*So the range uses the city's years\./);
+test("a listed year later than the city's data is said to be counted with, and not checked", LIMIT, () => {
+  assert.match(rentSays(flat("Baujahr: 2020")).join(" "), /counted with 2020, the year in the listing, not checked/i);
   const { check } = rentOf(flat("Baujahr: 2020"));
-  assert.equal(check.distance.position, "above");
-  assert.deepEqual(check.range, rentOf(flat()).check.range);
+  assert.equal(check.distance.position, "inside");
+  assert.deepEqual(check.range, rentOf(said(flat(), 2020)).check.range);
 });
 
 // The law is certain about such a flat. What is only probable is that this flat is one of them.
@@ -277,7 +279,7 @@ test("the verdict says 'probably' of this flat, and states the law of § 556f BG
   assert.ok(all.length >= 2, "the sentence is missing");
   for (const sentence of all) {
     assert.match(sentence, /10 percent rule probably does not apply to this flat\b/i);
-    assert.match(sentence, /it does not apply to one first used and let after 1 October 2014/);
+    assert.match(sentence, /it does not apply to one first used and let after 1 Oct 2014/);
     assert.doesNotMatch(sentence, /probably does not apply to a flat/i);
     isVerdict(sentence, "this flat");
   }

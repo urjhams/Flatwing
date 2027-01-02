@@ -2,16 +2,26 @@
 import { wallNames } from "../noise.js";
 import { PLAN_PANEL } from "../plan.js";
 import { span } from "../../cost.js";
-import { rentWords, sourceOf as rentSource, span as rentSpan } from "../../rent_agent.js";
-import { checkFlat, floorOf, hardSign, listed, listedSide, OFFLINE, ranking, unclearMonth } from "../store.js";
+import { listedBuilt, rentOf, rentVerdict, sourceOf as rentSource, span as rentSpan } from "../../rent_agent.js";
+import { rentMarksView } from "./rent_marks.js";
+import { checkFlat, doorNumber, fieldsOf, floorOf, hardSign, listed, listedSide, OFFLINE, ranking, unclearMonth } from "../store.js";
 import { cityPanel } from "./city.js";
+import { claimsView, earlyView, toAsk } from "./claims.js";
+import { consentCardView } from "./consent_card.js";
+import { evidence } from "../../listing/check/which_fits.js";
+import { claimData } from "../claim_data.js";
+import { signsState } from "../../tasks/register.js";
 import { day, esc, eur } from "./html.js";
 import { ladderView } from "./ladder.js";
-import { ownerView } from "./owner.js";
+import { openOn, ownerView } from "./owner.js";
+import { offeredQuestions } from "../../tasks/questions.js";
+import { notReady } from "../../read_input.js";
+import { listedSigns } from "./signs.js";
 import { questionRow } from "./questions.js";
 import { rentPanel } from "./rent.js";
 import { SAMPLES_NOTE } from "./signs.js";
 import { twinAsk } from "./start.js";
+import { viewingView } from "./viewing.js";
 
 export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><button class="all" data-action="list" aria-label="All flats" aria-current="${state.at === "list"}"></button><div class="run"><i class="glide" aria-hidden="true"></i>${ranking(state).filter((r) => !(state.adding && r.id === state.waiting)).map((r, i) => { // no tab before there is a house
   const flat = state.flats.find((f) => f.id === r.id);
@@ -28,10 +38,11 @@ export const choice = (state) => (state.twin && !state.adding ? twinAsk()
 
 const isOut = (flat) => flat.facts.genuine?.value === false || flat.got?.genuine?.value === "no";
 
-/** How far the asked rent is above the official range (the rent check, rent.js), where it is above for certain. A red flat says its warning instead. */
+/** The headline's sentence about the rent (rentVerdict): how far it is above the official range for certain, or that the table does not cover the house. A red flat says its warning instead. */
 function dearBy(flat, check) {
-  const distance = rentWords(flat)?.check.distance;
-  return distance?.position === "above" && !isOut(flat) && !check?.signs.some((s) => s.kind === "hard") ? rentSpan(distance.over_high) : "";
+  const { kind, none, words, over } = rentVerdict(flat);
+  if (isOut(flat) || check?.signs.some((s) => s.kind === "hard")) return "";
+  return kind === "late" ? none : over ? `The rent is ${rentSpan(words.check.distance.over_high)} a month above the official range.` : "";
 }
 
 /**
@@ -45,6 +56,13 @@ function headline(state, flat, check) {
   // D-017: a red flat gets its warning, never praise. The floor, the sign the house itself shows, goes first.
   const red = check?.signs.filter((s) => s.kind === "hard") ?? [];
   if (red.length) return tell(red.some((s) => s.check === "floor") ? "The listing names a floor that isn't there." : red[0].says);
+  const signs = signsState(flat.signs);
+  if (signs.state === "does not") {
+    return tell(signs.by === "from the owner's reply" ? `The owner will not sign the Wohnungsgeberbestätigung, from the owner's reply, ${day(signs.as_of)}.`
+      : `${signs.by?.split(" ")[0] ?? "The owner"} will not sign the Wohnungsgeberbestätigung (${[signs.by, signs.as_of && day(signs.as_of)].filter(Boolean).join(", ")}).`);
+  }
+  if (toAsk(flat)) return tell(toAsk(flat));
+  if (flat.early?.noPraise) return tell("Read what the listing asks for first.");
   const night = flat.facts.night_db?.value;
   // What the listing says about the bedroom stands as its word, until somebody else answers.
   const given = flat.got?.side ?? listedSide(flat);
@@ -77,17 +95,50 @@ function facts(flat) {
   const floor = floorOf(flat);
   const says = floor > flat.city?.house?.value?.floors ? ", it says" : "";
   const month = flat.facts.monthly_eur, unclear = month ? undefined : unclearMonth(flat);
-  return [flat.size && `${esc(flat.size)} m²`, floor !== null && `${ordinal(floor)}${says}`, month && `<b>${eur(month.value)}</b> a month, all in`, unclear && `<b>${span(unclear.range)}</b> a month`].filter(Boolean).join(", ");
+  return [flat.size && `${esc(flat.size)} m²`, floor !== null && `${ordinal(floor)}${flat.floorFrom === floor ? ", from the floor plan sheet" : says}`, month && `<b>${eur(month.value)}</b> a month, all in`, unclear && `<b>${span(unclear.range)}</b> a month`].filter(Boolean).join(", ");
 }
 
 export const NO_ADDRESS_FOUND = "I could not find the address in this listing. Type it here.";
 /** A listing without a house: said at the top of the flat, with the field that takes the address. */
 function placeAsk(flat) {
   if (flat.sample || !flat.text || flat.address || flat.looking || flat.matches) return "";
+  if (flat.unbuilt || flat.project) return notThere(flat);
   const which = flat.which ?? [];
   const asks = which.length ? `This listing names ${which.length} Berlin addresses. Which one is the flat?` : NO_ADDRESS_FOUND;
-  return `<div class="place"><p class="say" role="status"><b>${esc(asks)}</b></p>${which.map((one) => `<button class="big q" data-action="place" data-id="${esc(one)}">${esc(one)}</button>`).join("")}<input id="place" autocomplete="off" placeholder="${which.length ? "Another street and number" : "Street and house number"}" aria-label="${which.length ? "Another street and number" : "Street and house number"}"><button class="big a" data-action="place">Show this house</button></div>`;
+  return `<div class="place"><p class="say" role="status"><b>${esc(asks)}</b></p>${which.map((one) => `<button class="big q" data-action="place" data-id="${esc(one)}">${esc(one)}</button>`).join("")}${field(which.length ? "Another street and number" : "Street and house number")}</div>`;
 }
+const field = (label) => `<input id="place" autocomplete="off" placeholder="${label}" aria-label="${label}"><button class="big a" data-action="place">Show this house</button>`;
+
+/**
+ * A house the city does not have (BH-387, BH-392) and a project without a house number (BH-391). A new building is
+ * said as a fact; an old year, or none, is a question about the number and never a verdict.
+ */
+function notThere(flat) {
+  const say = (words) => `<p class="say" role="status"><b>${esc(words)}</b></p>`;
+  if (flat.project) return `<div class="place">${say("This project has no house number yet")}<p class="sub">${esc(flat.project)}</p>${field("Street and house number")}</div>`;
+  const number = /\s(\d+\s?[a-z]?)(?=,|$)/i.exec(flat.query)?.[1].replace(/(\d)(?=[a-z])/i, "$1 ") ?? "";
+  // listedYear() takes no year far ahead, and a house that is still being built has one: the "Baujahr" line counts then.
+  const year = listedBuilt(flat)?.year ?? (Number(/(?<![\p{L}])Baujahr\s*:?\s*(20\d\d)/iu.exec(flat.text)?.[1]) || undefined), ready = fieldsOf(flat).ready;
+  const young = year >= 2025 || ready >= "2025";
+  const said = young ? `The city does not have number ${number} yet.${year ? ` The listing says built ${year}.` : ""}`
+    : `Is number ${number} right? The city's register does not have it.`;
+  const door = flat.door && doorNumber(flat.door);
+  const next = !flat.door ? "" : !flat.nextDoor ? `<button class="big a" data-action="next-door" data-id="${flat.id}">Use number ${esc(door)} next door for the street</button>`
+    : `<p class="sub">Way, groceries, Kitas, park and safety are from number ${esc(door)} next door.</p><p class="sub">On the map: new house, not in the city's model yet.</p>`;
+  return `<div class="place">${say(said)}${next}${young ? "" : field("Street and house number")}</div>`;
+}
+
+/** "Not ready yet: 1 Sep 2031" (BH-392): a date, never a sign against the flat. */
+function notYet(flat) {
+  const ready = flat.text && fieldsOf(flat).ready;
+  if (!notReady(ready)) return "";
+  const [year, month, date] = ready.split("-");
+  const words = date ? day(ready) : month ? day(`${ready}-01`).replace(/^1 /, "") : year;
+  return `<p class="sub ready">Not ready yet: ${words}</p>`;
+}
+
+/** Two files of one flat that say two things (BH-389): both stand with their file. */
+const twoFiles = (flat) => (flat.two ?? []).map((line) => `<p class="src">${esc(line)}</p>`).join("");
 
 /** Why an added flat is not in 3D (why() in world_bridge.js), in one sentence each. */
 export const NO_3D = {
@@ -106,26 +157,45 @@ const noPicture = (flat, no3d) => (flat.sample || !no3d || no3d === "soon" || no
 /** While the 3D is made behind the flat map. It stands beside the city's heading. */
 const DRAWING = `<p class="drawing">Drawing the house...</p>`;
 /** Where the houses in the 3D of an added flat come from. */
-const pictureSource = (flat, no3d) => (flat.sample || no3d !== null ? ""
+const pictureSource = (flat, no3d) => (flat.sample || no3d !== null || !flat.address ? ""
   : `<p class="src">The houses in the 3D: Berlin city register of buildings (ALKIS), read ${day(flat.city.house.date)}. A house is drawn 3.2 m high plus 2.8 m a floor.</p>`);
 
-export function flatView(state) {
+/** "Is this rent normal?" (BH-315): on a flat with an asked rent. The press asks no site. */
+function rentNormal(state, flat) {
+  const { missing } = rentOf(flat);
+  if (missing?.includes("cold rent")) return "";
+  const marks = state.marks?.flat === flat.id ? rentMarksView(state.marks.result) : "";
+  return `<button class="big" data-action="rent-normal">Is this rent normal?</button>${marks}`;
+}
+
+/** Lane tasks' offer for this flat (BH-283, BH-243). */
+function offered(flat) {
+  const check = checkFlat(flat);
+  const open = openOn(flat).some(([fact]) => fact === "genuine");
+  return offeredQuestions({ ref: flat.ref, text: flat.text, claims: flat.claims ?? [], offer: { open, signs: check?.level === "hard" ? listedSigns(check).length : 0 } });
+}
+
+export function flatView(state, { questions = offered } = {}) {
   const flat = state.flats.find((f) => f.id === state.at);
   const sub = facts(flat);
   const hard = checkFlat(flat);
   const over = dearBy(flat, hard), { says, plain } = headline(state, flat, hard);
   // "The cheapest" says nothing beside a rent that is too high.
-  const head = over ? `The rent is ${over} a month above the official range. ${says.replace("The cheapest. But where", "Where")}` : says;
+  const head = over ? `${over} ${says.replace("The cheapest. But where", "Where")}` : says;
   const summary = plain && !over;
   const table = over ? `<p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
+  const data = flat.claims?.length ? claimData(state, flat, { claims: flat.claims }) : null;
+  const evidenceFor = (claim) => data && evidence(claim, data);
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
+  const card = state.consent && state.consent.at === state.at ? `<div id="ask-card" class="pan">${consentCardView(state.consent.card)}</div>` : "";
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
-${plain ? "" : "<i hidden data-says></i>"}${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${summary ? "<i hidden data-plain></i>" : ""}<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${table}</div>${guess}${noPicture(flat, state.no3d)}${choice(state)}
+${plain ? "" : "<i hidden data-says></i>"}${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${summary ? "<i hidden data-plain></i>" : ""}<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${notYet(flat)}${twoFiles(flat)}${table}</div>${card}${guess}${noPicture(flat, state.no3d)}${choice(state)}
 ${flat.matches ? "" : questionRow(state.panel)}
 ${state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || ""}
 <h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : ""}
 ${pictureSource(flat, state.no3d)}
-${ownerView(flat)}
+${claimsView(flat, evidenceFor)}${earlyView(flat)}${rentNormal(state, flat)}
+${ownerView(flat, state, { questions, evidenceFor, list: (entries) => viewingView(state, flat, [], entries) })}
 <button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}
 ${SAMPLES_NOTE}`;
 }

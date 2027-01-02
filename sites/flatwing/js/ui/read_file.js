@@ -1,3 +1,5 @@
+import { OTHER_FLATS } from "../read_input.js";
+
 // One file of the visitor's, a PDF or a picture, to the facts of one flat (BH-250). Read on the device: nothing of it
 // is stored or sent. Every reader is loaded only when a file asks for it (BH-251), and each can be handed in instead.
 export const PICTURE_MS = 5000; // the walls check of one picture
@@ -45,7 +47,7 @@ const READERS = {
   readPdf: async (bytes, options) => (await import("../../plan-reader/pdf/read_pdf.js")).readPdf(bytes, { ...READER_PATHS.pdf, ...options }),
   readListing: async (pages) => (await import("../listing_pdf.js")).readListing(pages),
   findWalls: (image, how) => inWorker({ image }, how),
-  readSheet: (image, how) => inWorker({ image, ocr: onOurHost(READER_PATHS.ocr) }, how),
+  readSheet: (image, how) => inWorker({ image, ocr: onOurHost(READER_PATHS.ocr), size: how?.size }, how),
   async decode(file) {
     const bitmap = await createImageBitmap(file);
     const f = Math.min(1, LONG_SIDE / Math.max(bitmap.width, bitmap.height));
@@ -55,16 +57,23 @@ const READERS = {
   },
 };
 
+/** The plan step's own reading of a picture as a sales sheet (BH-394). `size`: the flat's listed size, if any. */
+export const readPlanSheet = (image, { size } = {}) => within(FILE_MS, undefined, (signal) => READERS.readSheet(image, { signal, size }));
+
 async function shrunk(image) {
   const f = CHECK_SIDE / Math.max(image.width, image.height);
   return f < 1 ? (await import("../../plan-reader/sheet/find_flat.js")).resized(image, f) : image;
 }
 
-/** The words of a page as printed lines: a new line where the next word stands lower or higher. */
+// Where the second pair of two columns begins in one printed line.
+const NEXT_PAIR = / (?=(?:Kaltmiete|Nebenkosten|Heizkosten|Gesamtmiete|Kaution|Etage|Wohnfläche(?: ca\.)?|Nutzfläche(?: ca\.)?|Zimmer|Baujahr|Bezugsfrei ab|Objektzustand|Haustiere):)/g;
+
+/** The words of a page as printed lines: a new line where the next word stands lower or higher, and one pair per line
+ *  where two columns share a printed line (BH-386). */
 const textOf = ({ words = [] }) => words.map((w, i) => {
   const last = words[i - 1];
   return (!last ? "" : Math.abs(w.box[3] - last.box[3]) > (w.box[3] - w.box[1]) / 2 ? "\n" : " ") + w.text;
-}).join("");
+}).join("").replace(NEXT_PAIR, "\n").replace(/ ²/g, "²"); // "72 m ²", as a print cuts it
 
 const empty = () => ({ facts: {}, unsure: {}, streets: [], plan: null, pictures: [], why: null, text: "" });
 
@@ -111,6 +120,7 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
     let scan; // the first page without text: readPdf keeps no picture that it handed on
     const pdf = await use.readPdf(new Uint8Array(await file.arrayBuffer()), {
       deadline: fileMs,
+      ends: OTHER_FLATS, // no picture of another flat (BH-381)
       onPicture: (image, page) => {
         if (page && !page.text) scan ??= image;
         return look(image);
@@ -122,6 +132,7 @@ export async function readFlatFile(file, readers = {}, { pictureMs = PICTURE_MS,
       const listing = await use.readListing(pdf.pages);
       out.facts = { ...listing.flat };
       out.unsure = listing.both;
+      if (listing.elsewhere) out.elsewhere = listing.elsewhere; // another town (BH-383)
       const streets = listing.suggestedAddresses.map((a) => a.text);
       if (streets.length === 1) out.facts.address = streets[0];
       else out.streets = streets;

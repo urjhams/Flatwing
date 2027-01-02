@@ -27,7 +27,8 @@ test("each sample opens with its rooms, its bedroom's noise figure and the side 
     const html = page(state, id);
     const flat = flatOf(state, id);
     assert.match(figure(open(state, id), "night"), new RegExp(`^${flat.info.night[0]} dB bedroom`), id);
-    assert.equal(tile(html, "side"), "Yard side sample data, 24 Dec", id);
+    // BH-326: only what an owner said is a line of the section. The sample's side is sample data: no line, and not asked.
+    assert.doesNotMatch(html, /data-(id|fact)="side"/, id);
     assert.equal(asks(state, id), false, id);
     assert.doesNotMatch(words(html), /Add plan|where is the bedroom| or \d+ dB/, id);
     assert.match(words(flatView(openPanel(open(state, id), "night"))), /Berlin noise map 2022, calculated for each wall, night, 2022/, `${id}: the opened panel gives the figure's source and date`);

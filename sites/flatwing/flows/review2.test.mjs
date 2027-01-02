@@ -213,7 +213,7 @@ test("a pasted listing keeps its numbers: the company is asked by its flat numbe
   assert.doesNotMatch(startView(state), /data-id="added-1"/, "it is not a sample");
 });
 
-waiting("BH-325 the panel of a flat whose owner has an agent holds no code field", () => {
+test("BH-325 the panel of a flat whose owner has an agent holds no code field", () => {
   const state = add(store.createState(), NUMBERED);
   assert.doesNotMatch(words(ladder(state, "added-1", "side")), /A code from the chat/);
 });

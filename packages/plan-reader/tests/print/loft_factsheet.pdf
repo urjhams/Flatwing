@@ -1,0 +1,70 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 8 0 R >> /XObject <<  >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 1119 >>
+stream
+3 w 60 622 m 510 622 l S
+3 w 510 622 m 510 382 l S
+3 w 510 382 m 60 382 l S
+3 w 60 382 m 60 622 l S
+3 w 240 622 m 240 544 l S
+3 w 240 544 m 342 544 l S
+3 w 342 544 m 342 622 l S
+3 w 306 622 m 306 544 l S
+BT /F3 20 Tf 1 0 0 1 60 776.0 Tm (Beispielhof Quartier) Tj ET
+BT /F1 14 Tf 1 0 0 1 60 746.8 Tm (Datenblatt Wohnung 4.07) Tj ET
+BT /F1 12 Tf 1 0 0 1 60 712.4 Tm (Gartenstraﬂe 9-10, 10115 Berlin) Tj ET
+BT /F1 12 Tf 1 0 0 1 60 682.4 Tm (1-Zimmer-Wohnung) Tj ET
+BT /F1 12 Tf 1 0 0 1 260 682.4 Tm (4.OG) Tj ET
+BT /F1 12 Tf 1 0 0 1 360 682.4 Tm (Gesamt: 119,85m2) Tj ET
+BT /F1 10 Tf 1 0 0 1 264 578.0 Tm (Bad) Tj ET
+BT /F1 10 Tf 1 0 0 1 315 578.0 Tm (WC) Tj ET
+BT /F1 10 Tf 1 0 0 1 210 464.0 Tm (Wohnen / Kochen / Schlafen) Tj ET
+BT /F1 11 Tf 1 0 0 1 60 333.2 Tm (Wohnen / Kochen / Schlafen) Tj ET
+BT /F1 11 Tf 1 0 0 1 300 333.2 Tm (109,30m2) Tj ET
+BT /F1 11 Tf 1 0 0 1 60 313.2 Tm (Bad) Tj ET
+BT /F1 11 Tf 1 0 0 1 300 313.2 Tm (7,25m2) Tj ET
+BT /F1 11 Tf 1 0 0 1 60 293.2 Tm (WC) Tj ET
+BT /F1 11 Tf 1 0 0 1 300 293.2 Tm (3,30m2) Tj ET
+BT /F1 9 Tf 1 0 0 1 60 34.8 Tm (Alle Angaben ohne Gew‰hr. Stand Dezember 2026.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 7 0 R >>
+endobj
+7 0 obj
+<< /Length 252 >>
+stream
+/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Icons def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <41> <46> <E900> endbfrange endcmap CMapName currentdict /CMap defineresource pop end end
+endstream
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000277 00000 n 
+0000001448 00000 n 
+0000001545 00000 n 
+0000001632 00000 n 
+0000001935 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+2037
+%%EOF

@@ -574,8 +574,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the cold rent, the size, the location class, the year of building and the part of the city
 - When: the rent is held against the Berliner Mietspiegel 2026
-- Then: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. For a year built of 2014 or later (listed, said by a person or the city's), also a listed one beside older block data, the answer itself says that the 10 percent rule probably does not apply (§ 556f BGB), because the page does not know the date of the first letting
-- Observable: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. From 2014 on, "probably does not apply" with § 556f BGB and that reason stands in the answer, not only in a folded row, also where the table gives no range; before 2014 nothing changes
+- Then: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. For a year built of 2014 or later (listed, said by a person or the city's), also a listed one beside older block data, the answer itself says that the 10 percent rule probably does not apply (§ 556f BGB), because the page does not know the date of the first letting. A listed year after 2024 gets no range and no 10 percent line, only "Built <year>. The official rent table does not cover it." (Quân, 1 January 2027, D-128) For a year built of 2014 or later the figure 10 percent above is not said or shown, the rent never leads the headline, and the panel says first: "For a new house the rent cap probably does not apply." (Quân, 1 January 2027)
+- Observable: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. From 2014 on, "probably does not apply" with § 556f BGB and that reason stands in the answer, not only in a folded row, also where the table gives no range; before 2014 nothing changes. From 2014 on no 10 percent figure: `sites/flatwing/flows/rent_new_house.test.mjs` (Quân, 1 January 2027)
 - Hero: no
 - Status: planned
 - Source: docs/agent/CONTRACTS.md, "Rent check"
@@ -584,7 +584,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: an answer is missing, or the table is not for this flat
 - When: the rent is checked
-- Then: the widest range over all rows that could apply and what would narrow it, or a plain reason and no range; nothing is guessed
+- Then: the widest range over all rows that could apply and what would narrow it, or a plain reason and no range; nothing is guessed. For a listed year after 2024 the reason is "Built <year>. The official rent table does not cover it." (Quân, 1 January 2027, D-128) A listed year later than the city's data of the block (2015) is counted alone: "Counted with <year>, the year in the listing, not checked", and "the year built is not known" is not said beside it. A listed year up to 2015 that the block does not have leaves both possible (Quân, 1 January 2027)
 - Observable: the widest range over all rows that could apply and what would narrow it, or a plain reason and no range; nothing is guessed
 - Hero: no
 - Status: planned
@@ -1483,7 +1483,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a flat with its asked rent, the official range, and GUTHMANN's asking rents for its district
 - When: F6 runs
-- Then: the result holds the flat's bar (the asked cold rent in euros a month) and two marks, each a range in euros a month: "official range", from the low to the high figure of the rent check, and "GUTHMANN asking rents", from the asking rent of existing buildings to that of new buildings, each times the flat's area. Each mark has its source and its date. The official range is the rent check's own: it counts with the city's years while a listing's year differs (BH-330)
+- Then: the result holds the flat's bar (the asked cold rent in euros a month) and two marks, each a range in euros a month: "official range", from the low to the high figure of the rent check, and "GUTHMANN asking rents", from the asking rent of existing buildings to that of new buildings, each times the flat's area. Each mark has its source and its date. The official range is the rent check's own: it counts with both while a listed year up to 2015 differs from the city's years, and with a later listed year alone (BH-330) (Quân, 1 January 2027)
 - Observable: the result of `rentMarks(check, near)` in `sites/flatwing/js/tasks/rent_marks.js` with the fixtures of `sites/flatwing/tests/fixtures/rent/`: `{ bar: { eur_month }, marks: [{ name, known: true, from, to, source, date }] }`. `check` is the result of today's rent check, `near` the asking rents of BH-059
 - Hero: no
 - Status: waiting
@@ -2151,7 +2151,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the sample WS-101, whose listing says "Baujahr: 1925" while no house of the city's block is of that year, and nobody has said a year; and a flat whose listing names a year that the block has
 - When: the rent panel of the flat is shown
-- Then: for the first flat the panel holds the button "Ask the owner for the year built", as for a flat whose listing names no year: the year is still open, because the rent check does not count with the listing's year (BH-330). After the owner's answer the loop is as today (BH-009). For the second flat nothing changes: the listing's year counts, and the button is not shown
+- Then: for the first flat the panel holds the button "Ask the owner for the year built", as for a flat whose listing names no year: the year is still open, because the listing's year and the block's years are both possible (BH-330) (Quân, 1 January 2027). After the owner's answer the loop is as today (BH-009). For the second flat nothing changes: the listing's year counts, and the button is not shown
 - Observable: the HTML of the rent panel (`js/ui/views/rent.js`) for both flats: the button with the action `ask` and the id `built` for the first, none for the second. The old test "the whole loop: a missing year, the button, the consent card, the company's answer, the new result, the sentence, Undo" in `flows/plan_c.test.mjs` holds this loop for WS-101 and must pass with "Baujahr: 1925" in the sample's text
 - Hero: no
 - Status: waiting
@@ -2271,12 +2271,12 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: waiting
 - Source: Quân's ruling F of 31 December 2026 on pull request 84, "The card that asks an owner is short" (D-100; verbatim in `ANSWERS-3.md`, last block): ""Only the flat number WS-101 is sent" goes wherever a question is sent too: it would be false."
 
-## BH-330 The rent check counts with the city's years while the listing's year differs
+## BH-330 The rent check counts with both while a listed year up to 2015 differs from the city's years
 
 - Given: the sample WS-101 with "Baujahr: 1925" in its listing, where the city's block has houses up to 1900, from 1901 to 1910 and from 1951 to 1960, and nobody has said a year; the same flat with "Baujahr: 1905", a year that the block has; and the same flat after the owner said 1895
 - When: the rent is checked, by today's rent check and for F6
-- Then: while the listing's year and the city's years differ, the rent check uses the city's years alone. The listing's year is in no row, no range and no figure, and the range is the same as without that line in the listing. The page still says what the listing says, and that nobody checked it: "About the year built, the listing says 1925 (not checked). The city's data as of 2015 has no house of that year in this block. So the range uses the city's years." The words "So the range is for both" go. A listing's year that the block has counts as today, and a person's answer goes before both, as today. The note of BH-057 about a year from 2014 on stays as it is. F6 takes this rent check as it is (BH-230), so its official range never rests on a listing's year that differs
-- Observable: `rentInput(flat)`, `rentOf(flat)` and `listedSays(flat)` of `sites/flatwing/js/rent_agent.js`. With "Baujahr: 1925": `built` is the list of the block's three spans and holds no 1925; the range is 415 to 839 € a month, equal to the range of the same flat without that line; `listedSays` equals the sentence above. With "Baujahr: 1905": `built` is 1905. After the owner's 1895: `built` is 1895. The test is "BH-330 the rent check counts with the city's years while the listing's year differs" in `sites/flatwing/tests/rent_bh_330.test.mjs`
+- Then: while the listing's year and the city's years differ, the rent check uses the city's years alone. The listing's year is in no row, no range and no figure, and the range is the same as without that line in the listing. The page still says what the listing says, and that nobody checked it: "About the year built, the listing says 1925 (not checked). The city's data as of 2015 has no house of that year in this block. So the range uses the city's years." The words "So the range is for both" go. A listing's year that the block has counts as today, and a person's answer goes before both, as today. The note of BH-057 about a year from 2014 on stays as it is. F6 takes this rent check as it is (BH-230), so its official range never rests on a listing's year that differs. While the two differ, nothing is above for certain: "can be inside the official range, or up to ... above its top" (Quân, 1 January 2027, D-128) Newer: while a listed year up to 2015 differs, the check counts with the block's years and the listing's year, and the sentence ends "So the range is for both." A listed year later than the city's data (2015) is counted alone (BH-058) (Quân, 1 January 2027)
+- Observable: `rentInput(flat)`, `rentOf(flat)` and `listedSays(flat)` of `sites/flatwing/js/rent_agent.js`. With "Baujahr: 1925": `built` is the list of the block's three spans and holds no 1925; the range is 415 to 839 € a month, equal to the range of the same flat without that line; `listedSays` equals the sentence above. With "Baujahr: 1905": `built` is 1905. After the owner's 1895: `built` is 1895. The test is "the rent check counts with both while a listed year up to 2015 differs from the city's years" in `sites/flatwing/tests/rent_bh_330.test.mjs`: `built` holds the block's spans and 1925, and `listedSays` ends "So the range is for both." (Quân, 1 January 2027)
 - Hero: no
 - Status: waiting
 - Source: Quân's rulings of 31 December 2026 on pull request 84, A: "The rent check keeps using the city's figure, never the listing's year, while the two differ." (D-083)
@@ -2385,11 +2385,12 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the three samples; a flat whose rent the rent check puts above the official range for certain, one where that depends on the year built, and one inside the range
 - When: the tiles, the open panel and the capsule are shown
-- Then: amber only where a real limit is passed: rent above the official range, safety above average. On a tile, in its panel and on its capsule amber marks these two and nothing else. Cost is amber only when the rent check says for certain that the asked rent is above the official range; a flat with a hard warning sign says its warning instead and has no amber. Safety is amber only when its figure is over 1.25 (BH-352). A part of a picture that passes no limit is never amber: the slices of the cost donut and the bars keep their neutral colours. Red stays for scam warnings alone (D-042)
-- Observable: the HTML of `flatView`: the tile has the attribute `data-over` in exactly these two cases, and no other tile ever has it. The Safety tile of WS-101 has it, those of WS-102 and WS-103 do not. The Cost tile of WS-101 has it: its rent is above the range in every case. Those of WS-102 and WS-103, whose rents are inside the range, do not, and neither does the tile of a flat whose rent is above the range only for some years built. The panel's heading and `capsuleView` carry the same mark in the same cases. Not looked at by this test: the colour itself
+- Then: amber only where a real limit is passed: rent above the official range where the rent cap can apply, safety above average. On a tile, in its panel and on its capsule amber marks these two and nothing else. Cost is amber only where the rent cap can apply: when the rent check says for certain that the asked rent is above the official range and the house is older than 2014. For a house of 2014 or later the rent stays neutral, also when it is above the range, and for a house that was ready after 2024 there is no figure at all, so no amber. A flat with a hard warning sign says its warning instead and has no amber. Safety is amber only when its figure is over 1.25 (BH-352). A part of a picture that passes no limit is never amber: the slices of the cost donut and the bars keep their neutral colours. Red stays for scam warnings alone (D-042)
+- Observable: the HTML of `flatView`: the tile has the attribute `data-over` in exactly these two cases, and no other tile ever has it. The Safety tile of WS-101 has it, those of WS-102 and WS-103 do not. The Cost tile of WS-101 has it: its rent is above the range in every case. Those of WS-102 and WS-103, whose rents are inside the range, do not, and neither does the tile of a flat whose rent is above the range only for some years built. The panel's heading and `capsuleView` carry the same mark in the same cases. A flat listed as built 2021 whose rent is 47 € above the range has no `data-over` on its rent tile, and a flat listed as built 2027 has no figure and no `data-over`. The rule is one place: `over` of `rentVerdict` in `js/rent_agent.js`; the test is "the rent tile is marked as over only where the rent cap can apply: not for a house of 2014 or later, and a house after 2024 has no figure" in `sites/flatwing/flows/rent_new_house.test.mjs`. Not looked at by this test: the colour itself
 - Hero: no
 - Status: waiting
-- Source: Quân's order of 1 January 2027, part 1, item b (D-122; verbatim in `ANSWERS-6.md`)
+- Source: Quân's order of 1 January 2027, part 1, item b (D-122; verbatim in `ANSWERS-6.md`); his correction of 1 January 2027, 14:50 (verbatim in `ANSWERS-10.md`)
+- Changed: 1 January 2027, was: amber for every rent that is above the official range for certain.
 
 ## BH-354 The order of the flat page
 
@@ -2600,3 +2601,162 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: browser
 - Source: Quân's order of 1 January 2027, part 1, item k (D-126; D-034, D-044, D-045; verbatim in `ANSWERS-6.md`); pictures 30 to 35
+## BH-375 One date style everywhere: short with the year
+
+- Given: the three samples, each with its flat page, every panel that one of its nine buttons opens, the rent panel, "Really on offer?", every question that can be opened, and All flats
+- When: each of them is shown
+- Then: every date on the page has one style, short with the year: "31 Dec 2026". A date never stands as a day and a month without the year ("30 Dec"), never with a long month ("31 December 2026") and never in figures ("2026-12-31", "31.12.2026"). This holds for the dates of sources, of answers and replies, of the rent table, of the timetable, of a deadline and of what was kept on the device, and for a date inside a sentence of the page, such as "first used and let after 1 Oct 2014". A date inside the exact words of a listing or of a reply is a quote and stays as it was written. The three days the sun is worked out for, 21 March, 21 June and 21 December, are days of every year and keep their words. A date that is not known says "date not known". This replaces the long style of D-045 ("22 December 2026") and of the design pictures
+- Observable: `day(date)` in `sites/flatwing/js/ui/views/html.js` is the one formatter, with its own month names: `day("2026-12-31")` is "31 Dec 2026" and `day("2025-09-01")` is "1 Sep 2025" in every browser. The words of `flatView`, of `flatView` with each panel of the flat and with the rent panel open, of `fitView` for "Really on offer?", of each question opened with `openAsk`, and of `listView`, for WS-101, WS-102 and WS-103: they hold dates of the short style, and none of a long month after a day, of a day and a short month without a year, of a month before the day, or of figures with hyphens, dots or slashes; "21 March", "21 June" and "21 December" without a year are left out of the search. The test is "BH-375 every date on the pages of the three samples is short with the year" in `sites/flatwing/flows/bh_375_dates.test.mjs`
+- Hero: no
+- Status: waiting
+- Source: Quân's answer 4 to pull request 98, 1 January 2027, about 14:50: "One date style everywhere: short with the year, "31 Dec 2026". Never "30 Dec" without a year. Make it a behaviour. This replaces the long style of D-045 and of the pictures." (D-130; verbatim in `ANSWERS-10.md`)
+
+## BH-380 A portal print gives this flat's facts and address
+
+- Given: the invented portal print of `packages/plan-reader/tests/print/` (drawn by `make.mjs`, all invented): one page of 1800 by 7900 pt with about 450 words; menu words, buttons and a user name on top; the title; "Wiener Straße 12, Kreuzberg, 10999 Berlin" in one line; big figures with small labels; values cut into words ("1.000" and "€", "+ 219" and "€", "72 m" and "²") with icon letters of a private-use font between them; pairs in two columns with labels such as "Wohnfläche ca.:", "Nutzfläche ca.:" and "Gesamtmiete:"; the agent's box at the right; chips with questions that hold Kaltmiete and Nebenkosten; the same address again further down; then "Weitere Einheiten" and "Weiteres vom Anbietenden" with other flats, their prices and plans, and the office address "Hauptstraße 12, 14467 Potsdam"
+- When: the PDF's words are read
+- Then: the split words of one line are joined before they are read. Words above the first fact do not end the reading (the limit of three lines above the first fact goes). Nutzfläche is never the size. "Weitere Einheiten" and "Weiteres vom Anbietenden" end this flat's part, in a PDF and in pasted text: nothing below counts. A chip with a question is no fact. A wrong fact is worse than a missing one
+- Observable: `readListing(pages)` of `sites/flatwing/js/listing_pdf.js` on `sites/flatwing/tests/fixtures/print/portal_print.pages.json` gives exactly one suggested address, "Wiener Straße 12, 10999 Berlin", and rent 1000, service 219, warm 1219, heatingIn "inside", size 72, rooms 2, floor 3, floors 4, year 1962, with `both` empty; no value of another flat, not the deposit, not 9 (the Nutzfläche), no street of another flat and not the office. `readInput` of a pasted text stops at both headings. In a browser at 390 px (`flows/print_row_browser.mjs`): the PDF in, the row says "Address and floor plan found", Search, "See this flat", and the flat's page shows "72 m²" and "3rd floor" with the plan kept for the flat
+- Hero: no
+- Status: waiting
+- Source: Quân's addition of 1 January 2027, about 12:20 (`ANSWERS-7.md`), section 1 and CHECK
+
+## BH-381 A long print hands on its floor plan picture, whole
+
+- Given: the same print as a PDF: its floor plan is an embedded picture of 500 by 760 px that covers 5 percent of the page and is shown cut off at 73 percent of its height; photos stand beside it; a portrait of 96 by 96 px and a logo of 200 by 60 px stand in the agent's box; plans of other flats stand below "Weitere Einheiten"
+- When: the PDF is read with `onPicture`
+- Then: an embedded picture is judged by its own pixels, not by its share of the page, and logos, icons and portraits are left out. The whole embedded picture is handed on, not the part the page shows. Only pictures above the end of this flat's part are handed on. The limits for memory, time and number of pictures stay (BH-300)
+- Observable: `readPdf(bytes, { onPicture })` of `packages/plan-reader/pdf/read_pdf.js` on `portal_print.pdf`: exactly one handed picture has the plan's shape (500 to 760), is at least 500 px wide and holds the top wall and the bottom wall; none is square, none has the logo's shape, none is a plan of another flat; at most 16 are handed on; the page's words are read as before
+- Hero: no
+- Status: waiting
+- Source: Quân's addition of 1 January 2027, about 12:20 (`ANSWERS-7.md`), section 2
+
+## BH-382 Coloured plans are read, photos are still refused
+
+- Given: three invented coloured plans (dark grey walls of 3 to 5 px on brown wood floors with plank lines, grey tiles, dark furniture), and two pictures that are no plan
+- When: the walls check reads each picture
+- Then: the walls are looked for as dark, low-colour, thick lines at double size. A photo is still refused. Rooms are never shown as sure when they are not. If the walls still cannot be read, the page says so and keeps the picture with the flat as a flat picture (BH-383)
+- Observable: `readPicture(image, { kind: "scan", size })` of `packages/plan-reader/ui/plan_math.js` gives a flat with 5, 5 and 6 rooms for `plan_colour_1.png`, `plan_colour_2.png` and `plan_colour_3.png`, none of them sure (today all three say "plan"); for `photo_like_1.png` and `photo_like_2.png` it says "plan" (a guard, it holds today)
+- Hero: no
+- Status: waiting
+- Source: Quân's addition of 1 January 2027, about 12:20 (`ANSWERS-7.md`), section 3
+
+## BH-383 Honest words for a file
+
+- Given: a print of a flat in another town; a picture that opened and whose walls were not found; a file with one picture that is no plan for sure; a file with two or more
+- When: the file's row is written
+- Then: a flat outside Berlin says "This flat is in <town>. I only know Berlin." Whether a postcode is Berlin's is read from the register's own postcodes, not from a range of numbers, and the page never says that no address was read when one was. A picture that opened never says "This file could not be read.": it says what is missing, "I can see the picture, but not its walls." One picture is shown with "Is this the floor plan?", Yes and No; "Which picture is the floor plan?" only for two or more. If Yes and the walls are not readable: "I keep this plan as a picture. I cannot build it in 3D."
+- Observable: `readListing` gives `elsewhere: { plz: "14467", town: "Potsdam" }` and no suggested address for "Hauptstraße 12, 14467 Potsdam", and none for the Berlin print with its office in Potsdam; `elsewhere("Dorfstraße 4, 12529 Selchow")` of `js/berlin.js` gives "12529 Selchow"; `readFlatFile` hands `elsewhere` on; `fileRow` with it gives the line "This flat is in Potsdam. I only know Berlin."; a row with `pictures` and a `why` of the walls check holds "I can see the picture, but not its walls."; a row with one picture offers exactly "Yes" and "No"; `pickPlan(state, row, 0)` keeps the picture as `plan` and the line holds the last sentence. Not looked at by this test: the picture on the flat's page
+- Hero: no
+- Status: waiting
+- Source: Quân's addition of 1 January 2027, about 12:20 (`ANSWERS-7.md`), section 4
+
+## BH-384 Search is never silent
+
+- Given: rows in the box of which none can open; and rows of which some can
+- When: Search is pressed
+- Then: if no row can open, a tap moves to the first row that needs something, puts the cursor in its address box and says "Add a Berlin address here." If some rows can open, they open, and the others keep their reason
+- Observable: `search(state)` of `js/ui/rows.js` with a portal link and two files without an address: nothing flies, `focus` is the id of the first file's row, its line holds the sentence, `rowView` of it holds an `<input>` with that row's `data-id`, and the other rows do not hold the sentence. In a browser at 390 px: after the press the focused element is an INPUT inside the first row, in view
+- Hero: no
+- Status: waiting
+- Source: Quân's addition of 1 January 2027, about 12:20 (`ANSWERS-7.md`), section 5
+
+## BH-385 The row on a phone
+
+- Given: the start page at 390 px with a file whose name is only an id, a file with a very long name, a row that asks "None of these" and a row that asks Yes or No
+- When: the rows are drawn
+- Then: a file name that is only an id is shown as "Picture" or "PDF". Long names end with dots. "None of these" and Yes/No are normal buttons of 44 px height, not a stretched oval. The remove button stands at the top right of its row
+- Observable: `rowView` of a file named by a UUID, a hex run or digits starts with "Picture" or "PDF" and does not hold the id; a name with words stays. In a browser at 390 px: the name's element is cut with `text-overflow: ellipsis` on one line, the buttons are 43.5 to 46 px high with a corner of at most 14 px (today "None of these" is 112 px high), and the remove button stands within 10 px of the top right corner of its row
+- Hero: no
+- Status: waiting
+- Source: Quân's addition of 1 January 2027, about 12:20 (`ANSWERS-7.md`), section 6
+
+## BH-386 The portal's normal address is read
+
+- Given: "Oranienstraße 25, Kreuzberg, 10999 Berlin": street, number, an optional letter with or without a space ("9 A"), a district, postcode, Berlin; with every name in `DISTRICTS`; and two pairs in two columns of one printed line, "Etage: 3 von 4" and "Zimmer: 2"
+- When: the line is read as pasted text and from a PDF
+- Then: the address is read with the district between number and postcode. The pasted-text reader is used for PDFs where it can be, and gets one pair per line: "Etage: 3 von 4 Zimmer: 2" is never 4 rooms
+- Observable: `readInput("Wiener Straße 12, <district>, 10999 Berlin").place.address` is the house for every district name, alone and as the address line of a listing (today none is read); "Gartenstraße 9 A, Mitte, 10115 Berlin" and "9A" give number 9 with suffix "A", and `readListing` suggests "Gartenstraße 9A, 10115 Berlin" for both; `readInput("Etage: 3 von 4 Zimmer: 2")` gives floor 3, floors 4, rooms 2; the `text` of `readFlatFile` for the portal print holds no line with two labels
+- Hero: no
+- Status: waiting
+- Source: Quân's addition 2 of 1 January 2027, about 12:35 (`ANSWERS-8.md`), part B
+
+## BH-387 A house the city does not know yet
+
+- Given: the invented loft "Gartenstraße 9 A, 10115 Berlin" with "Baujahr: 2027" (kind 2 of the new houses: ready 2025 or later, or not in the register): the city's register has number 9 and no 9 A
+- When: the register has answered
+- Then: the page says "The city does not have number 9 A yet. The listing says built 2027." and never, below it, "I could not find the address in this listing". The flat opens with the facts of the listing. One button is offered: "Use number 9 next door for the street". Then way, groceries, kitas, park and safety come from there, and each says "from number 9 next door". Never from the neighbour: the 3D house as if it were this one, the number of floors, the floor warning, sun, rent, and the noise at this flat's walls. The place is shown on the map with "new house, not in the city's model yet". Its own rooms are still shown in 3D from the plan, without a house around them. A missing house in the register is never a red sign for a new building
+- Observable: `nextDoor(text, get)` of `js/berlin.js` gives the register's house of the same street and number without the letter, else null; `found(state, id, [], { nextDoor })` of `js/ui/store.js` keeps and opens the flat; the flat's page holds the first sentence, not the false one and not "The city's register does not know this address", and one button with those words; `useNextDoor(state, id)` sets `flat.nextDoor`, leaves `flat.address` unset, takes the button away, and the page holds "from number 9 next door" and the map's words; no rent figure. Not looked at by this test: each of the five panels by itself, and the rooms in 3D without a house
+- Hero: no
+- Status: waiting
+- Source: Quân's addition 2 of 1 January 2027, about 12:35 (`ANSWERS-8.md`), part C; Quân's addition 3 of 1 January 2027, about 12:55 (`ANSWERS-9.md`), part G, kind 2
+
+## BH-388 A loft is a floor plan too
+
+- Given: three invented black and white loft plans: one large room around a core of bathroom and WC that one wall holds (main / floor 0.36, the limit is 0.40), an L shape, and a ring around a core that stands free; each with a scale bar "0 1 2 3 4 5m" of thin black and white blocks
+- When: the walls check reads each plan
+- Then: a loft passes the walls check: not only by a lower number, every photo test stays green. The scale bar is read, or the size from the listing is used. Bathroom and WC that cannot be split are shown as not sure
+- Observable: `readPicture` gives a flat of 3 rooms for `loft_plan.png` (today "plan") and for `loft_L.png` (a guard), and at least 2 rooms for `loft_ring.png` (today one room: the core is lost); `toFlat` gives `scale: "bar"` with the drawn pixels per metre for all three (today the bar of 3 px is not found); `readSheet` of the loft names one room "Bad" and one "WC", or one room with both names that is not sure
+- Hero: no
+- Status: waiting
+- Source: Quân's addition 2 of 1 January 2027, about 12:35 (`ANSWERS-8.md`), part D
+
+## BH-389 Several files of one flat are one flat
+
+- Given: a print ("Gartenstraße 9 A"), a landlord's fact sheet ("Gartenstraße 9-10", "Gesamt: 119,85m2", "4.OG", "1-Zimmer-Wohnung", its plan drawn as lines) and a plan picture without an address, dropped together
+- When: the rows are written
+- Then: same street and the same or an overlapping number: the page asks once "Are these the same flat?" Yes / No. A plan picture without an address, when there is one flat: "Is this the plan of <address>?" Yes / No. Two sizes in two files of one flat are both shown with their file and never called a mistake: the balcony may be counted differently. A fact sheet whose plan is drawn as lines stays as decided (D-088), and its address and printed size are still read
+- Observable: `readListing` of `loft_factsheet.pages.json` suggests Gartenstraße 9 with range "-10" and gives size 119.85, floor 4, rooms 1; two file rows of that street ask the first sentence once with Yes and No, and `sameFlat(state, rowId, true)` of `js/ui/rows.js` leaves one row that holds both sizes with both file names and the facts of both; No leaves two rows and is not asked again; another number of the street is not asked; a picture row beside one flat asks the second sentence, and Yes gives one row with that address and that plan; beside two flats nothing is asked
+- Hero: no
+- Status: waiting
+- Source: Quân's addition 2 of 1 January 2027, about 12:35 (`ANSWERS-8.md`), part E
+
+## BH-390 A new house in the register works as any house
+
+- Given: kind 1 of the new houses: an invented flat, "Baujahr: 2019", whose house the city's register has; the city's ages of the block are as of 31 December 2015, its noise map is of 2022
+- When: the flat's page is drawn
+- Then: everything works as for any house. Old city data says its date. "No figure" is never a warning and never part of the headline
+- Observable: the flat's page with the rent panel open holds "31 Dec 2015" (today the date of the block's ages is not said for a house of 2019); the headline never holds "No figure", and no warning element does (a guard, it holds today). Not looked at by this test: the date of the noise map
+- Hero: no
+- Status: waiting
+- Source: Quân's addition 3 of 1 January 2027, about 12:55 (`ANSWERS-9.md`), part G, kind 1
+
+## BH-391 A project with a street and no house number
+
+- Given: kind 3 of the new houses: an invented listing with "Quartiersweg, 10829 Berlin", no house number, "Neubau, Fertigstellung 2031"
+- When: the listing is added
+- Then: the flat opens at street level and says "This project has no house number yet". Only what is true for the street is shown
+- Observable: `addText` opens the flat; its page holds the sentence and the street's name, and neither "I could not find the address in this listing" nor the old sentence about the house that cannot be shown; `checkFlat` is not "hard". Not looked at by this test: which figures count as true for the street
+- Hero: no
+- Status: waiting
+- Source: Quân's addition 3 of 1 January 2027, about 12:55 (`ANSWERS-9.md`), part G, kind 3
+
+## BH-392 Not ready yet
+
+- Given: listings with "Bezugsfrei ab", "Fertigstellung", "Erstbezug" or "Neubau" and a date; a date in the future and one that has passed; a listing with an old year whose house number the register lacks
+- When: the listing is read and the flat's page is drawn
+- Then: if the date is in the future, the page says "Not ready yet: <date>", with the date short and with its year ("1 Sep 2031"). It is never a scam sign by itself. "What only the owner knows" gets one question for kinds 2 and 3: "Will the house be ready on that date?" If the listing gives an old year and the register has no such number, the page says so as a question, not as a verdict
+- Observable: `readInput(text).flat.ready` and `readListing(pages).flat.ready` give "2027-03-01" for "Bezugsfrei ab: 01.03.2027", "2027" for "Fertigstellung: 2027", "2027-10" for "Erstbezug: Oktober 2027", and nothing for "sofort" or "Erstbezug nach Sanierung"; the page of the loft and of the project holds "Not ready yet: 1 Sep 2031" and "Not ready yet: 1 Oct 2031", a passed date gives no such line, and `checkFlat` is not "hard" and names no sign for the date; `offeredQuestions({ text })` of `js/tasks/questions.js` holds the question once, with the listing's words in its why line, and not for a passed date; the page of "Baujahr: 1962" at a number the register lacks holds a sentence about "9 A" that ends in a question mark and not "Check the street and the number."
+- Hero: no
+- Status: waiting
+- Source: Quân's addition 3 of 1 January 2027, about 12:55 (`ANSWERS-9.md`), part G, the lines under the three kinds
+
+## BH-393 One more address form: (Ortsteil) and (Bezirk)
+
+- Given: "Street 2, Mitte (Ortsteil), 10179 Berlin", and the same with "(Bezirk)", with every district name
+- When: the line is read as pasted text and from a PDF
+- Then: "(Ortsteil)" and "(Bezirk)" are accepted after every district name
+- Observable: `readInput("Wiener Straße 12, <district> (Ortsteil), 10999 Berlin").place.address` is the house for every name in `DISTRICTS`, with both words, alone and in a listing; `readListing` suggests "Wiener Straße 2, 10999 Berlin" for the line in a PDF
+- Hero: no
+- Status: waiting
+- Source: Quân's addition 3 of 1 January 2027, about 12:55 (`ANSWERS-9.md`), part H
+
+## BH-394 The sales sheet as floor plan
+
+- Given: an invented sales sheet of a new building, one picture of 590 by 830 px on a light grey ground: a logo on top, the plan in the middle, a small house plan with this flat marked at the side, a north arrow, a scale bar "m 0 1 2 3 4 5", the numbers 1 to 6 in the rooms, below a table with number, German and English room name and area, then "3. OG | 2 Zimmer | 52,62 m² | Balkon"
+- When: the sheet is read
+- Then: the sheet is read as a plan (today `readSheet` gives nothing). The table is read. The names are put on the rooms through the numbers; kitchen and hallway without a wall between them are one room with two names. The balcony counts half and stands outside the walls: it is taken off the total before the size sets the scale. The printed areas are the witness: a room agrees or is shown as not sure, and a measured room is never replaced silently. The floor ("3. OG") comes from the sheet when the listing has none, and says where it is from. The small house plan is not a second level and not a second flat
+- Observable: `readSheet(image, { ocr })` of `packages/plan-reader/sheet/read_sheet.js` on `sales_sheet.png`, with the drawn words as the OCR's stand-in: `no` is null; four rooms named "Wohnen", "Schlafen", "Küche" with "Flur", and "Bad", none named "Balkon"; the rooms make 50.22 m² to 1 m² (52.62 less the balcony's 2.40); each room is within 0.5 m² of its printed area or not sure; the facts are floor 3, rooms 2, size 52.62. Not looked at by this test: the real OCR at three times the size, and the words on the page that say the floor is from the sheet
+- Hero: no
+- Status: waiting
+- Source: Quân's addition 3 of 1 January 2027, about 12:55 (`ANSWERS-9.md`), part I

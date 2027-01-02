@@ -4,9 +4,8 @@
 import { exceptions } from "../js/rent.js";
 import { districtOf, nearSays, rentMissing, rentOf, rentSays, sourceOf } from "../js/rent_agent.js";
 import { isRentFact } from "../js/rent_questions.js";
-import { write_message } from "../js/message.js";
 import { MIETSPIEGEL } from "../data/baked/mietspiegel2026.js";
-import { addressOnly, messageNumber, open, openPanel } from "../js/ui/store.js";
+import { open, openPanel } from "../js/ui/store.js";
 import { page, takeApproval } from "./page_link.js";
 
 const no = (reason) => ({ ok: false, reason });
@@ -49,17 +48,15 @@ async function rentAsk({ flat: id, what }) {
   if (!flat) return no(NO_FLAT);
   if (!isRentFact(what)) return no(NO_WHAT);
   const was = page.get(), agreed = takeApproval("rent_ask", { flat: id, what });
-  if (!agreed) await page.askOne?.(id, what); // the page's own panel, with its consent card or the message
+  if (!agreed) await page.askOne?.(id, what); // the page's own panel, with its consent card
   const { answers, companies, notes } = agreed ? await page.send(what, id, agreed) : { answers: [], companies: [], notes: [] };
   const [answer] = answers, now = flatOf(id);
   const sent = agreed ? "" : "Nothing was sent to anybody. Where a company can be asked, the page shows a consent card and only the visitor can send it.";
   const none = agreed && !answer ? ["No answer came, so nothing changed."] : [];
-  const message = !answer && !companies.length && !addressOnly(now) ? { name: now.name, ...write_message({ ref: messageNumber(now) }, what) } : null;
-  if (agreed && message) page.wrote?.([message]);
   const first = answer ? [newsSince(was, id) ?? `${answer.by} answered: ${answer.value}.`] : none;
   return {
     ok: true, flat: id, ...(sent && { sent }), ...(answer && { answer: { value: answer.value, company: answer.by, label: answer.label, date: answer.date } }),
-    ...(companies.length && { not_theirs: companies.map((c) => c.name) }), ...(notes.length && { notes }), ...(message && { message: { german: message.german, meaning: message.meaning } }), say: told(id, first),
+    ...(companies.length && { not_theirs: companies.map((c) => c.name) }), ...(notes.length && { notes }), say: told(id, first),
   };
 }
 
@@ -92,7 +89,7 @@ const input = (required, optional) => ({ type: "object", additionalProperties: f
 
 const ACTIONS = [
   ["rent_check", "read", "Compare a flat's cold rent with the official range. Returns say, what is missing and who knows it, exceptions, sources.", input({ flat: FLAT }), rentCheck],
-  ["rent_ask", "irreversible", "Ask the owner one open point, after the visitor agrees. Returns the answer and the new check, or a German message.", input({ flat: FLAT, what: WHAT }), rentAsk],
+  ["rent_ask", "irreversible", "Ask the owner one open point, after the visitor agrees. Returns the answer and the new check.", input({ flat: FLAT, what: WHAT }), rentAsk],
   ["rent_asking_rents", "irreversible", "Asking rents in the flat's district from GUTHMANN, a public source, after the visitor agrees.", input({ flat: FLAT }), askingRents],
   ["rent_note", "irreversible", "Take in what the visitor knows or the owner wrote, word for word, and check again.", input({ flat: FLAT, what: WHAT, value: { type: "string", description: "The visitor's or the owner's own words." } }, { who: WHO }), rentNote],
 ];

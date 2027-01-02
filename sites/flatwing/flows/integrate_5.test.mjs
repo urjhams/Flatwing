@@ -13,7 +13,6 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { test as waiting } from "../../../scripts/waiting.mjs";
 import { fileURLToPath } from "node:url";
 import { directory } from "../js/directory.js";
 import { FORGET, read, write } from "../js/keep.js";
@@ -66,10 +65,13 @@ const OLD = agesOf([1951, 1960, 16]), MORE = agesOf([1951, 1960, 16], [2003, 201
 
 // BH-058
 test("after the city is read again the listing's year is still not checked, never known", LIMIT, () => {
+  // Quân, 1 January 2027, part F: a year up to the city's data (2015) that differs is held beside the block; a later one is counted alone.
+  const OLDER = LISTED.replace("2020", "2012");
   for (const [before, after] of [[undefined, OLD], [OLD, undefined], [OLD, MORE]]) {
-    const line = rentReread(rented(LISTED, before), rented(LISTED, after));
+    const line = rentReread(rented(OLDER, before), rented(OLDER, after));
     assert.doesNotMatch(line, /now known|The year built changed/, line);
-    assert.match(line, /^About the year built, the listing says 2020 \(not checked\)\./);
+    assert.match(line, /^About the year built, the listing says 2012 \(not checked\)\./);
+    assert.equal(rentReread(rented(LISTED, before), rented(LISTED, after)), "", "2020 is later than the city's data: the block changes nothing");
   }
   assert.match(rentReread(rented("", OLD), rented("", MORE)), /^The year built changed from 1951 to 1960 to /, "without a year in the listing the block's years are named as before");
 });
@@ -79,17 +81,18 @@ test("the sentence about the listing's year has its source line under it, on the
   const listing = "(not checked). An owner: the listing you pasted, not checked", city = "The city of Berlin: Gebäudealter der Wohngebäude, as of 2015";
   const both = (flat) => [rentPanel({ panel: "rent" }, flat), rentCard(flat)].map((html) => words(html).replaceAll("&nbsp;", " "));
   for (const said of both(rented("Baujahr: 1955", OLD))) assert.ok(said.includes(`the listing says 1955 ${listing}`) && !said.includes(city), said);
-  for (const said of both(rented(LISTED, OLD))) assert.ok(said.includes("the listing says 2020 (not checked)"), said);
+  for (const said of both(rented(LISTED, OLD))) assert.ok(said.includes(`Counted with 2020, the year in the listing, not checked. The city's data of this block is older than that, so it says nothing about this house. An owner: the listing you pasted, not checked`) && !said.includes(city), said);
   for (const said of both(rented("", OLD))) assert.ok(!said.includes("the listing says"), said);
   const none = rented("Baujahr: 2025");
   for (const said of both(none)) assert.ok(said.includes(`the listing says 2025 ${listing}`), said);
 });
 
-waiting("BH-330 the sentence about the listing's year says the city's years are used, with its source lines under it", LIMIT, () => {
+// Quân, 1 January 2027, part F: the rule "the city's years alone" (BH-330 of 31 December) is gone. Up to the year of the city's data, both stay.
+test("a listed year up to 2015 that the block does not have: the sentence says the range is for both, with its source lines under it", LIMIT, () => {
   const city = "The city of Berlin: Gebäudealter der Wohngebäude, as of 2015";
-  const html = [rentPanel({ panel: "rent" }, rented(LISTED, OLD)), rentCard(rented(LISTED, OLD))];
-  for (const said of html.map((one) => words(one).replaceAll("&nbsp;", " "))) assert.ok(said.includes(`So the range uses the city's years. An owner: the listing you pasted, not checked ${city}`), said);
-  for (const one of html) assert.match(one, /So the range uses the city(?:'|&#39;)s years\.<\/p><p class="src">[^]*?An owner:[^]*?<\/p><p class="src">[^]*?The city of Berlin:/, "each on a line of its own");
+  const html = [rentPanel({ panel: "rent" }, rented("Baujahr: 2012", OLD)), rentCard(rented("Baujahr: 2012", OLD))];
+  for (const said of html.map((one) => words(one).replaceAll("&nbsp;", " "))) assert.ok(said.includes(`So the range is for both. An owner: the listing you pasted, not checked ${city}`), said);
+  for (const one of html) assert.match(one, /So the range is for both\.<\/p><p class="src">[^]*?An owner:[^]*?<\/p><p class="src">[^]*?The city of Berlin:/, "each on a line of its own");
 });
 
 // ---- who says that something is left out ----

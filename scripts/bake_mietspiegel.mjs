@@ -16,8 +16,8 @@ const IN_FORCE_SOURCE = "https://www.berlin.de/sen/stadt/presse/pressemeldungen/
 // The marks * and ** under the tables (printed pages 16, 18 and 19) with their explanation on printed page 7 to 8.
 // built_from and part name the rows that carry the mark.
 const FOOTNOTES = [
-  { mark: "*", built_from: 1973, part: "Ost", page: 16, says: "The rows for 1973 to 1990 in the former east include flats begun before 3 October 1990 with GDR money and finished later (Wendewohnungen). West-Staaken counts as east. East and west follow the districts as they were on 31 December 2000." },
-  { mark: "**", built_from: 1991, part: null, page: 16, says: "The rows for 1991 to 2001 are without flats begun before 3 October 1990 with GDR money (Wendewohnungen)." },
+  { mark: "*", built_from: 1973, part: "Ost", page: 16, says: "The rows for 1973 to 1990 in the former east include flats begun before 3 Oct 1990 with GDR money and finished later (Wendewohnungen). West-Staaken counts as east. East and west follow the districts as they were on 31 Dec 2000." },
+  { mark: "**", built_from: 1991, part: null, page: 16, says: "The rows for 1991 to 2001 are without flats begun before 3 Oct 1990 with GDR money (Wendewohnungen)." },
 ];
 const DEDUCTION = { eur_m2: 0.33, page: 19, qualified: false, says: "Flats built until 1949 without central heating or without a bath, with the WC inside: 0.33 EUR per m² a month less. This rests on few rents and is not part of the qualified table." };
 const CLASS = { einfache: "einfach", mittlere: "mittel", gute: "gut" };

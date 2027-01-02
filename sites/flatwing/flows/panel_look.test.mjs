@@ -89,12 +89,12 @@ test("the capsule promises 3D only where the plan stands in 3D", () => {
 test("every opened panel of a sample gives the source and date at its figures", () => {
   const rows = {
     night: [/39 dB/, /Berlin noise map 2022/, /2022/],
-    sun: [/6\.8 h/, /our own calculation/, /2026-12-22/],
-    work: [/13 min/, /VBB timetable/, /2026-12-22/],
-    food: [/151 m/, /OpenStreetMap/, /2026-12-22/],
-    kids: [/19 Kitas/, /Berlin Kita register/, /2026-12-22/],
+    sun: [/6\.8 h/, /our own calculation/, /22 Dec 2026/],
+    work: [/13 min/, /VBB timetable/, /22 Dec 2026/],
+    food: [/151 m/, /OpenStreetMap/, /22 Dec 2026/],
+    kids: [/19 Kitas/, /Berlin Kita register/, /22 Dec 2026/],
     safety: [/464/, /Police Berlin 2025/, /2025/],
-    green: [/233 m/, /OpenStreetMap contributors/, /2026-12-22/],
+    green: [/233 m/, /OpenStreetMap contributors/, /22 Dec 2026/],
     money: [/1,318 €/, /service charges 2024 and the national average heating cost 2025/, /2024 and 2025/],
   };
   for (const [id, expected] of Object.entries(rows)) for (const what of expected) assert.match(panel(sample(), id), what, id);
@@ -108,8 +108,8 @@ test("every opened panel of an added address gives the source and date, or why t
   const state = added(FOUND(), "Turmstraße 21\n10559 Berlin\nWarmmiete: 900 €");
   const rows = {
     night: [/41 dB/, /Sample noise map, 2022/],
-    work: [/17 min/, /Sample timetable, 2027-01-12/],
-    kids: [/7 Kitas/, /Sample Kita register, 2026-12-01/, /433 m/, /Sample catchments, 2026\/27/],
+    work: [/17 min/, /Sample timetable, 12 Jan 2027/],
+    kids: [/7 Kitas/, /Sample Kita register, 1 Dec 2026/, /433 m/, /Sample catchments, 2026\/27/],
     safety: [/464/, /Sample police table, 2025/],
     money: [/900 €/, /The warm rent of the listing, date not known/],
     sun: [/No figure yet\. Nothing here is guessed\./],
@@ -133,7 +133,7 @@ const OWNER = ["genuine", "side", "pets", "viewings", "heating"];
 const subs = (state) => OWNER.map((id) => tiles(page(state)).get(id).label);
 
 // BH-005
-waiting("BH-326 the heading Only the owner knows and the open Really on offer? carry the amber bird", () => {
+test("BH-326 the heading Only the owner knows and the open Really on offer? carry the amber bird", () => {
   const html = page(sample());
   assert.match(tiles(html).get("genuine").inside, /^<svg class="bd"[^>]*>.*fill="#ffb52e"/);
   assert.match(html, /<h3><svg class="bd"[^>]*>(?:(?!<\/svg>).)*<\/svg>Only the owner knows<\/h3>/);
@@ -166,7 +166,7 @@ test("the red tile stays on a claim, and says that it is one", () => {
   const claim = settle(sample("karlshorst"), { flat: "karlshorst", fact: "genuine", value: "yes", source: "message", by: "Ms Weber", date: "2026-12-23" });
   const red = tiles(page(claim)).get("genuine");
   assert.ok(red.look.includes("bad") && red.look.includes("q"));
-  assert.match(red.label, /^Doesn't fit\. 3 odd things\. A claim, not proof\. Ms Weber, 23 Dec$/);
+  assert.match(red.label, /^Doesn't fit\. 3 odd things\. A claim, not proof\. Ms Weber, 23 Dec 2026$/);
 });
 
 // BH-022

@@ -131,7 +131,8 @@ async function visit(t, { hash = "", list = OPEN, replies = {}, blocked = false 
     fetch: async (url) => {
       if (String(url).endsWith("/data/directory.json")) return Response.json(list);
       if (/gdi\.berlin\.de|bvg\.transport|\/data\/baked\//.test(url)) return Response.json({ features: [], journeys: [] });
-      seen.fetched.push(String(url));
+      // The two addresses of the model (BH-264: the page's own agent-manifest.json and the relay it names) are not counted.
+      if (!/\/sites\/flatwing\/agent-manifest\.json$|\/chat\/completions$/.test(url)) seen.fetched.push(String(url));
       return Response.json(MANIFEST);
     },
     __kit: (url) => ({

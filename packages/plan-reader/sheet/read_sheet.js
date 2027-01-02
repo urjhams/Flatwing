@@ -4,18 +4,21 @@
 // A sure room says that this one room is right; the list of rooms is never said to be complete (roomsComplete).
 // The floor, the address, the map and north have their second witness outside the sheet (the house, the city's address
 // lookup, the city outline), so here they are only read.
-import { resized } from "./find_flat.js";
+import { findFlat, resized } from "./find_flat.js";
 import { isPlan, readPicture, total, twoLevels } from "../ui/plan_math.js";
 import { checkRooms, checkSize, scaleOf } from "./checks.js";
 import { readFacts } from "./facts.js";
 import { toLines } from "./lines.js";
 import { readMarks } from "./marks.js";
+import { placed, readTable } from "./table.js";
 import { thinWalls } from "./thin_walls.js";
 
 // How far a room may lie under (STAMP) or over (MERGED) its own printed area to be sure. One-sided, because a room that
 // took in a lost closet is always larger than its print.
 // ponytail: a closet under about MERGED of its neighbour merges unseen.
 const STAMP = 0.05, MERGED = 0.015;
+const WITNESS = 0.3; // m², how far a room may lie from its own row in a table that adds up
+const SMALL = 1000, LARGER = 3; // px: the print of a picture under this is read at so many times its size
 const LABEL = /^(lage|etage|floor|zimmer|rooms|adresse|wohnfläche|fläche):?$/i;
 const AREA = /^(\d{1,3}(?:[.,]\d{1,2})?) ?(?:m²|m2|m\?|qm)$/i;
 const number = (s) => Number(s.replace(",", "."));
@@ -82,14 +85,24 @@ const frameOf = ({ walls, px }) => {
 };
 
 /** The same flat at ppm pixels to the metre. */
-function rescaled(flat, ppm) {
+function rescaled(flat, ppm, scale = "dimensions") {
   const k = flat.px.ppm / ppm, by = (list) => list.map((v) => +(v * k).toFixed(3));
   return {
-    ...flat, scale: "dimensions", w: +(flat.w * k).toFixed(2), d: +(flat.d * k).toFixed(2), px: { ...flat.px, ppm },
+    ...flat, scale, w: +(flat.w * k).toFixed(2), d: +(flat.d * k).toFixed(2), px: { ...flat.px, ppm },
     walls: flat.walls.map(by), open: flat.open.map((o) => ({ ...o, r: by(o.r) })),
     rooms: flat.rooms.map((r) => ({ ...r, m2: +(r.m2 * k * k).toFixed(1), at: by(r.at), floor: r.floor.map(by) })),
   };
 }
+
+/** A copy of the picture with one box of it made paper. */
+function without({ data, width, height }, [x0, y0, x1, y1]) {
+  const out = data.slice();
+  for (let y = Math.max(0, y0 - 2); y <= Math.min(height - 1, y1 + 2); y++) out.fill(255, (y * width + Math.max(0, x0 - 2)) * 4, (y * width + Math.min(width, x1 + 3)) * 4);
+  return { data: out, width, height };
+}
+
+/** Whether the middle of the second box lies in the first. */
+const inside = ([a, b, c, d], [x0, y0, x1, y1]) => (x0 + x1) / 2 >= a && (x0 + x1) / 2 <= c && (y0 + y1) / 2 >= b && (y0 + y1) / 2 <= d;
 
 export async function readSheet(image, { ocr, listedSize, signal, onStep } = {}) {
   const out = { no: null, flat: null, frames: { flat: null, table: null, map: null, north: null }, rooms: [], roomsComplete: false, facts: {}, map: null, north: null };
@@ -99,26 +112,54 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
     onStep?.(structuredClone(out));
   };
   signal?.throwIfAborted();
-  const words = mended(await floorAgain(ocr, image, await ocr(image), signal));
+  const larger = Math.max(image.width, image.height) <= SMALL ? LARGER : 1;
+  const words = mended(await floorAgain(ocr, image, await ocr(image, undefined, larger), signal));
   const { facts, names } = readFacts(words);
   out.facts = facts;
   step();
 
-  const printed = facts.size?.value, listed = listedSize > 0 ? listedSize : undefined;
-  let flat, rooms;
+  const printed = facts.size?.value, table = readTable(words, printed), indoor = table?.indoor;
+  // a listing that gives the sheet's own size counts the balcony as the sheet does
+  const listed = listedSize > 0 ? (indoor && Math.abs(listedSize - printed) < 0.5 ? indoor : listedSize) : undefined;
+  let flat, rooms, sheet = image;
+  // A table names kitchen and hallway apart also where no wall parts them. Near the usual limit of a door one size of the
+  // picture then reads two rooms and the next size one, no two readings agree, and there is no flat.
+  const door = table ? 1.2 : undefined;
   const boxes = (r) => r.floor.map((b) => inPicture(b, flat.px));
   const named = () => rooms.map((r) => ({ names: r.names, boxes: boxes(flat.rooms.find((q) => q.id === r.id)) }));
   // The walls, the rooms and, where there is no bar, the scale of the printed room sides. Returns why there is no flat.
-  const find = (size) => {
-    let read = readPicture(image, { kind: "scan", size });
+  const find = async (size) => {
+    let read = readPicture(sheet, { kind: "scan", size, door });
+    if (read.no === "levels" && table && sheet === image) {
+      // the small house plan of a sales sheet, its one flat marked, is no second level: read once more without it
+      const map = readMarks(image, { flat: findFlat(image).flat, words }).frames.map;
+      if (map) {
+        sheet = without(image, map);
+        read = readPicture(sheet, { kind: "scan", size, door });
+      }
+    }
     // neither bar nor size: any size does for finding the walls. Not tried first, as a bar far from it is refused.
-    if (read.no === "size" && !size) read = readPicture(image, { kind: "scan", size: 60 });
+    if (read.no === "size" && !size) read = readPicture(sheet, { kind: "scan", size: 60, door });
     signal?.throwIfAborted();
     if (!read.flat) {
       flat = null;
       return read.no;
     }
-    ({ flat, rooms } = thinWalls(image, read.flat, names));
+    let here = names;
+    if (table) {
+      flat = read.flat;
+      const set = await placed(table, { image, words, ocr, signal, roomAt: (box) => flat.rooms.find((r) => boxes(r).some((b) => inside(b, box)))?.id });
+      here = [...names.filter(({ box }) => !table.rows.some((r) => inside(r.box, box))), ...set];
+    }
+    ({ flat, rooms } = thinWalls(image, read.flat, here));
+    // Rows that add up to the printed size say how much of it lies inside the walls, and that size sets the scale. A bar
+    // far from it stays: then a room is missing.
+    const share = indoor && total(rooms) / indoor;
+    if (share && Math.abs(share - 1) < 0.15) {
+      flat = rescaled(flat, flat.px.ppm * Math.sqrt(share), "size");
+      rooms = rooms.map((r) => ({ ...r, m2: flat.rooms.find((q) => q.id === r.id).m2 }));
+      return null;
+    }
     if (flat.scale !== "size") return null;
     const scale = scaleOf({ words, rooms: named() });
     if (scale.from !== "dimensions") return null;
@@ -128,8 +169,8 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   };
   // The printed size is a witness, never a guide: the walls are read without it, and it gives the scale only where
   // neither a bar nor printed sides do. A size the visitor listed is used from the start.
-  let no = find(listed);
-  if (!listed && printed && (!flat || flat.scale === "size")) no = find(printed);
+  let no = await find(listed ?? indoor ?? undefined);
+  if (!listed && !indoor && printed && (!flat || flat.scale === "size")) no = await find(printed);
   // the areas of a flat found with the stand-in size mean nothing
   if (!no && flat.scale === "size" && !listed && !printed) no = "size";
   if (no) {
@@ -138,25 +179,27 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
     return out;
   }
   // the checks of the plan step once more, on the rooms as they are now
-  if (!isPlan(flat) || twoLevels(flat, image)) {
+  if (!isPlan(flat) || twoLevels(flat, sheet)) {
     out.no = isPlan(flat) ? "levels" : "plan";
     step();
     return out;
   }
   out.flat = flat;
-  out.rooms = rooms.map(({ id, names, m2 }) => ({ id, names, m2, sure: false }));
+  // what the table prints for a room stands beside what was measured, and never in its place
+  const row = (name) => table?.rows.find((r) => r.name === name);
+  out.rooms = rooms.map(({ id, names, m2 }) => ({ id, names, m2, sure: false, ...(names.length && names.every(row) && { printed: +names.reduce((a, n) => a + row(n).m2, 0).toFixed(2) }) }));
   const marks = readMarks(image, { flat: frameOf(flat), words });
   Object.assign(out, { map: marks.map, north: marks.north, frames: { flat: frameOf(flat), table: null, ...marks.frames } });
   step();
 
-  const size = checkSize({ size: printed, rooms: out.rooms, from: flat.scale });
+  const size = checkSize({ size: printed, rooms: out.rooms, from: flat.scale, outdoor: indoor ? 2 * (printed - indoor) : 0 });
   // a balcony or terrace drawn outside the walls is not measured, and part of it may count: then "differs" proves nothing
   const unmeasured = names.some((n) => /balkon|balcony|terrasse|terrace|loggia/i.test(n.name)) && printed > total(out.rooms);
   let sizeSure = size.verdict === "agrees";
   if (sizeSure) {
     // the printed figure is read once more, alone: the check above lets a misread last digit through
     const [x0, y0, x1, y1] = facts.size.box, pad = y1 - y0;
-    const again = (await ocr(image, [x0 - pad, y0 - pad, x1 + pad, y1 + pad])).flatMap((w) => w.text.match(/\d+(?:[.,]\d+)?/g) ?? []);
+    const again = (await ocr(image, [x0 - pad, y0 - pad, x1 + pad, y1 + pad], larger)).flatMap((w) => w.text.match(/\d+(?:[.,]\d+)?/g) ?? []);
     signal?.throwIfAborted();
     sizeSure = again.some((t) => number(t) === printed);
   }
@@ -173,7 +216,6 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   // A room is sure only with size and count sure, one name per room and every room's own printed area agreeing. A small
   // room without a print can still be missing or merged, so this is never a claim that there is no other room.
   // ponytail: all or none, and a sheet without an area per room gets no sure room. The visitor confirms them.
-  const inside = ([a, b, c, d], [x0, y0, x1, y1]) => (x0 + x1) / 2 >= a && (x0 + x1) / 2 <= c && (y0 + y1) / 2 >= b && (y0 + y1) / 2 <= d;
   const roomAt = (box) => flat.rooms.find((r) => boxes(r).some((b) => inside(b, box)));
   const areas = toLines(words).flat().flatMap(({ text, box }) => {
     const m = AREA.exec(text);
@@ -190,6 +232,10 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   if (sizeSure && countSure && stamped && rooms.every((r) => r.names.length === 1) && !stray()) {
     for (const r of [...out.rooms, ...flat.rooms]) r.sure = true;
   }
+  // The other witness: a table that adds up to the printed size. One scale for all rooms cannot fit three of them by chance,
+  // so each room that has its own row and fits it is sure by itself, the others are not.
+  const fits = indoor ? out.rooms.filter((r) => r.names.length === 1 && Math.abs(r.m2 - r.printed) <= WITNESS) : [];
+  if (fits.length >= 3) for (const { id } of fits) for (const r of [...out.rooms, ...flat.rooms]) if (r.id === id) r.sure = true;
   step();
   return out;
 }
