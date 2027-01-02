@@ -162,7 +162,7 @@ Built and measured on 2 January 2027 (D-056, D-102), for the three samples only.
 
 ## Sample furniture
 
-Only the three samples have it (D-053, D-057). `node sites/flatwing/js/world/bake_furniture.mjs` places simple boxes of real sizes by rules and writes them into `things` of `sample_flat.js` and `../marzahn_flat.js`, so the page works nothing out. Only a room whose name says its type is furnished: Room 2 and Room 3 of the Marzahn plan stay empty. The names in the picture then hold "Sample furniture", and a tap on a piece adds its name and size ("Bed, 1.80 x 2.00 m"). Never say that something fits: a measured room can be off by several percent.
+Only the three samples have it (D-053, D-057). `node sites/flatwing/js/world/bake_furniture.mjs` places simple boxes of real sizes by rules and writes them into `things` of `sample_flat.js` and `../marzahn_flat.js`, so the page works nothing out. Only a room whose name says its type is furnished: Room 2 and Room 3 of the Marzahn plan stay empty. The names in the picture then hold "Sample furniture", and a tap on a piece adds its name and size (Bed, 1.80 x 2.00 m). Never say that something fits: a measured room can be off by several percent.
 
 For the page's switch "Furniture", not in the contract yet: `setFurniture(on)` shows or hides it in every flat (on by default), `hasFurniture(flat)` is false where no switch is needed.
 

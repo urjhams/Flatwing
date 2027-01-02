@@ -69,7 +69,7 @@ test("only a room whose name says its type is furnished", () => {
 async function inFlat(id = "kreuzberg", plan = KREUZBERG_FLAT) {
   const { page, world, heard } = await openWorld([{ id, name: "K" }, { id: "karlshorst", name: "B" }]);
   world.setFlat(id, plan); world.flyTo(id); await page.play(9000); world.look("flat"); await page.play(2000);
-  return { page, world, heard, titles: () => heard.labels.map((l) => l.title) };
+  return { page, world, heard, titles: () => heard.labels.map((l) => l.title), sizes: () => heard.labels.filter((l) => l.id === "piece").map((l) => `${l.title}, ${l.small}`) };
 }
 
 test("while it is seen the picture says Sample furniture, and the switch takes both away and brings them back", async () => {
@@ -93,7 +93,7 @@ test("a flat without furniture says nothing of it", async () => {
 });
 
 test("a tap on a piece shows its name and real size, a tap beside it or a drag does not", async () => {
-  const { page, world, titles } = await inFlat(), sizes = () => titles().filter((t) => / x .* m$/.test(t));
+  const { page, world, sizes } = await inFlat();
   const group = houseIn(page.scene).flat.children.at(-1);
   const tap = async (v, slide = 0) => {
     const p = v.clone().project(page.lens), at = { pointerId: 1, clientX: ((p.x + 1) / 2) * 390, clientY: ((1 - p.y) / 2) * 844 };

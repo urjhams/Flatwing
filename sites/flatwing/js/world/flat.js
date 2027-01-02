@@ -82,10 +82,12 @@ export function createRooms() {
     furnish(on) { furnished = on; },
     /** Is sample furniture seen in this house? */
     furnished: (h) => !!h.flat?.furniture.visible && h.flat.furniture.children.length > 0,
-    /** The piece that this ray meets first: { said: "Bed, 1.80 x 2.00 m", at: [x, up, y] on the drawing }, or null. */
+    /** The piece that this ray meets first: { name: "Bed", size: "1.80 x 2.00 m", at: [x, up, y] on the drawing }, or null. */
     pieceAt(h, ray) {
       const [hit] = h.flat ? ray.intersectObject(h.flat.furniture) : [], [[x0, z0, x1, z1], , top, said] = hit?.object.userData.boxes[hit.instanceId] ?? [[]];
-      return said ? { said, at: [(x0 + x1) / 2, top, (z0 + z1) / 2] } : null;
+      if (!said) return null;
+      const [name, size] = said.split(", ");
+      return { name, size, at: [(x0 + x1) / 2, top, (z0 + z1) / 2] };
     },
     /** plan: what toFlat() of the plan reader returns. things: furniture as [kind, x, y, width, depth, height, from the floor, name and size]. */
     put(h, plan, side, things = []) {

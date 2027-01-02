@@ -146,8 +146,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const said = claims?.on ? claims.stops.labels().map(({ quote, result = "", at: [x, y, z] }, i) => ({ id: `claim${i}`, title: quote, small: result, kind: "claim", at: { x, y, z }, first: false })) : [];
     const inFlat = plan && rooms.furnished(at) && camera.state.flat > 0.92 && camera.state.lift > 0.85, { w, d } = plan?.plan ?? {};
     const sample = !inFlat ? [] : [
-      ...(piece?.flat === at.flat ? [{ id: "piece", title: piece.said, small: "", kind: "size", at: { flat: piece.at }, first: true }] : []),
-      { id: "sample", title: "Sample furniture", small: "", kind: "size", at: { flat: ["left", "right"].includes(plan.side) ? [0, 0, -d / 2 - 0.8] : [w / 2 - 0.8, 0, d / 2 + 1.4] }, first: true },
+      ...(piece?.flat === at.flat ? [{ id: "piece", title: piece.name, small: piece.size, kind: "room", at: { flat: piece.at }, first: true }] : []),
+      { id: "sample", title: "Sample furniture", small: "", ...(["left", "right"].includes(plan.side) ? { kind: "room", at: { flat: [-w / 3, 0, -d / 2 - 0.8] } } : { kind: "right", at: { flat: [w / 2, 0, 1 - d / 2] } }), first: true },
     ];
     return [...sample, ...labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign, arrived, high: size[1], sheet: screen().wide ? 0 : sheet }), ...said]
       .map((label) => { const v = label.at.flat ? at.spot.localToWorld(new T.Vector3(...label.at.flat)) : new T.Vector3(label.at.x, label.at.z, -label.at.y); return { ...label, ...onScreen(v), ...(ring && label.small.endsWith(" on foot") && { ring: ringOn(camera.state, at.house, screen(), ring) }) }; });
