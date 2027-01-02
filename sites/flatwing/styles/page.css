@@ -353,6 +353,7 @@ body.night #sheet:has(#pages .page:not(.l,.r) [data-d=allow]:not([hidden] *)) .p
 /* picture 01: one white card, a row for each claim: a short title, the exact words, the action at the right; the fitting ones in one line */
 .claims:has(li) { background: var(--card); border-radius: var(--r-card); padding: 4px 16px; }
 .claims ul { margin: 0; }
+.claims > .say { font-size: 14px; font-weight: 400; color: var(--ink2); }
 .claims li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; margin: 0; padding: 8px 0 8px 32px; border-bottom: 1px solid var(--line); }
 .claims li > * { grid-column: 1; margin: 0; }
 .claims li > b { text-transform: none; }
