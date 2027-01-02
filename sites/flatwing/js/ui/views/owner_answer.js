@@ -11,7 +11,7 @@ export const closes = (answer) => Boolean(answer) && answer.known !== false && a
 export function ownerAnswerView(answer, old) {
   if (!answer) return TRIAL;
   if (answer.known === false) return `<p class="say">Lindenhof does not know this flat</p>${old ? "" : TRIAL}`;
-  const verdict = answer.answer === "yes if" ? `Yes, if ${answer.condition}` : VERDICT[answer.answer] ?? answer.answer ?? "";
+  const verdict = answer.answer === "yes if" ? `Yes, if ${answer.condition.replace(/^if\s+/i, "")}` : VERDICT[answer.answer] ?? answer.answer ?? "";
   const back = answer.question ? `<p>${esc(answer.question)}</p><input id="owner-reply" autocomplete="off" aria-label="Your reply"><button type="button" class="big q" data-action="owner-reply">Send the reply</button>` : "";
   const onward = answer.onward ? `<p class="src">The owner asked onward: ${esc(answer.onward.by)}, ${day(answer.onward.as_of)}</p>` : "";
   // No answer word: the rule's sentence is the answer ("How ...?" gets no "Yes.").

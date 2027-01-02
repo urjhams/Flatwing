@@ -9,7 +9,7 @@ const when = (date) => (date ? day(date) : "");
 export function signsWords(signs, rule) {
   if (signs.state === "does not know this flat") return `<p>${OWNER_UNKNOWN}</p>`;
   const who = [signs.by, when(signs.as_of)].filter(Boolean).map(esc).join(", ");
-  return `<p><b>${esc(signs.state)}${signs.condition ? `, if ${esc(signs.condition)}` : ""}</b></p>${rule ? `<p><q>${esc(rule)}</q></p>` : ""}${who ? `<p class="src">${who}</p>` : ""}`;
+  return `<p><b>${esc(signs.state)}${signs.condition ? `, if ${esc(signs.condition.replace(/^if\s+/i, ""))}` : ""}</b></p>${rule ? `<p><q>${esc(rule)}</q></p>` : ""}${who ? `<p class="src">${who}</p>` : ""}`;
 }
 
 export function registerEntryView(flat, state) {

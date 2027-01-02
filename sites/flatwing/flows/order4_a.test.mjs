@@ -8,6 +8,8 @@ import { clearUp } from "../js/ui/clear_up.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { rentMarksView } from "../js/ui/views/rent_marks.js";
 import { nearAsk } from "../js/ui/views/rent.js";
+import { ownerAnswerView } from "../js/ui/views/owner_answer.js";
+import { signsWords } from "../js/ui/views/register_here.js";
 import { directory, readDirectory } from "../js/directory.js";
 import { visit, words } from "./bh_26_page.mjs";
 
@@ -98,6 +100,10 @@ test("a statement that says nobody knows closes nothing; one the data could be h
   for (const words of ["I cannot say.", "We have no information about this.", "Lindenhof could not answer.", "A person of our team has to answer this.", "Someone from our team will answer this.", "Das wissen wir nicht.", "Das muss ein Mitarbeiter beantworten."]) assert.equal(heard(said(words)), false, words);
   assert.equal(heard(said("The flat has no balcony.")), true);
   assert.equal(heard(said("The owner does not know of any damage; the house was built in 1925.", "the owner")), true);
+});
+
+test("a condition that begins with 'if' says it once", () => {
+  assert.doesNotMatch(ownerAnswerView(answer({ answer: "yes if", condition: "if it is small", rule: "R." })) + signsWords({ state: "yes", condition: "if it is small" }), /if\s+if/i);
 });
 
 test("the final answer after a question back is kept under the visitor's question", async (t) => {
