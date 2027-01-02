@@ -4,7 +4,7 @@ const WORDS = {
   bath: ["bath", "bathroom", "bad", "badezimmer", "dusche", "shower"],
   wc: ["wc", "toilet", "toilette"],
   hall: ["hall", "hallway", "corridor", "flur", "diele", "gang", "entrance", "eingang"],
-  storage: ["storage", "abstellraum", "abstellkammer", "kammer", "speisekammer", "pantry"],
+  storage: ["storage", "storage room", "abstellraum", "abstellkammer", "kammer", "speisekammer", "pantry"],
   balcony: ["balcony", "balkon", "loggia", "terrace", "terrasse"],
 };
 
