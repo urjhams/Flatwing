@@ -18,7 +18,7 @@ const view = (id, more, options) => {
 };
 const noAgent = (html) => words(element(html, /<p\b[^>]*class="[^"]*\bno-agent\b/));
 const FLOOR = { quote: "Etage: 5. OG", kind: "floor", place: "flat", result: "differs", source: "Berlin city register of buildings (ALKIS, field aog)", date: "2026-12-22" };
-const DATA = "The city's register has 3 floors for this building.";
+const DATA = "The city's register has 20 floors for this building.";
 
 test("BH-319 a flat whose owner has no agent says so once and shows the list, the reply field and the closed fold", async () => {
   listSites();
@@ -108,7 +108,7 @@ test("BH-321 without an agent the question itself stands in place of Clear this 
   const at = items(html).find((li) => /data-result=/.test(li) && words(li).includes(FLOOR.quote)) ?? "";
   const ask = words(element(at, /<p\b[^>]*class="[^"]*\bask-this\b/));
   assert.equal(ask, question);
-  for (const part of [FLOOR.quote, "3 floors", FLOOR.source, day(FLOOR.date)]) assert.ok(words(at).includes(part), part);
+  for (const part of [FLOOR.quote, "20 floors", FLOOR.source, day(FLOOR.date)]) assert.ok(words(at).includes(part), part);
   assert.doesNotMatch(html, /data-action="clear-up"/);
   assert.equal(words(byId(html, "viewing-check")).split(question).length, 2, "once");
   const rent = { quote: "Kaltmiete: 450 €", kind: "rent", place: "flat", result: "differs", source: "Berliner Mietspiegel 2026", date: "2025-09-01" };

@@ -97,7 +97,7 @@ function facts(flat) {
   const floor = floorOf(flat);
   const says = floor > flat.city?.house?.value?.floors ? ", it says" : "";
   const month = flat.facts.monthly_eur, unclear = month ? undefined : unclearMonth(flat);
-  return [flat.size && `${esc(flat.size)} m²`, floor !== null && `${ordinal(floor)}${flat.floorFrom === floor ? ", from the floor plan sheet" : says}`, month && `<b>${eur(month.value)}</b> a month, all in`, unclear && `<b>${span(unclear.range)}</b> a month`].filter(Boolean).join(", ");
+  return [flat.size && `${esc(flat.size)} m²`, flat.rooms && `${esc(flat.rooms)} ${flat.rooms === "1" ? "room" : "rooms"}`, floor !== null && `${ordinal(floor)}${flat.floorFrom === floor ? ", from the floor plan sheet" : says}`, month && `<b>${eur(month.value)}</b> a month, all in`, unclear && `<b>${span(unclear.range)}</b> a month`].filter(Boolean).join(", ");
 }
 
 export const NO_ADDRESS_FOUND = "I could not find the address in this listing. Type it here.";

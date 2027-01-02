@@ -462,7 +462,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
     // A floor the visitor typed with the address gives way to the one the listing names.
     const { floor, ...fix } = home.fix ?? {};
     const filled = {
-      ...home, text: kept, rent: says.rent, size: says.size, ...numbersOf(kept),
+      ...home, text: kept, rent: says.rent, size: says.size, rooms: says.rooms, ...numbersOf(kept),
       ...(says.floor !== undefined && { fix }),
       facts: { ...home.facts, ...(cost && { monthly_eur: { value: cost } }) },
     };
@@ -478,7 +478,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
     id: `added-${state.next}`,
     name: (at && spelled) || street || project || place.district || "Pasted listing",
     ...(project && { project }),
-    ...(listed ? { text: kept, rent: says.rent, size: says.size, ...numbersOf(kept) } : {}),
+    ...(listed ? { text: kept, rent: says.rent, size: says.size, rooms: says.rooms, ...numbersOf(kept) } : {}),
     // What the page still has to ask the city's register: findAddress(query), or addressAt(...coords).
     ...(at ? { looking: true, query: [street, at.plz].filter(Boolean).join(", ") } : listed ? {} : { looking: true, coords: place.coords, rough: place.rough }),
     info: {},
@@ -804,7 +804,7 @@ export function correct(state, flatId, field, value) {
     const before = { ...read, ...flat.fix };
     const own = costOf(now, flat.text), moved = own === undefined && monthly_eur && now.rent && before.rent ? monthly_eur.value + now.rent - before.rent : undefined;
     const cost = own ?? (moved !== undefined && possible(moved, now, flat.text) ? moved : undefined);
-    return withSide({ ...flat, fix, rent: now.rent, size: now.size, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts });
+    return withSide({ ...flat, fix, rent: now.rent, size: now.size, rooms: now.rooms, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts });
   });
 }
 
