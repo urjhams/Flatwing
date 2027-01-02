@@ -92,7 +92,7 @@ const AREA = "\\d+(?:[.,]\\d+)?\\s*(?:m²|m2|qm)";
 const PART_AREA = new RegExp(`${PART}(?:ca\\.|(?!wohnfl)[^\\d\\n.,;]){0,20}${AREA}|${AREA}[^\\S\\n]*(?:große[rsn]?[^\\S\\n]+)?${PART}`, "giu");
 
 // What the text of a file may add to the strict reader's facts.
-const FROM_TEXT = ["rent", "service", "heat", "warm", "size", "rooms", "floor", "floors", "ready"];
+const FROM_TEXT = ["rent", "service", "heat", "warm", "size", "rooms", "floor", "floors", "ready", "readyWord", "building"];
 
 const empty = () => ({ facts: {}, unsure: {}, streets: [], plan: null, pictures: [], why: null, text: "" });
 

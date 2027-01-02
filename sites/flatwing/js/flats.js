@@ -31,7 +31,7 @@ const police2025 = (total, [assault, drugs, arson, damage], [street_robbery, a, 
 /** Berlin average 2024, cold service charges, € per m² and month. National average 2025, heating, € per m² and year. */
 const SERVICE = 1.93;
 const HEATING = { gas: 16.5, district: 18.5 };
-export const monthly = (rent, size, heat) => Math.round(rent + size * SERVICE + (size * HEATING[heat]) / 12);
+export const monthly = (rent, size, heat, service = size * SERVICE) => Math.round(rent + service + (size * HEATING[heat]) / 12);
 
 const sourced = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value, ...SOURCES[key] }]));
 

@@ -1,10 +1,11 @@
 // The plan that lane check gets (BH-335). Lane check counts the rooms itself, the way German listings count Zimmer.
 const WORDS = {
-  kitchen: ["kitchen", "küche", "kochnische"],
+  kitchen: ["kitchen", "küche", "kochnische", "kochen", "kochecke", "kochbereich"],
   bath: ["bath", "bathroom", "bad", "badezimmer", "dusche", "shower"],
   wc: ["wc", "toilet", "toilette"],
-  hall: ["hall", "hallway", "corridor", "flur", "diele", "gang", "entrance", "eingang"],
-  storage: ["storage", "abstellraum", "abstellkammer", "kammer", "speisekammer", "pantry"],
+  hall: ["hall", "hallway", "corridor", "flur", "diele", "gang", "entrance", "eingang", "vorraum", "treppenhaus"],
+  storage: ["storage", "storage room", "abstellraum", "abstellkammer", "kammer", "speisekammer", "pantry", "store room", "lager", "keller", "cellar",
+    "hauswirtschaftsraum", "hwr", "waschküche", "utility", "utility room", "laundry", "ankleide"],
   balcony: ["balcony", "balkon", "loggia", "terrace", "terrasse"],
 };
 
@@ -14,6 +15,8 @@ export function roomKind(name) {
   if (!plain) return null;
   const lists = Object.entries(WORDS);
   return lists.find(([, words]) => words.includes(plain))?.[0]
+    // "Wohnen/Kochen" is the living room with its kitchen: one room.
+    ?? (/wohnen|living/.test(plain) ? "room" : null)
     ?? (lists.some(([, words]) => words.some((word) => plain.includes(word))) ? null : "room");
 }
 

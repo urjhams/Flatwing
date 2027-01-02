@@ -68,7 +68,7 @@ export function listedYear(text, latest) {
 const LAST_READY = 2024;
 /** Without a year built, the year a new house is ready when that is after the table's end: of "Fertigstellung", "Erstbezug" or "Neubau", and of "Bezugsfrei ab" only beside "Neubau" (an old flat is free from a day too). */
 function readyYear(text) {
-  const words = thisFlat(text ?? ""), year = parseInt(readyDate(/Neubau/iu.test(words) ? words : words.replace(/Bezugsfrei/giu, "")), 10);
+  const words = thisFlat(text ?? ""), year = parseInt(readyDate(/Neubau/iu.test(words) ? words : words.replace(/Bezugsfrei|Verfügbar ab|frei ab|available from/giu, "")), 10);
   return year > LAST_READY ? year : undefined;
 }
 /** The listing's year while no person has said one, else null. apart: no house of the city's block is of that year. late: the table does not cover it, also for a year still to come. */

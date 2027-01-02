@@ -46,7 +46,7 @@ test("BH-316 the whole expected table shows on the running page", async (t) => {
       assert.ok(entry, `${ref} ${e.quote}`);
       has(e.page_says ?? e.result, words(entry), ref);
       if (e.kind === "rent") lacks("differs", words(entry), ref);
-      for (const part of e.source_holds ?? (e.source ? [e.source] : [])) has(part, words(entry), ref);
+      for (const part of e.source_holds ?? (e.source ? [e.source] : [])) has(part.replace(/, https:\S+/, ""), words(entry), ref); // a source's address is the link, not words
       if (e.page_no_green_sign) assert.doesNotMatch(entry, /data-tone="good"/, ref);
       if (e.page_no_praise) assert.doesNotMatch(words(entry), /\b(good|fair|cheap|great)\b/i, ref);
     }

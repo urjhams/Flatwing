@@ -1,5 +1,5 @@
 // The nine questions about a flat, in the lead's order (D-040), as their tiles (BH-084). The open one stays open across flats.
-import { figureText, overMark, roomCount } from "./city.js";
+import { figureText, overMark, roomCount, unnamed } from "./city.js";
 import { pictureOf } from "./capsule.js";
 
 const QUESTIONS = [["money", "Cost"], ["night", "Night noise"], ["sun", "Sun"], ["rooms", "Rooms"], ["work", "Way"], ["safety", "Safety"], ["food", "Groceries"], ["kids", "Kitas"], ["green", "Park"]];
@@ -16,7 +16,7 @@ export const questionOf = (panel) => {
 export function tilesView(flat, open, plan, panel) {
   const at = QUESTIONS.findIndex(([id]) => id === questionOf(open));
   const tiles = QUESTIONS.map(([id, name], i) => {
-    const value = id !== "rooms" ? figureText(flat, id) : plan ? String(roomCount(plan)) : "Add plan";
+    const value = id !== "rooms" ? figureText(flat, id) : !plan ? "Add plan" : unnamed(plan) ? `${plan.rooms.length} spaces` : String(roomCount(plan) ?? "See plan");
     // The tile hides its picture as a whole.
     const picture = pictureOf(flat, id).replaceAll(' aria-hidden="true"', "");
     return `<button data-action="panel" data-id="${id}"${overMark(flat, id)} aria-pressed="${i === at}"><span>${name}</span><b>${value}</b><i class="pic" aria-hidden="true">${picture}</i></button>`;

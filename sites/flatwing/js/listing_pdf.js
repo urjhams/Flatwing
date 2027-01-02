@@ -13,7 +13,7 @@
 // another town's postcode is no suggestion: `elsewhere` is { plz, town } (BH-383). `flat.ready` is readyDate's (BH-392).
 import { amount } from "./cost_lines.js";
 import { DISTRICTS } from "./berlin.js";
-import { OTHER_FLATS, readInput, readyDate } from "./read_input.js";
+import { OTHER_FLATS, buildingUntil, readInput, readyMatch } from "./read_input.js";
 import { listedYear } from "./rent_agent.js";
 import { normalise, readList } from "./streets.js";
 // The city's register of streets, the same file the address field searches.
@@ -404,8 +404,11 @@ export function readListing(pages, register = SITE_STREETS) {
     else [[out.flat[key], out.from[key]]] = all;
   }
   // ponytail: the ready date has no word in `from`; add it when the page shows where a date was read.
-  const ready = readyDate(block.map(textOf).join("\n"));
+  const words = block.map(textOf).join("\n"), { date: ready, word } = readyMatch(words);
   if (ready) out.flat.ready = ready;
+  // The words the date stands behind, when they are not "Bezugsfrei ab": rows.js writes them back, and no others.
+  if (ready && !/^Bezugsfrei/i.test(word)) out.flat.readyWord = word;
+  if (buildingUntil(words)) out.flat.building = true;
   // Of the first flat's block and the page's head only.
   const places = placesIn(block, index);
   out.suggestedAddresses = suggested(places.filter((place) => !place.elsewhere));

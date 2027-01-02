@@ -5,7 +5,7 @@ import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { LABELS } from "../ladder.js";
 import { FLATS, monthly } from "../flats.js";
-import { grossOnly, possible, sumOf } from "../cost.js";
+import { grossOnly, ownService, possible, sumOf } from "../cost.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
@@ -13,7 +13,7 @@ import { awayReason, elsewhere, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { normalise, split, suggest } from "../streets.js";
 import { districtsOf } from "./suggest.js";
-import { bedroomSide, houseless, listedStreet, notReady, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
+import { bedroomSide, buildingUntil, houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
 import { askedOf } from "./views/answers.js";
@@ -222,8 +222,14 @@ function costOf(now, text) {
   if (added) return added.total ?? null; // where the listing is unclear two sums are possible (unclearMonth)
   const source = SOURCE[now.heating];
   if (!now.rent || !now.size || !source) return undefined;
-  const month = monthly(now.rent, now.size, source);
-  return possible(month, now, text) ? month : null; // averages that are less than what the listing names
+  // Its own service charges never give way to the average (BH-367).
+  const own = now.service === undefined ? undefined : ownService(now, text);
+  if (now.service !== undefined && own === undefined) return null;
+  // Averages that are less than what the listing names: no month, and none where its service charges alone pass both
+  // averages, since the heating may then be in them.
+  const average = monthly(now.rent, now.size, source);
+  if (!possible(average, now, text)) return null;
+  return own === undefined ? average : monthly(now.rent, now.size, source, own);
 }
 
 export const rawFields = (flat) => corrected(readInput(flat.text).flat, flat.fix, flat.text);
@@ -448,7 +454,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
   // A listing that names a street but no house keeps its flat, and says what is missing.
   const line = listed && !place.address && (place.plz || place.district) ? listedStreet(kept) : undefined;
   // A project that is still being built has no house number yet (BH-391): its page says so, and nothing is refused.
-  const project = line && (notReady(says.ready) || PROJECT.test(kept)) ? houseless(line) : "";
+  const project = line && (buildingUntil(kept) || PROJECT.test(kept)) ? houseless(line) : "";
   const missing = line && !project ? refusal(readBack(line, houseless(line)), NO_NUMBER) : null;
 
   const street = at && `${at.street} ${at.number}${at.suffix || ""}`;

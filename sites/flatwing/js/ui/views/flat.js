@@ -6,7 +6,7 @@ import { listedBuilt, rentOf, rentVerdict, sourceOf as rentSource, span as rentS
 import { rentMarksView } from "./rent_marks.js";
 import { checkFlat, doorNumber, fieldsOf, floorOf, hardSign, listed, listedSide, OFFLINE, ranking, unclearMonth } from "../store.js";
 import { cityPanel } from "./city.js";
-import { claimsView, earlyView, toAsk } from "./claims.js";
+import { claimHeard, claimsView, earlyView, toAsk } from "./claims.js";
 import { consentCardView } from "./consent_card.js";
 import { evidence } from "../../listing/check/which_fits.js";
 import { claimData } from "../claim_data.js";
@@ -16,10 +16,11 @@ import { coldRent } from "../../decide.js";
 import { ladderView } from "./ladder.js";
 import { openOn, ownerView } from "./owner.js";
 import { offeredQuestions } from "../../tasks/questions.js";
-import { notReady } from "../../read_input.js";
+import { buildingUntil, notReady, readyMatch } from "../../read_input.js";
 import { listedSigns } from "./signs.js";
 import { questionOf, tilesView } from "./questions.js";
-import { rentPanel } from "./rent.js";
+import { nearAsk, rentPanel } from "./rent.js";
+import { rentMarks } from "../../tasks/rent_marks.js";
 import { icon } from "./icons.js";
 import { ownerOf } from "../owner_line.js";
 import { twinAsk } from "./start.js";
@@ -86,8 +87,6 @@ function headline(state, flat, check) {
   const month = flat.facts.monthly_eur?.value;
   const others = listed(state).filter((f) => f.id !== flat.id && !isOut(f) && f.facts.monthly_eur);
   const cheapest = month !== undefined && others.length > 0 && others.every((f) => f.facts.monthly_eur.value > month);
-  // Without the city's two walls there is nothing the bedroom's side would choose between.
-  if (flat.city?.noise && flat.city.noise.value == null) return tell("The city has no night noise figure for this house.");
   return tell(cheapest ? "The cheapest. But where is the bedroom?" : "So where is the bedroom?");
 }
 
@@ -121,7 +120,7 @@ function notThere(flat) {
   if (flat.project) return `<div class="place">${say("This project has no house number yet")}<p class="sub">${esc(flat.project)}</p>${field("Street and house number")}</div>`;
   const number = /\s(\d+\s?[a-z]?)(?=,|$)/i.exec(flat.query)?.[1].replace(/(\d)(?=[a-z])/i, "$1 ") ?? "";
   // listedYear() takes no year far ahead, and a house that is still being built has one: the "Baujahr" line counts then.
-  const year = listedBuilt(flat)?.year ?? (Number(/(?<![\p{L}])Baujahr\s*:?\s*(20\d\d)/iu.exec(flat.text)?.[1]) || undefined), ready = fieldsOf(flat).ready;
+  const year = listedBuilt(flat)?.year ?? (Number(/(?<![\p{L}])Baujahr\s*:?\s*(20\d\d)/iu.exec(flat.text)?.[1]) || undefined), ready = buildingUntil(flat.text ?? "");
   const young = year >= 2025 || ready >= "2025";
   const said = young ? `The city does not have number ${number} yet.${year ? ` The listing says built ${year}.` : ""}`
     : `Is number ${number} right? The city's register does not have it.`;
@@ -131,13 +130,16 @@ function notThere(flat) {
   return `<div class="place">${say(said)}${next}${young ? "" : field("Street and house number")}</div>`;
 }
 
-/** "Not ready yet: 1 Sep 2031" (BH-392): a date, never a sign against the flat. */
+/** "Free from 1 Sep 2031", or "Not ready yet: ..." for a house that is not finished (BH-392): a date, never a sign against the flat. */
 function notYet(flat) {
   const ready = flat.text && fieldsOf(flat).ready;
   if (!notReady(ready)) return "";
   const [year, month, date] = ready.split("-");
   const words = date ? day(ready) : month ? day(`${ready}-01`).replace(/^1 /, "") : year;
-  return `<p class="sub ready">Not ready yet: ${words}</p>`;
+  const building = buildingUntil(flat.text);
+  // A completion date of a house that stands is no day the flat is free.
+  if (!building && !readyMatch(flat.text).free) return "";
+  return `<p class="sub ready">${building ? "Not ready yet:" : "Free from"} ${words}</p>`;
 }
 
 /** Two files of one flat that say two things (BH-389): both stand with their file. */
@@ -177,10 +179,10 @@ function scamCard(check, flat) {
 }
 
 /** Lane tasks' offer for this flat (BH-283, BH-243). */
-function offered(flat) {
+function offered(flat, { all } = {}) {
   const check = checkFlat(flat);
   const open = openOn(flat).some(([fact]) => fact === "genuine");
-  return offeredQuestions({ ref: flat.ref, text: flat.text, claims: flat.claims ?? [], offer: { open, signs: check?.level === "hard" ? listedSigns(check).length : 0 } });
+  return offeredQuestions({ ref: flat.ref, text: flat.text, claims: (flat.claims ?? []).filter((claim) => !claimHeard(flat, claim)), offer: { open, signs: check?.level === "hard" ? listedSigns(check).length : 0 }, all });
 }
 
 export function flatView(state, { questions = offered } = {}) {
@@ -188,15 +190,13 @@ export function flatView(state, { questions = offered } = {}) {
   const sub = facts(flat);
   const hard = checkFlat(flat);
   const over = dearBy(flat, hard), { says, plain } = headline(state, flat, hard);
-  // A house the table does not cover is said in the headline; a rent above the range stands under it (BH-354, D-034).
-  const late = over && rentVerdict(flat).kind === "late";
-  // "The cheapest" says nothing beside a rent that is too high.
-  const other = over ? says.replace("The cheapest. But where", "Where") : says;
-  const head = late ? `${over} ${other}` : other;
+  // "The cheapest" says nothing beside a rent that is too high. What the table does not cover stands under the headline:
+  // a headline is never about missing data.
+  const head = over ? says.replace("The cheapest. But where", "Where") : says;
   const summary = plain && !over;
-  const table = over ? `${late ? "" : `<p class="sub">${over}</p>`}<p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
+  const table = over ? `<p class="sub">${over}</p><p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
   // "Is this rent normal?": the bar between its marks, or the rent verdict's one sentence where there is no check (a house after 2024, the city still looked up).
-  const verdict = rentVerdict(flat), marks = state.marks?.flat !== flat.id ? "" : verdict.words && state.marks.result ? rentMarksView(state.marks.result) : verdict.none ? `<div class="marks"><p>${esc(verdict.none)}</p></div>` : "";
+  const verdict = rentVerdict(flat), marks = state.marks?.flat !== flat.id ? "" : verdict.words && state.marks.result ? rentMarksView(rentMarks(verdict.now.check, state.rents?.[flat.id]?.rents ?? null), { near: nearAsk(flat, state.rents?.[flat.id]) }) : verdict.none ? `<div class="marks"><p>${esc(verdict.none)}</p></div>` : "";
   const panel = state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || "";
   const mine = !flat.matches && questionOf(state.panel); // else an owner's panel, which stands after the tiles
   const data = flat.claims?.length ? claimData(state, flat, { claims: flat.claims }) : null;

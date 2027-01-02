@@ -125,6 +125,14 @@ export function leastOf(fields, text = "") {
   if (!fields.rent) return Math.max(0, ...costs.map((c) => c.value));
   return inside ? fields.rent + fields.service : Math.max(...rents) + plus(costs);
 }
+/**
+ * The listing's service charges, to stand where the average would: its only other cost, in clear words, with nothing
+ * that puts the heating in it or leaves that open. Else undefined, and no month is worked out.
+ */
+export function ownService(fields, text = "") {
+  const { costs, sorted, how } = namedIn(fields, text), [one] = costs;
+  return sorted && costs.length === 1 && one.kind === "service" && one.plain && !one.vague && (how === undefined || how === "apart") ? fields.service : undefined;
+}
 /** Whether a month is one the listing's own figures allow. Cents do not count. */
 export const possible = (month, fields, text) => Math.round(month) >= Math.floor(leastOf(fields, text));
 

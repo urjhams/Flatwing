@@ -8,6 +8,7 @@ import { askPeer } from "../js/peer.js";
 import { ownerReads } from "../../lindenhof/owner-share.js";
 import { buildingStatus } from "../../spree-heat/heat-data.js";
 import { DIRECTORY } from "./peer_stand_in.mjs";
+import { HOUSE_RULES } from "../../lindenhof/house-rules.js";
 
 registerHooks({
   resolve: (specifier, context, next) => (specifier.endsWith("runtime/action-transport.js")
@@ -42,7 +43,7 @@ function lindenhof(t, rule) {
 // BH-311
 // BH-212
 test("Ask the owner reaches Lindenhof's answer_question with the card's request, and the answer comes back whole", async (t) => {
-  const got = lindenhof(t, 5);
+  const got = lindenhof(t, HOUSE_RULES.findIndex((rule) => rule.onward) + 1); // the model picks the heating rule
   const sends = { domain: LINE.domain, ref: "WS-101", question: "Does the heating work?" };
   const answer = await askPeer(LINE, "answer_question", sends);
   assert.deepEqual(got, [sends], "what is sent is the card's request, letter for letter");

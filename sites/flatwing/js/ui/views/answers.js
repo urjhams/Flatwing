@@ -89,12 +89,13 @@ const SAYS = {
   kitas_500m: (v) => `${v} Kitas within 500 m`, school_m: (v) => `${v} m to the primary school`, supermarket_m: (v) => `${v} m to the next shop`,
 };
 const LISTING = { source: "The listing you pasted. Where it names no warm rent: with Berlin's average service charges 2024 and the national average heating cost 2025", date: "2024 and 2025" };
+const OWN_SERVICE = { source: "The listing you pasted, with its service charges and the national average heating cost 2025", date: "2025" };
 /** Where a figure is from. An added flat has the source of its noise and sun beside the figures of its walls. */
 export function sourceOf(flat, fact) {
   const own = flat.facts[fact];
   if (own?.source) return own;
   const lines = !flat.sample && flat.text ? rawFields(flat) : {};
-  const month = lines.warm !== undefined ? { source: "The listing you pasted", date: "not checked" } : sumOf(lines, flat.text) ? { source: ADDED } : LISTING;
+  const month = lines.warm !== undefined ? { source: "The listing you pasted", date: "not checked" } : sumOf(lines, flat.text) ? { source: ADDED } : lines.service !== undefined ? OWN_SERVICE : LISTING;
   return { night_db: flat.city?.noise, sun_h: sunOf(flat), monthly_eur: month }[fact] ?? {};
 }
 const cite = ({ source, date }) => (source ? whoSmall({ source, date }) : "");

@@ -99,6 +99,9 @@ function near(flat, now = {}) {
   return `${head}${said ? `<p role="status">${esc(said)}</p>` : ""}<button class="big q" data-action="rent-near">Compare with asking rents nearby (GUTHMANN®, a public source)</button>`;
 }
 
+/** near() beside a line that says there is no figure: no html once GUTHMANN has answered. asked: its own words say how that went. */
+export const nearAsk = (flat, now) => (now?.rents && !isDown(now.rents) ? {} : { html: near(flat, now), asked: Boolean(now?.sending || now?.rents) });
+
 /** The exceptions in plain words, each with its official links. */
 function changes(flat) {
   const got = flat.got ?? {};
