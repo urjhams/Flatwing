@@ -232,5 +232,7 @@ export function ownerView(flat, state, { questions = () => [], evidenceFor, list
   }
   const offers = offered.length ? `<ol id="offered">${offered.map(offeredItem(flat)).join("")}</ol>` : "";
   const ask = line ? `<form id="ask-owner" autocomplete="off"><label for="owner-question">Ask the owner</label><input id="owner-question" maxlength="300"><button type="submit" class="big">Ask</button></form>` : "";
-  return `${head(offered.length)}${said(flat)}${offers}${ask}${answer}${registerEntryView(flat, state)}${list(entries)}${rest}${panel ? "" : codeFold(flat)}${seeIt(flat)}</section>`;
+  // "open" counts every question, also those beyond the three that are offered.
+  const open = questions(flat, { all: true }).filter((one) => !done.has(one.question)).length;
+  return `${head(open)}${said(flat)}${offers}${ask}${answer}${registerEntryView(flat, state)}${list(entries)}${rest}${panel ? "" : codeFold(flat)}${seeIt(flat)}</section>`;
 }

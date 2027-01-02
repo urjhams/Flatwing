@@ -1,6 +1,8 @@
 // The claims of a listing on the page (F1, BH-281, BH-282): (flat) -> HTML. Every word is text, never markup.
 import { resultWords } from "../../tasks/claim_words.js";
-import { clearable, clearUpQuestion } from "../clear_up.js";
+import { clearable, clearUpQuestion, keyOf } from "../clear_up.js";
+import { ASKS } from "../../tasks/questions.js";
+import { closes } from "./owner_answer.js";
 import { asksOwner } from "../owner_line.js";
 import { day, esc } from "./html.js";
 import { hardSign } from "../store.js";
@@ -12,9 +14,9 @@ function item(flat, claim, evidenceFor, marks, praise, asks) {
   const said = [source, date && day(date)].filter(Boolean).map(esc).join(", ");
   // No green sign at a rent: it says where the rent stands and praises nothing.
   const tone = praise && result === "fits" && kind !== "rent" ? ' data-tone="good"' : "";
-  const done = flat.cleared?.[quote];
+  const done = flat.cleared?.[keyOf(flat, claim)];
   const can = clearable(claim) && flat.company?.knows !== false;
-  const ask = can && asksOwner(flat) && !done?.by ? `<button class="lnk" data-action="clear-up" data-id="${flat.id}" data-quote="${esc(quote)}">Clear this up</button>` : can && !asksOwner(flat) ? itself(claim, evidenceFor) : "";
+  const ask = can && asksOwner(flat) && !done?.by ? `<button class="lnk" data-action="clear-up" data-id="${flat.id}" data-quote="${esc(quote)}" data-kind="${esc(kind)}">Clear this up</button>` : can && !asksOwner(flat) ? itself(claim, evidenceFor) : "";
   // "Is this rent normal?" (BH-315) is the rent claim's own action: once for a flat, at its cold rent.
   const rent = claim === asks && !rentOf(flat).missing?.includes("cold rent") ? `<button class="lnk" data-action="rent-normal" data-id="${flat.id}">Is this rent normal?</button>${marks}` : "";
   return `<li data-result="${esc(result)}" data-place="${esc(place)}"${tone}>${title}<q>${esc(quote)}</q>${said ? `<span class="src">${said}</span>` : ""}${ask}${rent}${cleared(flat, claim, done)}</li>`;
@@ -50,10 +52,20 @@ function cleared(flat, claim, done) {
   return `<section data-statements>${said(quote, source, date, done.fits === "the listing")}${said(done.statement, done.by, done.as_of, done.fits === "the owner")}<p class="fits">${FITS[done.fits] ?? FITS["not known"]}</p>${houses(flat, claim, done)}</section>`;
 }
 
-/** The owner has said something about this claim. "A person must answer" and "did not answer" say nothing. */
+// ponytail: a model words the statement, so this word list can miss a way to say "nobody knows". The fix is a field
+// from the owner's agent that says so (contract "Owner agent's answer").
+const NO_ANSWER = /\b(cannot|can't|could not|couldn't|unable|unknown|unclear|not sure|no (information|data|record|answer|details?)|(not|no) know|don't know|doesn't know|did not answer|(must|has to|have to|needs? to|will) (answer|check|confirm|reply|get back)|someone|a person|our team|unbekannt|unklar|keine (information|angabe|auskunft))|mitarbeit|wei(ß|ss)\b|\bwissen\b/i;
+/** The words could be held against the data, so they name a fact, whatever else they say. */
+const NAMES_A_FACT = new Set(["the listing", "the owner", "neither"]);
+
+/**
+ * The owner has said something about this claim: a statement after "Clear this up", or an answer to the question
+ * about its kind. "A person must answer" and "did not answer" say nothing.
+ */
 export const claimHeard = (flat, claim) => {
-  const statement = flat.cleared?.[claim.quote]?.statement;
-  return Boolean(statement) && !/must answer|did not answer|does not know/i.test(statement);
+  const done = flat.cleared?.[keyOf(flat, claim)];
+  if (done?.statement && (NAMES_A_FACT.has(done.fits) || !NO_ANSWER.test(done.statement))) return true;
+  return (flat.answers ?? []).some((one) => one.question === ASKS[claim.kind] && closes(one.answer));
 };
 
 /** "2 things to ask about." for the claims that differ from something that is no wish and that the owner has not answered, else null (BH-281). */

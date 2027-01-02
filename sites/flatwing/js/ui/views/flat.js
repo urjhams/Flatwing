@@ -178,10 +178,10 @@ function scamCard(check, flat) {
 }
 
 /** Lane tasks' offer for this flat (BH-283, BH-243). */
-function offered(flat) {
+function offered(flat, { all } = {}) {
   const check = checkFlat(flat);
   const open = openOn(flat).some(([fact]) => fact === "genuine");
-  return offeredQuestions({ ref: flat.ref, text: flat.text, claims: (flat.claims ?? []).filter((claim) => !claimHeard(flat, claim)), offer: { open, signs: check?.level === "hard" ? listedSigns(check).length : 0 } });
+  return offeredQuestions({ ref: flat.ref, text: flat.text, claims: (flat.claims ?? []).filter((claim) => !claimHeard(flat, claim)), offer: { open, signs: check?.level === "hard" ? listedSigns(check).length : 0 }, all });
 }
 
 export function flatView(state, { questions = offered } = {}) {
