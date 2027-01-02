@@ -19,7 +19,7 @@ const WORDS = `<p class="asked" id="free-words" aria-hidden="true"></p>`;
 // The box of the start page: what was added as rows, a field to paste another, and its two buttons (BH-261, BH-266).
 // "wide" is shown on a laptop, "narrow" on a phone (page.css).
 const both = (wide, narrow) => `<span class="wide">${wide}</span><span class="narrow">${narrow}</span>`;
-const startBox = (rows = []) => `<form id="ask-bar" class="drop glass" autocomplete="off"><label class="ask" for="q">${both("Drop PDFs here, or paste a link, the text or an address", "Paste a link, the text or an address")}</label>${rows.map(rowView).join("")}<textarea id="q" name="q" rows="1" data-agent-check="input" placeholder="One or several" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea><div class="acts"><input id="files" type="file" aria-label="Choose files" accept="${PICTURES ? "application/pdf,.pdf,image/png,image/jpeg,image/webp" : "application/pdf,.pdf"}" multiple hidden><button type="button" class="lnk" data-action="files">${both("Choose files", PICTURES ? "PDF or photo" : "PDF")}</button><button class="go${rows.some((r) => r.ask) ? " q" : ""}" id="go" data-agent-check="send">Search</button></div></form>` + WORDS + FREE;
+const startBox = (rows = [], quiet = false) => `<form id="ask-bar" class="drop glass" autocomplete="off"><label class="ask" for="q">${both("Drop PDFs here, or paste a link, the text or an address", "Paste a link, the text or an address")}</label>${rows.map(rowView).join("")}<textarea id="q" name="q" rows="1" data-agent-check="input" placeholder="One or several" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea><div class="acts"><input id="files" type="file" aria-label="Choose files" accept="${PICTURES ? "application/pdf,.pdf,image/png,image/jpeg,image/webp" : "application/pdf,.pdf"}" multiple hidden><button type="button" class="lnk" data-action="files">${both("Choose files", PICTURES ? "PDF or photo" : "PDF")}</button><button class="go${quiet || rows.some((r) => r.ask) ? " q" : ""}" id="go" data-agent-check="send">Search</button></div></form>` + WORDS + FREE;
 export const DOCK_BOX = `<div class="meant" id="meant"></div>` + FREE + WORDS + box(
   `<button type="button" class="ib" data-action="list" data-id="wants" aria-label="What matters to you">${icon("sliders")}</button>`,
   "Can I bring my cat?",
@@ -71,7 +71,7 @@ export function trialForm() {
 export const BUILDERS = { url: "https://github.com/urjhams/Flatwing/blob/main/docs/TOOLS.md", words: "For builders: four tools you can reuse" };
 const BUILDERS_LINK = `<a class="builders" href="${BUILDERS.url}" target="_blank" rel="noopener noreferrer">${BUILDERS.words}</a>`;
 
-/** The flat the camera flies to: its claims as they arrive, and the one press that opens its page (BH-280). */
+/** The flat the camera flies to: its claims as they arrive, and the one press that opens its page (BH-280): the one amber action then, kept in view (page.css). */
 function flight({ flats, flying, waiting }) {
   const flat = flats.find((f) => f.id === flying);
   return flat && flat.id !== waiting ? `<p class="enough"><b>${esc(flat.name)}</b></p>${claimsView(flat)}${seeButton(flat.id)}` : "";
@@ -85,7 +85,7 @@ export function startView(state, { modelReads = MODEL_READS } = {}) {
   const reading = modelReads ? "An AI model reads the text of the listing. Contact details are taken out first." : "The listing is read in your browser.";
   return `<div class="brand">${WINGS(34)}Flatwing</div>
 <h1>Drop in the flats you saved.</h1><p>I fly to each building, check what the listing says, and ask what only the owner knows.</p>
-${startBox(state.rows)}
+${startBox(state.rows, Boolean(flight(state)))}
 ${status(state)}${flight(state)}${back}<p class="enough">${reading}</p>
 ${state.rows?.length ? "" : `<p class="enough"><span class="wide">No listing at hand? </span><button type="button" class="lnk on-night" data-action="samples">Try three samples</button></p>`}
 <details id="more"><summary>More<span class="vh">, settings</span></summary>

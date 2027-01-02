@@ -51,3 +51,12 @@ test("BH-280 after the assistant's add_listing the page stays until See this fla
   await page.press("see-flat", "added-1");
   assert.ok(current(page.shown(), "added-1"));
 });
+
+test("BH-280 while a flat waits for See this flat, that button is the one amber action: Search is quiet", async (t) => {
+  const { putInBox, search } = await import("../js/ui/rows.js");
+  const flown = await search(putInBox(createState(), LISTING), {});
+  await later(t);
+  const html = startView(flown);
+  assert.match(html, /<button class="go q" id="go"/);
+  assert.doesNotMatch(startView(createState()), /<button class="go q" id="go"/);
+});
