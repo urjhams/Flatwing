@@ -105,7 +105,7 @@ export function mountPlanStep(container, { size, onFlat, sheet } = {}) {
     clear();
     const now = without(flat, gone), n = now.rooms.length, area = new Map(now.rooms.map((r) => [r.id, r.m2])), order = [...flat.rooms].sort((p, q) => q.m2 - p.m2).map((r) => r.id);
     const scale = now.source === "sheet" ? "Room names and printed areas from the table on the sheet" : now.scale === "bar" ? "Scale from the bar under the plan" : `Scale from the listed size of ${size} m²`;
-    title(`${n} ${n === 1 ? "room" : "rooms"}, ${m2(total(now.rooms))}`, scale, true);
+    title(`${n} ${n === 1 ? "space" : "spaces"}, ${m2(total(now.rooms))}`, scale, true);
     kinds.hidden = true;
     const toggle = (id) => {
       if (gone.has(id)) gone.delete(id); else if (n > 1) gone.add(id); else return;
