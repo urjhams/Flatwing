@@ -200,7 +200,7 @@ export function flatView(state, { questions = offered } = {}) {
   const data = flat.claims?.length ? claimData(state, flat, { claims: flat.claims }) : null;
   const evidenceFor = (claim) => data && evidence(claim, data);
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
-  const card = state.consent && state.consent.at === state.at ? `<div id="ask-card" class="pan">${consentCardView(state.consent.card)}</div>` : "";
+  const card = state.consent && state.consent.at === state.at ? `<div id="ask-card" class="pan"><button type="button" class="x" data-action="consent-no" aria-label="Close">${icon("no")}</button>${consentCardView(state.consent.card)}</div>` : "";
   // While an owner's agent is asked, and what came of it (BH-357): where the card stood.
   const wait = !card && state.wait?.at === flat.id ? waitingView(state.wait) : "";
   return `${tabs(state)}${scamCard(hard, flat)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}

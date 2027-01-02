@@ -198,11 +198,16 @@ function seeIt(flat) {
 
 /** The section "Only the owner knows" (BH-326). `questions` is lane tasks' offer, `list` draws "Check at the viewing". */
 export function ownerView(flat, state, { questions = () => [], evidenceFor, list = (entries) => entries.map((one) => one.html ?? "").join("") } = {}) {
-  const head = `<section id="owner-knows"><h3>${BIRD(24)}Only the owner knows</h3>`;
+  // Picture 04: how many lines are answered and how many are open, beside the title.
+  const head = (open) => {
+    const answered = (said(flat).match(/<li>/g) ?? []).length;
+    const count = [answered && `${answered} answered`, open && `${open} open`].filter(Boolean).join(", ");
+    return `<section id="owner-knows"><h3>${BIRD(24)}Only the owner knows</h3>${count ? `<small class="count">${count}</small>` : ""}`;
+  };
   const panel = state?.panel === "ask"; // the open panel holds its own reply and code field
   if (addressOnly(flat)) {
     const check = checkFlat(flat);
-    return `${head}<div class="tiles owner">${QUESTIONS.map((q) => button(flat, check, q)).join("")}</div>${registerEntryView(flat, state)}${list([])}</section>`;
+    return `${head(0)}<div class="tiles owner">${QUESTIONS.map((q) => button(flat, check, q)).join("")}</div>${registerEntryView(flat, state)}${list([])}</section>`;
   }
   const offered = questions(flat).map((one) => ({ ...one, fact: one.fact ?? FACT_OF[one.question] }));
   const line = asksOwner(flat);
@@ -211,9 +216,9 @@ export function ownerView(flat, state, { questions = () => [], evidenceFor, list
   const rest = `${panel ? "" : replyBox(flat)}`;
   if (!line && flat.company?.knows !== false) {
     const why = flat.silent ? SILENT(flat.silent.by) : NO_AGENT;
-    return `${head}<p class="no-agent">${esc(why)}</p>${said(flat)}${list(entries)}${rest}${answer}${registerEntryView(flat, state)}${panel ? "" : codeFold(flat)}</section>`;
+    return `${head(entries.length)}<p class="no-agent">${esc(why)}</p>${said(flat)}${list(entries)}${rest}${answer}${registerEntryView(flat, state)}${panel ? "" : codeFold(flat)}</section>`;
   }
   const offers = offered.length ? `<ol id="offered">${offered.map(offeredItem(flat)).join("")}</ol>` : "";
   const ask = line ? `<form id="ask-owner" autocomplete="off"><label for="owner-question">Ask the owner</label><input id="owner-question" maxlength="300"><button type="submit" class="big">Ask</button></form>` : "";
-  return `${head}${said(flat)}${offers}${ask}${answer}${registerEntryView(flat, state)}${list(entries)}${rest}${panel ? "" : codeFold(flat)}${seeIt(flat)}</section>`;
+  return `${head(offered.length)}${said(flat)}${offers}${ask}${answer}${registerEntryView(flat, state)}${list(entries)}${rest}${panel ? "" : codeFold(flat)}${seeIt(flat)}</section>`;
 }

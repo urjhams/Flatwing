@@ -50,6 +50,8 @@ function donut(rows) {
 }
 
 export function money(flat, figure) {
+  if (figure?.value == null && !flat.sample && flat.rent) return line(`Cold rent: ${eur(flat.rent)}. What the charges and heating add is not known.`)
+    + more(missing(figure, "it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing."));
   if (figure?.value == null) return missing(figure, "it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.");
   const { value } = figure, warm = warmOf(flat) !== undefined;
   const added = addedOf(flat), sums = added?.range ?? [added?.total], differs = added && warm && !sums.includes(value);

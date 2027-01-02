@@ -23,6 +23,12 @@
 .side .wall:has([aria-pressed=true]) em{color:inherit}
 /* playing: the bedroom's card is black already, so the pressed button also frames its card */
 .side .wall button[aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--amber)}
+/* picture 41: the one wall card in sight is its Listen button. Its words stand in the heading and on the scale; the other wall is in the fold */
+.pan>.side:has(>.wall:only-child:not(.far))>.wall{min-height:0;padding:0;background:none;color:inherit;box-shadow:none}
+.pan>.side>.wall:only-child:not(.far)>:is(span,small,b,em){/* exception: hidden from the eye, read out */position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pan>.side>.wall:only-child:not(.far)>button{position:static;width:100%;min-height:48px;justify-content:center;align-items:center;gap:8px;border-radius:var(--r-pill);background:var(--amber);color:#111318;font-weight:600}
+.pan>.side>.wall:only-child:not(.far)>button::after{content:"Listen" / ""}
+.pan .lab:has(+.sw.through){/* exception: hidden from the eye, read out */position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* noise and sun */
 /* the two wall cards: the name, what it is, the figure. A wall without a figure of its own is flat and grey */
 .side .wall{justify-content:flex-start;gap:4px}

@@ -48,12 +48,13 @@ import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
 import { MODEL_READS, readListing } from "../listing/read/read_listing.js";
 import { modelOf } from "../listing/read/model.js";
+import { pageClaims } from "../listing/read/page_reader.js";
 import { askListing, send as askModel } from "./read_send.js";
 import { secondRead } from "../listing/read/second_reader.js";
 import { checkClaims } from "../listing/check/check_claims.js";
 import { earlyOf, joined } from "./early.js";
 import { claimData } from "./claim_data.js";
-import { addSamples, askOwner as askRowOwner, fileRow, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, sameFlat, search, secondRow, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
+import { addSamples, askOwner as askRowOwner, fileRow, gotClaims, LINK, pickPlan, pickStreet, putInBox, readingRow, removeRow, sameFlat, search, secondRow, seeFlat, stepRow, stopRow, typeAddress } from "./rows.js";
 import { readFlatFile } from "./read_file.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, seeButton, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -2133,6 +2134,14 @@ function askCode() {
   carded.add(flat.id);
   openLadder("genuine", code);
 }
+// "What the listing says" for a sample opened by its tab (BH-355): the page's own reader, at once and with no request.
+// Search reads it again with the model.
+function readSample(next) {
+  const flat = next.flats.find((f) => f.id === next.at);
+  if (!flat?.sample || flat.claims) return next;
+  const read = pageClaims(flat.text), claims = checkClaims(read, claimData(next, flat, { claims: read }));
+  return Array.isArray(claims) ? gotClaims(next, flat.id, { claims, by: "page" }) : next; // the check answers at once
+}
 // An owner's link is known only with the checked list, which is read when a link with a flat number asks for it.
 const OWNER_LINK = /[?&]flat=/;
 const toBox = (words) => (OWNER_LINK.test(words)
@@ -2230,7 +2239,7 @@ function clicked(event) {
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
   if (action === "open") {
-    update(open(state, id));
+    update(readSample(open(state, id)));
     askCode();
   } else if (action === "commute-again") askCommute(openFlat());
   else if (action === "trial") openTrial();

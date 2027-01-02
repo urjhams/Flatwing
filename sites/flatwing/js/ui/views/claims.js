@@ -8,7 +8,8 @@ import { cityOf, rentOf } from "../../rent_agent.js";
 
 function item(flat, claim, evidenceFor, marks, praise) {
   const { quote, kind, place, result, source, date } = claim;
-  const said = [resultWords(claim), source, date && day(date)].filter(Boolean).map(esc).join(", ");
+  const result_ = resultWords(claim), title = result_ ? `<b>${esc(kind.charAt(0).toUpperCase() + kind.slice(1))}: ${esc(result_)}</b>` : "";
+  const said = [source, date && day(date)].filter(Boolean).map(esc).join(", ");
   // No green sign at a rent: it says where the rent stands and praises nothing.
   const tone = praise && result === "fits" && kind !== "rent" ? ' data-tone="good"' : "";
   const done = flat.cleared?.[quote];
@@ -16,7 +17,7 @@ function item(flat, claim, evidenceFor, marks, praise) {
   const ask = can && asksOwner(flat) && !done?.by ? `<button class="lnk" data-action="clear-up" data-id="${flat.id}" data-quote="${esc(quote)}">Clear this up</button>` : can && !asksOwner(flat) ? itself(claim, evidenceFor) : "";
   // "Is this rent normal?" (BH-315) is the rent claim's own action.
   const rent = kind === "rent" && !rentOf(flat).missing?.includes("cold rent") ? `<button class="lnk" data-action="rent-normal">Is this rent normal?</button>${marks}` : "";
-  return `<li data-result="${esc(result)}" data-place="${esc(place)}"${tone}><q>${esc(quote)}</q>${said ? `<span class="src">${said}</span>` : ""}${ask}${rent}${cleared(flat, claim, done)}</li>`;
+  return `<li data-result="${esc(result)}" data-place="${esc(place)}"${tone}>${title}<q>${esc(quote)}</q>${said ? `<span class="src">${said}</span>` : ""}${ask}${rent}${cleared(flat, claim, done)}</li>`;
 }
 
 /** Where nobody can be asked, what the data says and the question itself (BH-321). */

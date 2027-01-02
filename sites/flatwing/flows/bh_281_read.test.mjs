@@ -7,7 +7,7 @@ import { startView } from "../js/ui/views/start.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { day } from "../js/ui/views/html.js";
 import { headlineOf } from "../js/ui/views/fit.js";
-import { asText, LISTING, TAG, words } from "./bh_26_page.mjs";
+import { asText, LISTING, TAG, visit, words } from "./bh_26_page.mjs";
 import { EXPECTED } from "./owner_page.mjs";
 
 const rows = () => import("../js/ui/rows.js");
@@ -111,4 +111,13 @@ test("BH-281 no good sign in the headline while a claim differs", () => {
   const hard = { ...result, level: "hard", headline: "Don't pay and don't send your ID" };
   assert.equal(headline([], hard), hard.headline);
   assert.equal(headline(six, hard), hard.headline);
+});
+
+test("BH-355 a sample opened by its tab shows what its listing says, with no request", async (t) => {
+  const page = await visit(t);
+  await page.press("samples");
+  const before = page.fetched.length;
+  await page.press("open", "kreuzberg");
+  assert.match(page.byId("pages").innerHTML, /id="listing-says"[\s\S]*<q>Erbaut: 1925<\/q>/);
+  assert.deepEqual(page.fetched.slice(before).filter((url) => /^https?:/.test(url)), []);
 });

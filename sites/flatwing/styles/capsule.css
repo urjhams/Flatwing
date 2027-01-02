@@ -57,6 +57,8 @@ body.night .pan:has([data-action$="send"]),body.night #ask-card{background:#1119
 .steps li[data-step]{padding:8px 12px;border:1.5px solid transparent;border-radius:var(--r-pill);background:var(--fill);font-size:14px;font-weight:600}
 .steps li[data-step=done]:not(:first-child)::before,.steps .frame li[data-step=done]::before{content:"\2713  "}
 .steps>li[data-step]:first-child{background:#111318;color:#fff}
+.steps>li:not(:last-child){position:relative}
+.steps>li:not(:last-child)::after{content:"" / "";position:absolute;left:100%;top:50%;width:12px;border-top:2px dashed var(--ink2)}
 .steps li[data-step=now]{border-color:#d98200}
 .steps li[data-step=next]{background:none;border:1.5px dashed var(--ink2);color:var(--ink2)}
 .steps li[data-step=silent]{background:#fdeecb;color:#7a4b00}
@@ -77,6 +79,9 @@ body.night .pan:has([data-action$="send"]),body.night #ask-card{background:#1119
 p.who:not([data-who]),p.site{margin:0;font-size:15px;font-weight:400;color:var(--ink2)}
 p.who:not([data-who])::before{content:none}
 @media(max-height:599px){#ask-card>:is(h3,div,p){margin-block:0 8px!important}} /* at 320 x 568 a warning headline stays whole over the card's buttons */
+#ask-card{position:relative}
+#ask-card>.x{position:absolute;right:4px;top:4px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink2)}
+#ask-card>h3{padding-right:40px}
 #ask-card .sent p{margin:0;font-weight:600}
 #ask-card .sent p:first-child{font-weight:400;font-size:15px;color:var(--ink2)}
 

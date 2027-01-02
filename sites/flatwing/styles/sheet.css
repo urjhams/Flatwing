@@ -19,7 +19,7 @@ body.work #sheet:is(.typing,.carded,:has(#asked)):not(.short,.low){transition:tr
 #sheet{container:sheet/inline-size}
 @media(orientation:portrait){@container sheet (max-width:599px){.tabs .add-tab{min-width:72px}.tabs .add-tab span{display:none}}}
 /* a panel at the left under 410 px: the row scrolls, and no name is squeezed */
-@media(orientation:landscape){@container sheet (max-width:409px){.tabs .add-tab{min-width:72px}.tabs .add-tab span{display:none}.tabs button[data-action=open]{flex:none;max-width:230px}}}
+@media(orientation:landscape){@container sheet (max-width:409px){.tabs .add-tab{min-width:72px}.tabs .add-tab span{display:none}.tabs button[data-action=open]{flex:none}}}
 
 /* wider than high: sheet left, picture right. --side is where the picture begins (js/world/camera.js counts the same) */
 @media(orientation:landscape){
