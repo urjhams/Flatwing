@@ -16,12 +16,12 @@ const standIn = (words) => {
   model.calls = [];
   return model;
 };
-/** Invented rules, one for each answer. */
+/** Invented rules, one for each answer, each with a question that it answers. */
 const RULES = [
-  { text: "You may paint the walls.", answer: "yes" },
-  { text: "A dog is allowed if you ask us first.", answer: "yes if", condition: "if you ask us first" },
-  { text: "No smoking in the stairwell.", answer: "no" },
-  { text: "A person of our team answers every other question.", answer: "a person must answer", fallback: true },
+  { text: "You may paint the walls.", answer: "yes", about: [/paint/i], words: ["paint", "walls"], asks: /^may i paint the walls$/, ask: "May I paint the walls?" },
+  { text: "A dog is allowed if you ask us first.", answer: "yes if", condition: "if you ask us first", about: [/dog/i], words: ["have", "dog", "accept", "they"], asks: /^i have a dog do they accept it$/, ask: DOG },
+  { text: "No smoking in the stairwell.", answer: "no", about: [/smok/i], words: ["smoke", "stairwell"], asks: /^may i smoke in the stairwell$/, ask: "May I smoke in the stairwell?" },
+  { text: "A person of our team answers every other question.", answer: "a person must answer", fallback: true, ask: DOG },
 ];
 
 test("BH-200 Lindenhof's agent answers the dog question from its own house rules", async (t) => {
@@ -41,7 +41,7 @@ test("BH-200 Lindenhof's agent answers the dog question from its own house rules
 
 test("BH-201 code takes the answer from the rule, not from the model's words", async () => {
   const { answerQuestion } = await owner();
-  const picked = (rule, words = {}) => answerQuestion({ ref: "WS-101", question: DOG }, { model: standIn({ rule: rule.text, ...words }), rules: RULES });
+  const picked = (rule, words = {}) => answerQuestion({ ref: "WS-101", question: rule.ask }, { model: standIn({ rule: rule.text, ...words }), rules: RULES });
   assert.equal((await picked(RULES[2], { answer: "yes", words: "yes" })).answer, "no");
   for (const rule of RULES) {
     const given = await picked(rule, { condition: "made up by the model" });
