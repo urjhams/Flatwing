@@ -164,6 +164,8 @@ Built and measured on 2 January 2027 (D-056, D-102), for the three samples only.
 
 Only the three samples have it (D-053, D-057). `node sites/flatwing/js/world/bake_furniture.mjs` places simple boxes of real sizes by rules and writes them into `things` of `sample_flat.js` and `../marzahn_flat.js`, so the page works nothing out. Only a room whose name says its type is furnished: Room 2 and Room 3 of the Marzahn plan stay empty. The names in the picture then hold "Sample furniture", and a tap on a piece adds its name and size (Bed, 1.80 x 2.00 m). Never say that something fits: a measured room can be off by several percent.
 
+**Not shown to be as fast as before**, measured on 2 January 2027: draw calls are the same and triangles no more, the flights and the standing picture too, but the worst frame of the way into the flat was higher in all three houses (10.4, 15.0 and 11.4 ms, before at most 9.8, 13.2 and 10.0, processor slowed 4 times). So it waits on its branch.
+
 For the page's switch "Furniture", not in the contract yet: `setFurniture(on)` shows or hides it in every flat (on by default), `hasFurniture(flat)` is false where no switch is needed.
 
 ## How to look at it
