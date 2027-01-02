@@ -57,3 +57,22 @@ test("a listed year that differs from the city's block: nothing is above for cer
   assert.deepEqual(agent.listedBuilt(flatIn(state)), { year: 1995, apart: true, late: false });
   for (const line of [...said(state), JSON.stringify(agent.rentVerdict?.(flatIn(state)) ?? "")]) assert.doesNotMatch(line, CERTAIN);
 });
+
+// Checkpoint 3: a year still to come, and a new building that names only the date it is ready.
+test("a house of a year still to come, or ready 2025 or later by its date, has no verdict and no range", () => {
+  const cases = [["Baujahr: 2029\nBezugsfrei ab: 01.06.2029", 2029], ["Erstbezug 2027", 2027], ["Fertigstellung: 2028", 2028], ["Neubau\nBezugsfrei ab: 01.03.2026", 2026]];
+  for (const [more, year] of cases) {
+    const state = at90(more), one = flatIn(state), verdict = JSON.stringify(agent.rentVerdict(one));
+    assert.ok(verdict.includes(`Built ${year}. The official rent table does not cover it.`), `${more}: ${verdict}`);
+    assert.doesNotMatch(verdict, /€/);
+    for (const line of said(state)) assert.doesNotMatch(line, VERDICT);
+    assert.equal(agent.officialRent(one), undefined);
+  }
+});
+
+test("a year built goes before a date, and a day to move into an old house is no year built", () => {
+  assert.equal(agent.listedBuilt(flat("Baujahr: 1955\nErstbezug 2027")).late, false);
+  assert.equal(agent.listedBuilt(flat("Bezugsfrei ab: 01.03.2027")), null);
+  assert.equal(agent.listedBuilt(flat("Erstbezug nach Sanierung 2027")), null);
+  assert.equal(agent.listedBuilt(flat("Fertigstellung: 2023")), null);
+});
