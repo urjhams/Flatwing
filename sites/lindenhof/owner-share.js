@@ -61,7 +61,7 @@ export function ownerReads({ fetch = (...args) => globalThis.fetch(...args), con
   return [
     {
       ...SHARED, callerOrigins, name: "answer_question",
-      description: "Read what Lindenhof Homes answers to one question of a visitor about one flat number: yes, yes if, no or a person must answer, with the house rule quoted word for word. A question about the heating is answered by Spree Heat, which Lindenhof asks with the building code alone. known false means it does not know that flat. Send no name and no contact. Changes nothing.",
+      description: "Read what Lindenhof Homes answers to one question of a visitor about one flat number: the house rule quoted word for word, and before it yes, yes if or no when the question is a yes/no question of the rule's own sense, or a person must answer. A question about the heating is answered by Spree Heat, which Lindenhof asks with the building code alone. known false means it does not know that flat. Send no name and no contact. Changes nothing.",
       inputSchema: {
         type: "object", additionalProperties: false, required: ["ref", "question"],
         properties: {

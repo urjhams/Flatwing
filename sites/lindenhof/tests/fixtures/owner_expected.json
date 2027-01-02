@@ -1,0 +1,114 @@
+{
+  "about": "What Lindenhof's agent must answer to each ready question of sites/flatwing/js/tasks/questions.js and to ten free ones. Written before any run with the real model (eval/owner_answers.mjs). rule null: no house rule covers it, a person must answer. No answer: the rule's sentence alone, without yes or no. Invented data.",
+  "ready": [
+    {
+      "question": "What is the exact living area?",
+      "rule": null
+    },
+    {
+      "question": "How many rooms does the flat have?",
+      "rule": null
+    },
+    {
+      "question": "Which floor is the flat on?",
+      "rule": null
+    },
+    {
+      "question": "How is the cold rent worked out?",
+      "rule": "We set the cold rent of a flat from its size and its condition. Heating and service charges are not part of it."
+    },
+    {
+      "question": "What kind of heating does the flat have?",
+      "rule": "Spree Heat answers every question about the heating."
+    },
+    {
+      "question": "When was the building built?",
+      "rule": null
+    },
+    {
+      "question": "Does the flat have a balcony?",
+      "rule": null
+    },
+    {
+      "question": "How quiet is the flat at night?",
+      "rule": null
+    },
+    {
+      "question": "How much sun does the flat get?",
+      "rule": null
+    },
+    {
+      "question": "How far is the next stop?",
+      "rule": null
+    },
+    {
+      "question": "What is near the house?",
+      "rule": null
+    },
+    {
+      "question": "Are pets allowed?",
+      "rule": null
+    },
+    {
+      "question": "Is this right?",
+      "rule": null
+    },
+    {
+      "question": "Does the heating work?",
+      "rule": "Spree Heat answers every question about the heating.",
+      "answer": "yes"
+    },
+    {
+      "question": "Really on offer?",
+      "rule": null
+    },
+    {
+      "question": "Will the house be ready on that date?",
+      "rule": null
+    }
+  ],
+  "free": [
+    {
+      "question": "I have a dog, do they accept it?",
+      "rule": "A dog is allowed if you ask us before you bring the dog.",
+      "answer": "yes if"
+    },
+    {
+      "question": "Darf ich eine Katze halten?",
+      "rule": "One cat is allowed.",
+      "answer": "yes"
+    },
+    {
+      "question": "Can I bring two cats?",
+      "rule": null
+    },
+    {
+      "question": "Is smoking forbidden in the stairwell?",
+      "rule": "Smoking is not allowed in the stairwell."
+    },
+    {
+      "question": "Ist die Heizung in der Kaltmiete enthalten?",
+      "rule": "We set the cold rent of a flat from its size and its condition. Heating and service charges are not part of it."
+    },
+    {
+      "question": "Wie hoch ist die Warmmiete, und läuft die Heizung?",
+      "rule": null
+    },
+    {
+      "question": "Does the hot water work?",
+      "rule": null
+    },
+    {
+      "question": "Wann bekomme ich die Wohnungsgeberbestätigung?",
+      "rule": "You get the signed Wohnungsgeberbestätigung on the day you move in."
+    },
+    {
+      "question": "Isn't the heating broken?",
+      "rule": "Spree Heat answers every question about the heating."
+    },
+    {
+      "question": "May I paint the walls and keep a dog?",
+      "rule": null
+    }
+  ]
+}
