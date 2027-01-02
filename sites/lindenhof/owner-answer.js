@@ -12,28 +12,36 @@ const today = () => new Date().toISOString().slice(0, 10);
 const words = (value, most = 500) => (typeof value === "string" && value.trim() ? value.trim().slice(0, most) : undefined);
 const firstSentence = (text) => words(text)?.split(/(?<=[.!?])\s+(?=\p{Lu})/u)[0];
 
-// Another number than one, or a second thing asked: in doubt.
-const DOUBT = /\d|\b(two|three|four|five|six|several|many|both|second|another|more|zwei|drei|vier|fünf|sechs|mehrere|viele|beide|zweite\w*|weitere\w*|mehr|and|or|also|plus|und|oder|auch|außerdem|sowie)\b/i;
+// Another number than one: in doubt.
+const MANY = "two|three|four|five|six|several|many|both|second|another|more|pair|couple|few|dozen|some|zwei|drei|vier|fünf|sechs|mehrere|viele|beide|zweite\\w*|weitere\\w*|mehr|paar|dutzend|einige";
+// In the question every figure and every second thing asked is in doubt.
+const DOUBT = new RegExp(`\\d|\\b(${MANY}|and|or|also|plus|und|oder|auch|außerdem|sowie)\\b`, "i");
+// The reply answers Lindenhof's own question back ("What breed and size?"), so a weight or an age is no other number.
+const REPLY_DOUBT = new RegExp(`\\b(${MANY})\\b|\\d+(?![\\d.,]*\\s*(kg|kilo\\w*|cm|lbs?|pounds?|years?|months?|weeks?|jahre?n?|monate?n?|wochen?)\\b)`, "i");
 const WH = /\b(how|what|when|which|who|whom|whose|where|why|tell|explain|describe|wie|wieso|weshalb|was|wann|welche\w*|wer|wem|wen|wo|woher|wohin|warum|wieviel|sag\w*|erklär\w*|erzähl\w*)\b/i;
 const YES_NO = /^(is|are|am|do|does|did|can|could|may|might|will|would|shall|should|has|have|ist|sind|darf|dürfen|kann|können|wird|werden|hat|haben|gibt|funktioniert|läuft|geht|bekomme|bekommen|unterschreibt|unterschreiben)(?![\p{L}\p{N}])/iu;
-// Everyday words a yes/no question may hold. None of them asks how, what or when, says a number over one or turns the sense round.
-export const COMMON = new Set("i we you they he she it my our me us the a an one is are am do does did can could may might will would shall should has in at with for of there here this that flat apartment house building please hello hi lindenhof owner landlord ich wir sie er es man mein meine meinen meiner unser unsere der die das den dem ein eine einen einer ist sind darf dürfen kann können wird werden hat gibt im mit für bei hier da diese dieser wohnung haus bitte hallo vermieter".split(" "));
+// Everyday words every question may hold. None names a thing, another person, a place, a number or a "not".
+export const COMMON = new Set("i we you it my me the a an is are am do does can could may might will would shall should in at of for to about this that flat apartment please hello hi ich wir es man mir mein meine meinen der die das den dem ein eine einen ist sind darf dürfen kann können wird werden im bei für über diese dieser wohnung bitte hallo".split(" "));
+const POLITE = ["please", "hello", "hi", "bitte", "hallo"];
 const clauses = (text) => text.split(/[,.;:!?]+/).map((one) => one.trim()).filter(Boolean);
 const tokens = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const covers = (rule, question) => Boolean(rule.about?.length) && rule.about.every((one) => one.test(question)) && !rule.not?.test(question);
 
 /**
  * The model's pick, held against the question: { rule, word }. `rule` is missing when the pick is the fallback, does not
- * fit the question, or the question is in doubt (another number, two questions, a second rule's topic). `word` is true
- * when the rule's answer word may stand before it: a yes/no question of everyday words and the rule's own words only.
- * ponytail: lists of words, so an unusual wording loses the answer word or goes to a person; it never gains one.
+ * fit the question, or the question is in doubt: another number, two questions, a second rule's topic, or one word that
+ * is neither an everyday word, a question word nor a word of the rule. `word` is true when the rule's answer word may
+ * stand before it: the question is one of the rule's own yes/no questions, word for word.
+ * ponytail: lists of words and whole questions, so an unusual wording loses the answer word or goes to a person; it
+ * never gains one. More wordings: add them to the rule's `asks` in house-rules.js.
  */
 function held(rule, rules, question, reply = "") {
-  const all = `${question} ${reply}`, parts = clauses(question);
-  if (!rule || rule.fallback || !covers(rule, question) || DOUBT.test(all)) return {};
-  if (rules.some((other) => other !== rule && covers(other, question))) return {};
+  const all = `${question} ${reply}`, parts = clauses(question), said = tokens(question);
+  if (!rule || rule.fallback || !covers(rule, question) || DOUBT.test(question) || REPLY_DOUBT.test(reply)) return {};
+  if (rules.some((other) => other !== rule && covers(other, all))) return {};
   if (parts.filter((part) => YES_NO.test(part) || WH.test(part)).length > 1) return {};
-  return { rule, word: YES_NO.test(parts.at(-1)) && tokens(all).every((one) => COMMON.has(one) || rule.words?.includes(one)) };
+  if (!said.every((one) => COMMON.has(one) || rule.words?.includes(one) || WH.test(one))) return {};
+  return { rule, word: Boolean(rule.asks?.test(said.filter((one) => !POLITE.includes(one)).join(" "))) };
 }
 
 /**

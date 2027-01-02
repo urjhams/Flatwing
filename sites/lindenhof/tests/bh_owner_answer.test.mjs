@@ -18,9 +18,9 @@ const standIn = (words) => {
 };
 /** Invented rules, one for each answer, each with a question that it answers. */
 const RULES = [
-  { text: "You may paint the walls.", answer: "yes", about: [/paint/i], words: ["paint", "walls"], ask: "May I paint the walls?" },
-  { text: "A dog is allowed if you ask us first.", answer: "yes if", condition: "if you ask us first", about: [/dog/i], words: ["have", "dog", "accept"], ask: DOG },
-  { text: "No smoking in the stairwell.", answer: "no", about: [/smok/i], words: ["smoke", "stairwell"], ask: "May I smoke in the stairwell?" },
+  { text: "You may paint the walls.", answer: "yes", about: [/paint/i], words: ["paint", "walls"], asks: /^may i paint the walls$/, ask: "May I paint the walls?" },
+  { text: "A dog is allowed if you ask us first.", answer: "yes if", condition: "if you ask us first", about: [/dog/i], words: ["have", "dog", "accept", "they"], asks: /^i have a dog do they accept it$/, ask: DOG },
+  { text: "No smoking in the stairwell.", answer: "no", about: [/smok/i], words: ["smoke", "stairwell"], asks: /^may i smoke in the stairwell$/, ask: "May I smoke in the stairwell?" },
   { text: "A person of our team answers every other question.", answer: "a person must answer", fallback: true, ask: DOG },
 ];
 

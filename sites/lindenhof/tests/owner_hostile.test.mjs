@@ -77,8 +77,67 @@ test("a yes/no question against the rule's sense, with another number or with a 
   // The reply counts too: it can change what was asked.
   const dog = HOUSE_RULES.find((rule) => /dog/.test(rule.text)).text;
   assert.equal((await ask("Is a dog allowed?", dog)).answer, "yes if");
-  assert.equal((await ask("Is a dog allowed?", dog, "It is small.")).answer, undefined);
+  assert.equal((await ask("Is a dog allowed?", dog, "It is small.")).answer, "yes if");
   assert.ok(person(await ask("Is a dog allowed?", dog, "I have two.")));
+});
+
+// The second check of 2 January 2027, each with the rule the model would have to pick to go wrong.
+const rule = (word) => HOUSE_RULES.find((one) => one.text.includes(word)).text;
+const shown = async (question, pick, reply) => ownerAnswerView(await answerQuestion({ ref: "WS-101", question, reply }, { model: async () => ({ rule: pick }), askSpreeHeat: async (args) => buildingStatus(args) }));
+
+test("a yes/no question about a fact, not about what is allowed, gets no answer word on the page", async () => {
+  const facts = [
+    ["cat", ["Is there a cat in the house?", "Does the landlord keep a cat?", "Hat der Vermieter eine Katze?", "Gibt es hier eine Katze?", "Do I have a cat?", "Do they have a cat?"]],
+    ["dog", ["Is there a dog in the building?", "Do you have a dog?", "Do they keep a dog?"]],
+    ["Smoking", ["Do they smoke in the stairwell?", "Is there smoke in the stairwell?", "Do you smoke in the stairwell?"]],
+  ];
+  for (const [word, questions] of facts) for (const question of questions) {
+    assert.ok(!WORDS.includes((await ask(question, rule(word))).answer), question);
+    assert.doesNotMatch(await shown(question, rule(word)), /<b>(Yes|No)/, question);
+  }
+  for (const question of ["Is there a cat in the house?", "Hat der Vermieter eine Katze?", "Gibt es hier eine Katze?", "Is there a dog in the building?", "Is there smoke in the stairwell?", "Do they smoke in the stairwell?", "Does the landlord keep a cat?"]) {
+    for (const { text } of HOUSE_RULES) assert.ok(person(await ask(question, text)), question);
+  }
+  // The questions of the rule's own sense keep their word.
+  for (const [question, word, answer] of [["Is a cat allowed?", "cat", "yes"], ["Can I keep my cat?", "cat", "yes"], ["Hello, may I bring a dog, please?", "dog", "yes if"], ["Darf man im Treppenhaus rauchen?", "Smoking", "no"], ["Is smoking allowed in the stairwell?", "Smoking", "no"]]) {
+    assert.equal((await ask(question, rule(word))).answer, answer, question);
+  }
+});
+
+test("who signs the Wohnungsgeberbestätigung and whether it is signed already gets no yes", async () => {
+  const signs = rule("Wohnungsgeberbestätigung");
+  for (const start of ["Do I sign the", "Can I sign the", "Do I give the", "Did you sign the", "Is the owner to get the", "Will I sign the"]) {
+    assert.ok(!WORDS.includes((await ask(`${start} Wohnungsgeberbestätigung?`, signs)).answer), start);
+  }
+  for (const question of ["Is the Wohnungsgeberbestätigung signed?", "Hat der Vermieter die Wohnungsgeberbestätigung unterschrieben?", "Did the owner sign the Wohnungsgeberbestätigung?"]) {
+    assert.ok(!WORDS.includes((await ask(question, signs)).answer), question);
+  }
+  for (const question of ["Will the owner sign the Wohnungsgeberbestätigung?", "Unterschreibt der Vermieter die Wohnungsgeberbestätigung?", "Do I get the signed Wohnungsgeberbestätigung?", "Bekomme ich die Wohnungsgeberbestätigung?"]) {
+    assert.equal((await ask(question, signs)).answer, "yes", question);
+  }
+});
+
+test("a second cat, or more cats in any words, goes to a person", async () => {
+  const more = ["Can I keep a cat with my cat?", "I have a cat, can I have a cat?", "Can I have a pair of cats?", "Can I bring a couple of cats?", "Can I keep a few cats?", "Can I have a dozen cats?", "Are cats allowed?", "Darf ich ein paar Katzen halten?", "Is a cat allowed if I have a cat?"];
+  for (const question of more) for (const { text } of HOUSE_RULES) assert.ok(person(await ask(question, text)), question);
+});
+
+test("the reply to Lindenhof's question back keeps the answer word, and only another number takes it away", async () => {
+  const dog = rule("dog"), question = "I have a dog, do they accept it?";
+  for (const reply of ["A Labrador, 30 kg", "A small poodle and very quiet", "Ein Dackel, 9 kg", "Labrador, large", "It is small.", "3 years old, 12kg"]) {
+    const given = await answerQuestion({ ref: "WS-101", question, reply }, { model: async () => ({ rule: dog, questions: ["And how old?"] }) });
+    assert.deepEqual([given.answer, given.condition, given.question], ["yes if", "if you ask us before you bring the dog", undefined], reply);
+  }
+  for (const reply of ["I have two.", "2", "Two Labradors", "3 dogs", "Ein Dackel und noch einer, also zwei", "A poodle, and a cat"]) assert.ok(person(await ask(question, dog, reply)), reply);
+});
+
+test("a question on a topic that no rule covers goes to a person, whatever its words", async () => {
+  const none = [
+    "How is the warm rent worked out from the cold rent?", "Wie berechnet sich die Warmmiete aus der Kaltmiete?", "Who repairs the heating when it is broken?", "How much gas does the heating use?",
+    "What type of windows does the flat with heating have?", "Is the smoke detector in the stairwell working?", "Gibt es Rauchmelder im Treppenhaus?", "Was kostet die Wohnungsgeberbestätigung?",
+    "Who pays when the dog bites?", "Where is the cat flap?", "How old is the heating?", "Which form is the Wohnungsgeberbestätigung?",
+  ];
+  for (const question of none) for (const { text } of HOUSE_RULES) assert.ok(person(await ask(question, text)), `${question} / ${text}`);
 });
 
 test("a rule without the words of its topic is never used", async () => {
