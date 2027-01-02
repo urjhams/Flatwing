@@ -25,3 +25,12 @@ test("BH-171 the cleaning takes an email address and a phone number out of a que
   assert.equal(hasContact(cleaned), false);
   assert.equal(hasContact("WS-101"), false);
 });
+
+test("BH-171 a phone number written with dots goes too, and a date stays", async () => {
+  const { clean, hasContact } = await import("./clean.js");
+  const cleaned = clean("Rückfragen gern unter 030.1234567 oder 0171.2345678 oder +49.30.1234567.\nFrei ab 01.02.2027, Kaltmiete 1.050,00 €");
+  for (const number of ["030.1234567", "0171.2345678", "+49.30.1234567"]) assert.ok(!cleaned.includes(number), `left: ${number}`);
+  assert.ok(cleaned.includes("01.02.2027") && cleaned.includes("1.050,00 €"), cleaned);
+  assert.equal(hasContact("Tel 030.1234567"), true);
+  assert.equal(hasContact(cleaned), false);
+});
