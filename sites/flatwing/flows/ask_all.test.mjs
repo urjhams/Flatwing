@@ -1,7 +1,7 @@
 // Slice PG-10: one question for all flats (references 12_ask_all and 13_answers), in the running page.
 //
-//   the box            on the list screen: <input id="all"> for the visitor's words and a button with
-//                      data-action="all" that asks them. The fixed questions the page offers are buttons with
+//   the box            the one box at the bottom (#q) takes the visitor's words; on the list screen a chip with
+//                      data-action="all" asks them. The fixed questions the page offers are buttons with
 //                      data-action="all" data-id="pets", "side", "floor", "viewings" or "genuine".
 //   consent card       one per partner, with its own "Do not send". One button, "Ask all three", agrees to every
 //                      card shown. One call per partner.
@@ -98,8 +98,8 @@ async function visit(t, { ask = () => [], owners = OWNERS } = {}) {
     /** The flats of the list, in their order. */
     order: () => buttons(page.html()).filter((b) => b.row).map((b) => b.data.id),
     async type(text) {
-      assert.match(page.html(), /<input\b[^>]*id="all"/, `a box for one question to all flats: ${page.shown()}`);
-      const box = Object.assign(get("all"), { id: "all", value: text });
+      assert.match(page.html(), /data-action="all"/, `the chip that asks what stands in the box: ${page.shown()}`);
+      const box = Object.assign(get("q"), { id: "q", value: text });
       listeners.input?.({ target: box });
       const go = buttons(page.html()).find((b) => b.data.action === "all" && !b.data.id);
       assert.ok(go, "a button that asks what was typed");

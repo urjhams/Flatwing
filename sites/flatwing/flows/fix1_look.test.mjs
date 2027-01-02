@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createState, open, openPanel } from "../js/ui/store.js";
-import { askForm } from "../js/ui/views/all.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { takeAllPlans } from "./plans_taken.mjs";
 import { tileWords } from "../js/ui/views/city.js";
@@ -100,7 +99,7 @@ test("the safety panel opens with what the figures mean and draws each against B
 
 // BH-026
 test("the list's box for all flats shows another example than the box at the bottom", () => {
-  const own = /id="all"[^>]*placeholder="([^"]+)"/.exec(askForm())[1];
+  const own = /state\.at === "list" \? "([^"]+)"/.exec(read("../js/ui/dom.js"))[1];
   assert.notEqual(own, "Can I bring my cat?");
   assert.match(read("../js/ui/views/start.js"), /Can I bring my cat\?/);
 });

@@ -2,10 +2,11 @@
 // a time, and the example of the box for all flats.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { addText, createState, listingNumber, open, openAsk, partnerSaid, replied, setWeight } from "../js/ui/store.js";
 import { ladderView } from "../js/ui/views/ladder.js";
 import { listView } from "../js/ui/views/list.js";
-import { allView, askForm } from "../js/ui/views/all.js";
+import { allView } from "../js/ui/views/all.js";
 import { takeAllPlans } from "./plans_taken.mjs";
 import { test as waiting } from "../../../scripts/waiting.mjs";
 import { atViewing, noMessage } from "./viewing.mjs";
@@ -96,7 +97,7 @@ test("BH-012: once a reply was read for the question, the place for the reply st
   assert.ok(open_(asked({}, state)).includes('data-action="read"'));
 });
 
-test("BH-026: the box for all flats shows an example that reads as an example, not as a typed question", () => {
-  const placeholder = /id="all"[^>]*placeholder="([^"]+)"/.exec(askForm())[1];
-  assert.equal(placeholder, "Type one, such as: is there a lift?");
+test("BH-026: the one box on All flats reads as an invitation, not as a typed question", () => {
+  const placeholder = /state\.at === "list" \? "([^"]+)"/.exec(readFileSync(new URL("../js/ui/dom.js", import.meta.url), "utf8"))[1];
+  assert.equal(placeholder, "Ask about all flats");
 });

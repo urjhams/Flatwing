@@ -294,7 +294,7 @@ test("a question the page answers by code stays in code and costs no model call"
   const page = await visit(t);
   await page.ask("Can I bring my cat?");
   assert.equal(page.atBox(), "");
-  assert.match(page.html(), /One question for all flats/);
+  assert.match(page.html(), /Ask all flats/);
   await page.type(QUESTION);
   await page.ask(QUESTION);
   await page.ask("Can I bring my cat?");
@@ -373,7 +373,7 @@ test("any plain-text refusal of the relay shows the key field, its words read as
 test("after a refusal, what works without AI keeps working", { timeout: 5000 }, async (t) => {
   const page = await refusedVisit(t);
   await page.ask("Can I bring my cat?");
-  assert.match(page.html(), /One question for all flats/);
+  assert.match(page.html(), /Ask all flats/);
   assert.equal(page.atBox(), "");
 });
 

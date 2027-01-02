@@ -2,6 +2,7 @@
 // BH-372). Every rule is js/compare.js; this only shows what it gives. Pure: (state) -> HTML.
 import { compare } from "../../compare.js";
 import { coldRent } from "../../decide.js";
+import { lineOf } from "../../directory.js";
 import { hardSign, listed } from "../store.js";
 import { esc, eur } from "./html.js";
 import { cityMap, placeOf } from "./citymap.js";
@@ -31,6 +32,9 @@ export function standing(state) {
   return { flats, ...found, canGo: found.canGo.filter((g) => !kept.has(g.id)) };
 }
 
+// Who can be asked about a flat: a company of our list with an agent, for a flat that has its number.
+const agentOf = (flat) => flat.ref && flat.company && lineOf((line) => line.name === flat.company.name)?.agent;
+
 /** One pin for each house; flats of one house get one card with the address once. */
 function map(flats, ranks) {
   const at = flats.map((f) => ({ id: f.id, name: f.name, rank: ranks.get(f.id), hard: Boolean(hardSign(f)), place: placeOf(f) }));
@@ -38,7 +42,7 @@ function map(flats, ranks) {
   for (const f of flats) if (f.address?.label) houses.set(f.address.label, [...(houses.get(f.address.label) ?? []), f]);
   const line = (f) => `<p><b>${esc(f.name)}</b>: ${[coldRent(f) != null && `${eur(coldRent(f))} cold`, f.size && `${esc(f.size)} m²`, f.floor != null && `floor ${esc(f.floor)}`].filter(Boolean).join(", ")}</p>`;
   const shared = [...houses].filter(([, there]) => there.length > 1).map(([address, there]) => `<div class="house-card"><h4>${there.length} flats at ${esc(address)}</h4>${there.map(line).join("")}</div>`).join("");
-  return (at.some((f) => f.place) ? cityMap(at, { width: 340, height: 300 }) : "") + shared;
+  return (at.some((f) => f.place) ? cityMap(at, { width: 340, height: 240 }) : "") + shared;
 }
 
 const scam = (f) => `<div class="go-row" data-flat="${esc(f.id)}"><p class="label">Warning signs of a scam</p><b>${esc(f.name)}</b></div>`;
@@ -62,9 +66,13 @@ const spreadOf = (flat, fact) => {
 
 function decideView({ flats, question }) {
   const flat = flats.find((f) => f.id === question.flat), [fact] = question.asks;
-  const options = flat.open.find((q) => q.id === fact)?.options.slice(0, 2) ?? [];
-  const word = (id) => id[0].toUpperCase() + id.slice(1);
-  return `<div id="decide"><h2>${ASKS[fact]?.(esc(flat.name)) ?? esc(flat.name)}</h2><p class="src">Your answer can take a flat off the list.</p><div class="two">${options.map((o) => button("decide", word(o.id), `${flat.id} ${fact} ${o.id}`)).join("")}</div>${button("compare-now", "Compare now", "", "act")}</div>`;
+  const word = (id) => id[0].toUpperCase() + id.slice(1), name = esc(flat.name);
+  // Only a question of his own is answered by him. An owner's question is asked of the owner's agent, or checked there.
+  const [why, two] = question.owner === "you"
+    ? ["Your answer can take a flat off the list.", (flat.open.find((q) => q.id === fact)?.options.slice(0, 2) ?? []).map((o) => button("decide", word(o.id), `${flat.id} ${fact} ${o.id}`)).join("")]
+    : [agentOf(flat) ? "Only the owner knows this. Their agent can be asked." : "Only the owner knows this. It is a thing to check at the viewing.",
+      (agentOf(flat) ? button("ask-owner-of", "Ask the owner", flat.id) : button("set-aside", `Set ${name} aside`, flat.id)) + button("open", `Look at ${name}`, flat.id)];
+  return `<div id="decide"><h2>${ASKS[fact]?.(name) ?? name}</h2><p class="src">${why}</p><div class="two">${two}</div>${button("compare-now", "Compare now", "", "act")}</div>`;
 }
 
 function compareView(state, { flats, ranks, side, shortlist }) {
@@ -81,10 +89,10 @@ function compareView(state, { flats, ranks, side, shortlist }) {
   const picked = state.chose ? "Your wishes" : "Cost, night noise, sun, way";
   const limit = state.limit == null ? "No rent limit" : `Rent limit ${eur(state.limit)}`;
   const change = state.changing ? `<label class="size" for="rent-limit"><span>Highest cold rent in €</span><input id="rent-limit" inputmode="numeric" value="${state.limit ?? ""}"></label>${button("limit", "Use this limit")}` : button("limit-open", "Change");
-  return `<div id="compare">${head}<p class="src">${picked}. ${limit}. </p>${change}<table class="hours"><thead><tr><td></td>${columns.map((f) => `<th scope="col">${esc(f.name)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div id="compare">${head}<p class="src">${picked}. ${limit}. </p>${change}<table class="hours"><thead><tr><td></td>${columns.map((f) => `<th scope="col" lang="de">${esc(f.name)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-/** { map, first, later }: `first` is what he is asked to do, shown above the ranking; `later` stands under it. */
+/** The map, then what he is asked to do: both stand above the ranking (pictures 30 to 34). */
 export function standView(state) {
   const found = standing(state), { flats, canGo, question } = found;
   const ranks = new Map(found.ranks.map((r) => [r.id, r.rank]));
@@ -94,7 +102,5 @@ export function standView(state) {
   const gone = aside.length ? `<div class="asided"><p>${aside.length} set aside</p>${button("unaside", "Undo")}${aside.map((f) => button("unaside", `Bring back ${esc(f.name)}`, f.id)).join("")}</div>` : "";
   const ask = question && flats.length - warned.length > 0 && found.ranks.length > 3 && !state.compareNow ? decideView(found) : "";
   const body = canGo.length && !state.compareNow ? canGoView(found) : ask || compareView(state, found);
-  const urgent = gone || (found.ranks.length > 3);
-  // With three flats or fewer the ranking stays at the top: its first rows are seen without a scroll (scripts/check_first.mjs).
-  return { map: map(all, ranks), first: urgent ? warned + gone + body : "", later: urgent ? "" : warned + body };
+  return map(all, ranks) + warned + gone + body;
 }

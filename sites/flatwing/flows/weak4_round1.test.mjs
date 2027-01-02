@@ -180,7 +180,7 @@ test("a new question asked while one is on its way keeps its own cards when the 
 // BH-026, BH-015
 test("a new question typed right after the press: the old press sends nothing and draws no flight", async (t) => {
   const page = await onList(t);
-  page.get("all").value = "Is there a lift?";
+  page.get("q").value = "Is there a lift?";
   const first = press(page, { action: "all-send" });
   await Promise.all([first, press(page, { action: "all" })]);
   assert.deepEqual(page.sent, []);

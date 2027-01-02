@@ -156,11 +156,8 @@ function result(state) {
 /** The panel opens with the question that is asked, and can be closed (reference 12_ask_all). */
 const title = (fact) => `<header>${WINGS(22)}<b>${esc(FIXED.find(([id]) => id === fact)?.[3] ?? (Object.hasOwn(PLAIN, fact) ? `About the ${PLAIN[fact]}` : fact))}</b><button class="x" data-action="all-shut" aria-label="Close">${icon("no")}</button></header>`;
 
-/** The box and the buttons for such a question. */
-export const askForm = () => `<div class="lead"><h2>One question for all flats</h2></div>
-<input id="all" type="text" maxlength="200" placeholder="Type one, such as: is there a lift?" aria-label="Your yes or no question for all flats">
-<button class="pill" data-action="all">Ask all flats</button>
-<div class="chips" role="group" aria-label="Questions for all flats">${FIXED.map(([id, label]) => `<button class="pill" data-action="all" data-id="${id}">${label}</button>`).join("")}</div>`;
+/** The ready questions as chips above the one box at the bottom (BH-369). The first asks what stands in that box. */
+export const askForm = () => `<div class="chips asks" role="group" aria-label="Questions for all flats"><button class="pill" data-action="all">Ask all flats</button>${FIXED.map(([id, label]) => `<button class="pill" data-action="all" data-id="${id}">${label}</button>`).join("")}</div>`;
 
 /** The answers to that question: they stand where the assistant's answer stands, above the ranking (D-013). */
 export const allView = (state) => (state.all && !state.all.shut ? `<div class="pan" id="asked">${title(state.all.fact)}${result(state)}</div>` : "");

@@ -208,9 +208,9 @@ test("Ask all flats with an empty box sends nothing, reopens nothing, puts the c
   const page = await visit(t);
   await page.press("open", "list");
   for (const typed of ["is there a lift?", "", "   "]) {
-    page.get("all").value = typed;
+    page.get("q").value = typed;
     if (!typed.trim()) await page.press("all-shut");
-    const box = page.get("all");
+    const box = page.get("q");
     box.focused = false;
     await page.press("all");
     if (!typed) assert.equal(box.focused, true);

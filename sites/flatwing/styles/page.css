@@ -370,3 +370,13 @@ body.night #sheet:has(#pages .page:not(.l,.r) [data-d=allow]:not([hidden] *)) .p
 #offered .tile:not(.bad),#viewing-check .tile:not(.bad){border:0}
 #offered .tile .bd,#viewing-check .tile .bd{display:none}
 #offered .tile.bad{padding:8px 12px}
+/* All flats (views/stand.js, views/all.js): the map, what can go, the one question, and the ready questions above the box. */
+.page>.citymap{margin:8px auto 0;border-radius:var(--r-card)}
+.go-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding:12px 16px;background:#fff;border-radius:var(--r-card)}.go-row .why{font-size:16px;color:var(--ink2)}.go-row .why b{color:var(--ink)}.go-row .label{display:inline-block;margin:0 8px 0 0;padding:4px 12px;border-radius:var(--r-pill);background:#a52a16;color:#fff;font-size:14px;font-weight:600}.go-row:has(.label){flex-wrap:wrap;justify-content:flex-start}
+.house-card{margin-top:8px;padding:12px 16px;background:#fff;border-radius:var(--r-card)}.house-card :is(h4,p){margin:4px 0}
+#decide .two,.asided{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}#decide .two{margin:12px 0}#decide .two .pill{flex:1;min-height:var(--h-field)}
+#pages .page>.float{bottom:40px}
+#pages .page>.chips.asks{position:sticky;bottom:-24px;z-index:1;flex-wrap:nowrap;overflow-x:auto;gap:var(--s2);margin:12px -16px 0;padding:8px 16px;background:#f3f5f8}.asks .pill{flex:none}
+/* With three flats or fewer the question is one quiet row (D-044). */
+.page:has(.flats):not(:has(.flats>.flat:nth-child(4)))>.note{background:#fff;color:var(--ink)}
+#compare th[lang],.go-row b{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}

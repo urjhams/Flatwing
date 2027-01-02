@@ -277,7 +277,7 @@ for (const keyed of [false, true]) {
       await page.send(line);
       assert.deepEqual(page.sent, [], line);
       assert.equal(page.atBox(), "", line);
-      assert.match(page.html(), /One question for all flats/, line);
+      assert.match(page.html(), /Ask all flats/, line);
       assert.match(page.html(), /Ask Lindenhof Homes\?/, "the company's card");
       assert.match(page.html(), /Are pets allowed\?/, line);
     }
@@ -291,7 +291,7 @@ for (const keyed of [false, true]) {
     await page.send("I have a cat");
     assert.deepEqual(page.sent, []);
     assert.match(page.html(), /I have no data on this for this flat\./);
-    assert.doesNotMatch(page.html(), /One question for all flats/);
+    assert.doesNotMatch(page.html(), /Ask all flats/);
   });
 
   test(`words about a cat in another sentence are not the pets question, ${how}`, LIMIT, async (t) => {

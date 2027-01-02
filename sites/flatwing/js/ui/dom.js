@@ -741,7 +741,6 @@ function render() {
   const scrolled = state.adding ? (drawnForm ? top() : 0) : !stayed && !reads ? 0 : drawnForm ? leftAt : top();
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
-  const question = $("all")?.value; // and while the question for all flats is typed
   const picked = ["group", "activity", "free-key", "free-model"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
   const own = { open: $("more")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open fold "More" and a key that is being typed
   const unfolded = $("free-key-line")?.open; // the key fields at a refusal
@@ -782,7 +781,6 @@ function render() {
   // A headline that warns or says what to do sticks over the answer (capsule.css): the answer stands under it, in its .lead.
   if (!land) (document.querySelector("#pages [data-says] ~ .lead h2")?.parentElement ?? document.querySelector("#pages .answers"))?.append?.(answers.panel);
   answers.paint();
-  if (question && $("all")) $("all").value = question;
   paintFree(); // the start screen's box is new
   if (unfolded) $("free-key-line").open = true;
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
@@ -818,7 +816,6 @@ function render() {
   else if (held?.id === "ai-key") $("ai-key")?.focus(STILL);
   else if (held?.dataset?.card !== undefined) focusCard(cardHeading()); // a redraw while the card is read
   else if ((held?.dataset?.action && held.dataset.action !== "sky") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "sky" is in the top bar, which stays
-  else if (held?.id === "all") $("all")?.focus(STILL);
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus(STILL);
   suggest.redrawn();
   if (land && shownBefore !== null) $("land").scrollTop = 0; // back on the start screen: it begins with the name, wherever it was left
@@ -1676,13 +1673,17 @@ const forAll = async (fact, more, flats = state.flats) => askAll(flats, fact, {
   owners: await checkedList(), listings: Object.fromEntries(state.flats.map((f) => [f.id, f.text])), demands: state.wants, ...more,
 });
 
-async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), first = []) {
+async function askEveryFlat(fixed, typed = fixed ? "" : $("q").value.trim(), first = []) {
   if (!fixed && !typed) { // nothing is sent and nothing comes back up: the cursor goes into the box
-    $("all")?.focus?.();
+    $("q").focus?.();
     say("Type a yes or no question first, such as: is there a lift?");
     return false;
   }
   if (visitor) answers.shut();
+  if (!fixed && $("q").value.trim() === typed) { // they are asked: the box is free again
+    $("q").value = "";
+    paintGo();
+  }
   // Words that are one of the offered questions ask that one, and the page says so. Anything else goes by message as typed.
   const known = fixed ? FIXED.find(([fact]) => fact === fixed) : meant(typed);
   const fact = fixed || (known?.[0] ?? typed); // an agent may name a fact that has no button
@@ -1818,7 +1819,7 @@ function addFromForm(field) {
 // page's own consent card, or one of the kit's (runtime/ui.js), which its × answers with a no.
 function shutPanel(target) {
   const field = target.matches?.("input:not([type=file]), textarea");
-  if (field && (target.value || target.id === "q" || target.id === "all")) return;
+  if (field && (target.value || target.id === "q")) return;
   const mine = target.closest?.(".pan");
   const x = mine ? mine.querySelector("header .x") : [...document.querySelectorAll(".pan header .x")].filter((one) => one.getClientRects().length).at(-1);
   if (!x || target.closest?.("dialog") || (mine ?? x.closest(".pan")).querySelector('[data-action$="send"], .ns-consent-actions, .ns-linker-form .ghost')) return;
@@ -1883,7 +1884,7 @@ function askForListing() {
 function paintBox() {
   const wanted = wantsListing === state.at && addressOnly(openFlat() ?? {});
   if (!wanted) wantsListing = null;
-  if (state.at !== null) $("q").placeholder = wanted ? "Paste the listing text of this flat" : "Can I bring my cat?";
+  if (state.at !== null) $("q").placeholder = wanted ? "Paste the listing text of this flat" : state.at === "list" ? "Ask about all flats" : "Can I bring my cat?";
 }
 
 /** A question typed into the box is asked of all flats, as if typed into the box of that screen (BH-026). */
@@ -1893,7 +1894,6 @@ async function askFromBox(question) {
   paintGo();
   update(open(state, "list"));
   const short = question.slice(0, 200).replace(/\p{Cs}$/u, "").trim(); // that box takes no more
-  $("all").value = short;
   await askEveryFlat(undefined, short, question.length > 200 ? [`Your question was longer than 200 characters, so it was shortened to: “${short}”`] : []);
   showAnswers();
 }
@@ -2161,8 +2161,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.target.id === "rent-year") return rentDesk.press("rent-year", event.target);
   if (event.target.id === "place") return update(placeAt(state, state.at, event.target.value));
-  if (event.target.id === "all") press(() => askEveryFlat()).then(showAnswers);
-  else takeRestored(event);
+  takeRestored(event);
 });
 document.addEventListener("focusout", (event) => {
   suggest.blur(event.target);
@@ -2276,7 +2275,8 @@ function clicked(event) {
   else if (action === "want") update({ ...setWeight(state, id, state.wants[id] ? 0 : 1), chose: true });
   // All flats (views/stand.js): nothing is set aside before his press, and each flat can be brought back (BH-370).
   else if (action === "keep") update({ ...state, stays: [...(state.stays ?? []), id] });
-  else if (action === "set-aside") update({ ...state, setAside: [...(state.setAside ?? []), ...standing(state).canGo.map((g) => g.id)] });
+  else if (action === "set-aside") update({ ...state, setAside: [...(state.setAside ?? []), ...(id ? [id] : standing(state).canGo.map((g) => g.id))] });
+  else if (action === "ask-owner-of") update(openFit(open(state, id)));
   else if (action === "unaside") update({ ...state, setAside: id ? state.setAside.filter((one) => one !== id) : [] });
   else if (action === "compare-now") update({ ...state, compareNow: true });
   else if (action === "decide") {

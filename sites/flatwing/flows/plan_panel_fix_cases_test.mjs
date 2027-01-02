@@ -425,11 +425,15 @@ describe("Escape closes the open panel and the focus goes back to the button tha
         const page = await visit(390);
         await sample(page);
         await page.click(act("list"), { scroll: null });
-        await focus(page, "#all");
+        await focus(page, "#q");
         await page.send("Input.insertText", { text: words });
+        // The one box sends words of the visitor's own to the assistant: the chip asks them of all flats (BH-369).
+        const own = words !== "Are pets allowed?";
         if (send === "press") await page.click('[data-action="all"]:not([data-id])');
         else {
-          await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+          if (own) await focus(page, '#pages [data-action="all"]:not([data-id])');
+          // A button takes Enter as a press only with the character it types.
+          await page.send("Input.dispatchKeyEvent", own ? { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" } : { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
           await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
         }
         await page.until(() => Boolean(window.view.find("#asked")));
