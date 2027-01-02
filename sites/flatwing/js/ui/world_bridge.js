@@ -5,13 +5,14 @@ import { wallNames } from "./noise.js";
 import { PLACES } from "./sample_places.js";
 import { checkFlat, fieldsOf, floorOf, ranking, showsRefusal } from "./store.js";
 
-// What a month is made of, for the samples: the rent, service charges by Berlin's average, the rest is heating.
-export function costOf({ rent, size, facts }) {
+// What a month is made of: the rent, the listing's service charges or else Berlin's average, the rest is heating.
+export function costOf(flat) {
+  const { rent, size, facts, sample, text } = flat, own = !sample && text ? fieldsOf(flat).service : undefined;
   const all = facts.monthly_eur?.value;
   if (!all || !rent || !size) return [];
-  const service = Math.round(size * 1.93);
+  const service = own ?? Math.round(size * 1.93);
   return [["Rent", rent, "#34405c"], ["Service charges", service, "#ffb52e"], ["Heating", all - rent - service, "#ee7a3a"]]
-    .map(([title, value, colour]) => ({ title, value, colour, share: value / all }));
+    .map(([title, value, colour]) => ({ title, value, colour, share: value / all, said: title === "Rent" || (title === "Service charges" && own !== undefined) }));
 }
 // An added flat's month is shown in parts only where the page's panel names them: not when the listing gives the warm rent.
 const partsOf = (flat) => (!flat.sample && flat.text && fieldsOf(flat).warm !== undefined ? [] : costOf(flat));

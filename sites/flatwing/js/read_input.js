@@ -511,33 +511,68 @@ const READY = new RegExp(`(?<![\\p{L}])(?:Bezugsfrei(?: ab)?|Verfügbar ab|frei 
 const two = (n) => String(n).padStart(2, "0");
 // These name the day the flat is free, which a standing house has too.
 const FREE_FROM = /^(?:Bezugsfrei|Verfügbar|frei|available)/i;
+const WORD = /^(?:Bezugsfrei(?: ab)?|Verfügbar ab|frei ab|available from|Fertigstellung|Erstbezug|Neubau)/i;
+// A date on such a line is a parking space's or a viewing's.
+const NOT_THE_FLAT = /stellpl[aä]tz|garage|parkpl[aä]tz|parking|carport|parker|besichtig|viewing/i;
 const dateOf = ([, day, month, year, m, y, word, wordYear, only]) => {
   if (year && +month >= 1 && +month <= 12 && +day >= 1 && +day <= 31) return `${year}-${two(month)}-${two(day)}`;
   if (y && +m >= 1 && +m <= 12) return `${y}-${two(m)}`;
   if (word) return `${wordYear}-${two(MONTHS.indexOf(word.toLowerCase()) + 1)}`;
   return only;
 };
-/** The date in "Bezugsfrei ab: 01.03.2027", "Fertigstellung: 09/2027", "Erstbezug: Oktober 2027", else undefined. */
-export function readyDate(text) {
-  // "Bezugsfrei ab" is the day to move in: it counts before the other words.
-  const all = [...String(text).matchAll(new RegExp(READY, "giu"))];
-  return dateOf(all.find((one) => FREE_FROM.test(one[0])) ?? all[0] ?? []);
+/** Every dated match of READY that speaks of the flat: not of the line, or the heading above it, of another thing. */
+function datesIn(text) {
+  const all = String(text);
+  return [...all.matchAll(new RegExp(READY, "giu"))].filter((one) => {
+    const before = all.slice(0, one.index).split(/[\n;•|]|[.!?]\s+(?=\p{Lu})/u), own = before.pop();
+    const rest = all.slice(one.index).split(/[\n;•|]|(?<=\p{L})[.!?]\s/u)[0], above = before.at(-1)?.trim() ?? "";
+    return !NOT_THE_FLAT.test(`${own}${rest}`) && !(!own.trim() && above.endsWith(":") && NOT_THE_FLAT.test(above));
+  });
 }
+
+/**
+ * The date of a listing and the words it stands behind: "Bezugsfrei ab" is the day to move in and counts before the
+ * other words. Two different free days say nothing.
+ */
+export function readyMatch(text) {
+  const all = datesIn(text), free = all.filter((one) => FREE_FROM.test(one[0]));
+  const days = free.map(dateOf).filter(Boolean);
+  if (days.some((d) => !d.startsWith(days[0]) && !days[0].startsWith(d))) return {};
+  const one = free[0] ?? all[0];
+  return one ? { date: dateOf(one), word: WORD.exec(one[0])[0], free: Boolean(free[0]) } : {};
+}
+/** The date in "Bezugsfrei ab: 01.03.2027", "Fertigstellung: 09/2027", "Erstbezug: Oktober 2027", else undefined. */
+export const readyDate = (text) => readyMatch(text).date;
 
 /** Whether a date of readyDate() is still to come: "2027" is not, on a day of 2027. */
 export const notReady = (ready, today = new Date().toISOString().slice(0, 10)) => Boolean(ready) && ready > today.slice(0, ready.length);
 
-const BUILDING = /(?<!\p{L})(?:im Bau|in Bau|Bauphase|Rohbau|wird (?:derzeit |gerade |noch )?(?:gebaut|errichtet)|under construction|off[- ]plan)(?!\p{L})/iu;
+// Words of building work count only where they are about the house itself: a line of their own, or said of it.
+const HOUSE = "(?:Haus|Wohnhaus|Gebäude|Neubau|Neubauprojekt|Projekt|Objekt|Wohnung|house|building|flat|apartment|project)";
+const WORK = "(?:im Bau|in Bau|in der Bauphase|im Rohbau|under construction|being built)";
+const BUILDING = new RegExp([
+  `(?<!\\p{L})(?:Das|Der|Die|Unser|Dieses|The|This|Our) (?:neue |new )?${HOUSE} (?:(?:ist|befindet sich|is)(?: (?:noch|derzeit|aktuell|gerade|zurzeit|still|currently))* ${WORK}|wird(?: (?:noch|derzeit|aktuell|gerade|zurzeit|neu))* (?:gebaut|errichtet))`,
+  "(?<!\\p{L})Neubau(?:projekt)? (?:im|in) Bau",
+  "(?:^|[.!?•|;]\\s)\\s*(?:(?:Objektzustand|Zustand|Status):\\s*)?(?:noch )?(?:im Bau|in Bau|in der Bauphase|Rohbau|under construction)\\s*(?=$|[.!,;•|])",
+  "(?<!\\p{L})off[- ]plan(?!\\p{L})",
+].join("|"), "imu");
+// A year built, as a labelled field says it; "built in 1905" and "Altbau von 1905" say it of a house that stands.
+const YEAR_FIELD = /(?:(?:Baujahr|Erbaut|Year built|Year of construction)(?:\s*\([^)\n]*\))?\s*:?|^built in)\s*(?:(?:ca\.?|circa|approx\.?|voraussichtlich|im Jahr)\s*)*((?:18|19|20)\d\d)/imu;
+const YEAR_SAID = /(?:built in|Altbau (?:von|aus)(?: dem Jahr)?)\s+((?:18|19|20)\d\d)/iu;
+const REDONE = /(?:nach|after)\s+(?:\p{L}+\s+)?(?:Sanierung|Modernisierung|Renovierung|renovation|refurbishment)/iu;
 /**
  * The move-in date of a house that is not finished yet, else undefined. A day the flat is free says nothing of that: it
  * takes a building year still to come, a completion or first use ahead, or words of building work. An earlier year built
- * says that the house stands.
+ * says that the house stands; beside last year's, a completion ahead still counts.
  */
 export function buildingUntil(text, today = new Date().toISOString().slice(0, 10)) {
-  const ready = readyDate(text), year = +/Baujahr\s*:?\s*((?:19|20)\d\d)/i.exec(text)?.[1], now = +today.slice(0, 4);
-  if (!notReady(ready, today) || year < now) return undefined;
-  const ahead = [...String(text).matchAll(new RegExp(READY, "giu"))].some((one) => !FREE_FROM.test(one[0]) && notReady(dateOf(one), today));
-  return year > now || ahead || BUILDING.test(text) ? ready : undefined;
+  const ready = readyDate(text), now = +today.slice(0, 4);
+  const field = +YEAR_FIELD.exec(text)?.[1], said = +YEAR_SAID.exec(text)?.[1], year = field || (said < now ? said : NaN);
+  if (!notReady(ready, today)) return undefined;
+  if (year > now) return ready;
+  if (year < now - 1 || /(?<!\p{L})Altbau/iu.test(text)) return undefined;
+  const ahead = !REDONE.test(text) && datesIn(text).some((one) => !FREE_FROM.test(one[0]) && notReady(dateOf(one), today));
+  return ahead || (!(year < now) && BUILDING.test(text)) ? ready : undefined;
 }
 
 // A number and its unit often stand on two lines. Free prose is left for the AI step.

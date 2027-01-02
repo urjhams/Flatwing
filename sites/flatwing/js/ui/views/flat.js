@@ -16,7 +16,7 @@ import { coldRent } from "../../decide.js";
 import { ladderView } from "./ladder.js";
 import { openOn, ownerView } from "./owner.js";
 import { offeredQuestions } from "../../tasks/questions.js";
-import { buildingUntil, notReady } from "../../read_input.js";
+import { buildingUntil, notReady, readyMatch } from "../../read_input.js";
 import { listedSigns } from "./signs.js";
 import { questionOf, tilesView } from "./questions.js";
 import { rentPanel } from "./rent.js";
@@ -135,7 +135,10 @@ function notYet(flat) {
   if (!notReady(ready)) return "";
   const [year, month, date] = ready.split("-");
   const words = date ? day(ready) : month ? day(`${ready}-01`).replace(/^1 /, "") : year;
-  return `<p class="sub ready">${buildingUntil(flat.text) ? "Not ready yet:" : "Free from"} ${words}</p>`;
+  const building = buildingUntil(flat.text);
+  // A completion date of a house that stands is no day the flat is free.
+  if (!building && !readyMatch(flat.text).free) return "";
+  return `<p class="sub ready">${building ? "Not ready yet:" : "Free from"} ${words}</p>`;
 }
 
 /** Two files of one flat that say two things (BH-389): both stand with their file. */

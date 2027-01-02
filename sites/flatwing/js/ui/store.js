@@ -5,7 +5,7 @@ import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { LABELS } from "../ladder.js";
 import { FLATS, monthly } from "../flats.js";
-import { grossOnly, possible, sumOf } from "../cost.js";
+import { grossOnly, ownService, possible, sumOf } from "../cost.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
@@ -222,8 +222,14 @@ function costOf(now, text) {
   if (added) return added.total ?? null; // where the listing is unclear two sums are possible (unclearMonth)
   const source = SOURCE[now.heating];
   if (!now.rent || !now.size || !source) return undefined;
-  const month = monthly(now.rent, now.size, source);
-  return possible(month, now, text) ? month : null; // averages that are less than what the listing names
+  // Its own service charges never give way to the average (BH-367).
+  const own = now.service === undefined ? undefined : ownService(now, text);
+  if (now.service !== undefined && own === undefined) return null;
+  // Averages that are less than what the listing names: no month, and none where its service charges alone pass both
+  // averages, since the heating may then be in them.
+  const average = monthly(now.rent, now.size, source);
+  if (!possible(average, now, text)) return null;
+  return own === undefined ? average : monthly(now.rent, now.size, source, own);
 }
 
 export const rawFields = (flat) => corrected(readInput(flat.text).flat, flat.fix, flat.text);
