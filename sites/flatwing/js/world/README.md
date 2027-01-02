@@ -70,6 +70,7 @@ A flat is `{ id, name, house, places }`. The three samples need no `house`. For 
 | `pins.js`, `claim_stops.js` | where a claim of the listing is pinned, and the camera's way from claim to claim | no |
 | `steps.js` | builds in small steps within a budget for each frame | no |
 | `sample_flat.js` | the invented flat of the Kreuzberg sample | no |
+| `bake_furniture.mjs` | the rules of the sample furniture, run by hand: see "Sample furniture" | no |
 
 ## Numbers that were carried over
 
@@ -81,8 +82,8 @@ Nothing was tuned again. The tests compare our numbers with what the prototype's
 | Houses, windows, shades, lines, shaders, the flat, all layers (the noise bars have the colour of their side since 25 December 2026: street orange, yard blue, the ends amber, and pale without a value where the street is not calculated) | `prototype/world.js`: home, patch, setFlat, layer |
 | Camera, flights, timings, drag and zoom | `prototype/app.js`: shot, go, fly, look; `prototype/world.js`: draw |
 | Pins, reach, sun path, names | `prototype/app.js`: showOnMap, solar, names |
-| Kreuzberg flat and its furniture | `prototype/plans.json`, `prototype/app.js`: FURN |
-| Marzahn flat (the plan `p2.jpg`) and its furniture, in `js/marzahn_flat.js`; the page gives it to `setFlat` with its `things` | `prototype/plans.json`: p2, `prototype/app.js`: FURN.p2 |
+| Kreuzberg flat, without its furniture | `prototype/plans.json` |
+| Marzahn flat (the plan `p2.jpg`), without its furniture, in `js/marzahn_flat.js`; the page gives it to `setFlat` with its `things` | `prototype/plans.json`: p2 |
 
 New numbers: the grey of a floor sign without a hard sign (`#d9dde5` with edges `#4a5266`, not from the prototype, whose amber is kept for the main action), 8 ms of building per frame before the first picture and 4 ms after it, 3 s of patience with the graphics card, and 9 s behind the flat map. Asking the card about a shader that is not ready stops the page, so `checkShaderErrors` is off: turn it on to look for a fault in a shader.
 
@@ -158,6 +159,12 @@ Built and measured on 2 January 2027 (D-056, D-102), for the three samples only.
 `planted()` in `city.js` makes one mesh of ground, streets and trees with the material of the plain ground, and it takes the plain ground's place: no draw call, no shader and no shadow is added. That is why the trees are not an InstancedMesh, as D-056 says: the draw calls are at their limits. It is built after the first picture, and a slow machine gives it up first (`giveUp` in `index.js`).
 
 **Not shown to be as fast as before**: the worst frame of the first flight was higher in all three houses, so it waits on its branch. An added address has no streets and trees.
+
+## Sample furniture
+
+Only the three samples have it (D-053, D-057). `node sites/flatwing/js/world/bake_furniture.mjs` places simple boxes of real sizes by rules and writes them into `things` of `sample_flat.js` and `../marzahn_flat.js`, so the page works nothing out. Only a room whose name says its type is furnished: Room 2 and Room 3 of the Marzahn plan stay empty. The names in the picture then hold "Sample furniture", and a tap on a piece adds its name and size ("Bed, 1.80 x 2.00 m"). Never say that something fits: a measured room can be off by several percent.
+
+For the page's switch "Furniture", not in the contract yet: `setFurniture(on)` shows or hides it in every flat (on by default), `hasFurniture(flat)` is false where no switch is needed.
 
 ## How to look at it
 

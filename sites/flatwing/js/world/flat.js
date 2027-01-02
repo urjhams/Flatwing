@@ -75,9 +75,19 @@ export function createRooms() {
     });
   }
 
+  let furnished = true;
   return {
     remove, turn,
-    /** plan: what toFlat() of the plan reader returns. things: furniture as [kind, x, y, width, depth, height, from the floor]. */
+    /** Shows or hides the sample furniture of every flat. */
+    furnish(on) { furnished = on; },
+    /** Is sample furniture seen in this house? */
+    furnished: (h) => !!h.flat?.furniture.visible && h.flat.furniture.children.length > 0,
+    /** The piece that this ray meets first: { said: "Bed, 1.80 x 2.00 m", at: [x, up, y] on the drawing }, or null. */
+    pieceAt(h, ray) {
+      const [hit] = h.flat ? ray.intersectObject(h.flat.furniture) : [], [[x0, z0, x1, z1], , top, said] = hit?.object.userData.boxes[hit.instanceId] ?? [[]];
+      return said ? { said, at: [(x0 + x1) / 2, top, (z0 + z1) / 2] } : null;
+    },
+    /** plan: what toFlat() of the plan reader returns. things: furniture as [kind, x, y, width, depth, height, from the floor, name and size]. */
     put(h, plan, side, things = []) {
       remove(h);
       const f = h.flat = { g: new T.Group(), walls: new T.Group(), furniture: new T.Group(), floors: [] };
@@ -91,15 +101,15 @@ export function createRooms() {
         walls.push([r, 0, 0.72]);
         panes.push([axis ? [x - thin, r[1], x + thin, r[3]] : [r[0], z - thin, r[2], z + thin], 0.72, CUT - 0.06]);
       }
-      for (const [kind, x, z, w, d, high = 0.5, from = 0] of things) {
+      for (const [kind, x, z, w, d, high = 0.5, from = 0, said = ""] of things) {
         const material = THING[kind] ?? M.soft;
         if (!pieces.has(material)) pieces.set(material, []);
-        pieces.get(material).push([[x, z, x + w, z + d], from, from + high]);
+        pieces.get(material).push([[x, z, x + w, z + d], from, from + high, said]);
       }
       merge(f.walls, walls, M.wall); merge(f.walls, panes, M.pane, false);
       const floor = merge(f.g, floors, M.floor, false); merge(f.g, open, M.bare, false);
       for (const room of f.floors) room.mesh = floor;
-      for (const [material, boxes] of pieces) merge(f.furniture, boxes, material);
+      for (const [material, boxes] of pieces) merge(f.furniture, boxes, material).userData.boxes = boxes;
       f.g.add(f.walls, f.furniture); h.spot.add(f.g);
       turn(h, side);
     },
@@ -137,7 +147,7 @@ export function createRooms() {
       if (h.flat) {
         const { g, walls, furniture } = h.flat;
         g.visible = whole && Math.max(s.glass, night) > 0.01;
-        walls.scale.y = Math.max(0.001, s.lift); furniture.scale.y = Math.max(0.001, smooth(s.lift * 1.6 - 0.6)); furniture.visible = s.lift > 0.4;
+        walls.scale.y = Math.max(0.001, s.lift); furniture.scale.y = Math.max(0.001, smooth(s.lift * 1.6 - 0.6)); furniture.visible = furnished && s.lift > 0.4;
         // Only deep on the way in: before that the rooms' shadow shows through the glass on the next house. Panes throw none.
         for (const o of [...walls.children, ...furniture.children]) o.castShadow = s.flat > 0.6 && !o.material.transparent;
       }

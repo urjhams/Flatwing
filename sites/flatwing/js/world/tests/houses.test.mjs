@@ -81,10 +81,10 @@ test("the street is where the largest room has its windows, until somebody says 
   assert.equal(streetSide({ rooms: [room(30)] }), "bottom");
 });
 
-test("the sample flat is the prototype's", () => {
+test("the sample flat is the prototype's, with sample furniture of its own", () => { // 16 things of the prototype until D-057: see furniture.test.mjs
   const { street, things, ...plan } = KREUZBERG_FLAT;
   assert.deepEqual(plan, plans.kreuz);
-  assert.deepEqual([street, things.length], ["bottom", 16]);
+  assert.deepEqual([street, things.length], ["bottom", 25]);
 });
 
 test("without an outline or a number of floors there is no house, and no made-up height", () => {

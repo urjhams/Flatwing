@@ -74,6 +74,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   let opening = false; // a new picture waits in the haze until the old one has faded out
   let under = false; // the canvas fades in below the newest still: the page had faded it half into its flat map
   let arrived = false; // a flight from another building brought the camera to this one, and nothing else was asked for since
+  let piece = null; // the piece of sample furniture that was tapped, its name and size in the picture
   let claims = null; // the claims of a listing at their places: { id, stops, on, said }, on once the camera goes from one to the next
   let slow = 0, lagging = false, given = new Set(), was = {}; // slow frames in a row; were there SLOW_FRAMES for this flat; what was given up for it; the state of the last picture
   let ticks = 0, dragged = false; // frames so far; the last flight between two buildings was drawn too slowly: the next switch cross-fades
@@ -143,7 +144,12 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     // With one wall lit the camera has turned to it: a name over a wall behind the house would stand on the lit one.
     const marks = open === "night" && (hearing ?? wall) ? show?.marks.filter(facesUs) : show?.marks;
     const said = claims?.on ? claims.stops.labels().map(({ quote, result = "", at: [x, y, z] }, i) => ({ id: `claim${i}`, title: quote, small: result, kind: "claim", at: { x, y, z }, first: false })) : [];
-    return [...labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign, arrived, high: size[1], sheet: screen().wide ? 0 : sheet }), ...said]
+    const inFlat = plan && rooms.furnished(at) && camera.state.flat > 0.92 && camera.state.lift > 0.85, { w, d } = plan?.plan ?? {};
+    const sample = !inFlat ? [] : [
+      ...(piece?.flat === at.flat ? [{ id: "piece", title: piece.said, small: "", kind: "size", at: { flat: piece.at }, first: true }] : []),
+      { id: "sample", title: "Sample furniture", small: "", kind: "size", at: { flat: ["left", "right"].includes(plan.side) ? [0, 0, -d / 2 - 0.8] : [w / 2 - 0.8, 0, d / 2 + 1.4] }, first: true },
+    ];
+    return [...sample, ...labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign, arrived, high: size[1], sheet: screen().wide ? 0 : sheet }), ...said]
       .map((label) => { const v = label.at.flat ? at.spot.localToWorld(new T.Vector3(...label.at.flat)) : new T.Vector3(label.at.x, label.at.z, -label.at.y); return { ...label, ...onScreen(v), ...(ring && label.small.endsWith(" on foot") && { ring: ringOn(camera.state, at.house, screen(), ring) }) }; });
   }
   /** A wall's mark is on the camera's side of the middle of its house. North is -z in the picture. */
@@ -692,12 +698,20 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     else camera.refit(target(), 200);
   }
   const fingers = new Map();
-  let gap = 0;
+  let gap = 0, still = false, pressed = [0, 0]; // still: one finger went down and has not moved: a tap
+  /** A tap in the flat names the piece of furniture under it, a tap beside one takes the name away. */
+  function touch(x, y) {
+    if (!at || view !== "flat" || camera.flying) return;
+    const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((x / size[0]) * 2 - 1, 1 - (y / size[1]) * 2), lens);
+    const found = rooms.furnished(at) ? rooms.pieceAt(at, ray) : null;
+    piece = found && { ...found, flat: at.flat }; dirty = true;
+  }
   const HEAR = {
-    pointerdown(e) { fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); gap = 0; camera.hold(); tapped(); },
+    pointerdown(e) { fingers.set(e.pointerId, [e.clientX, e.clientY]); still = fingers.size === 1; pressed = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); gap = 0; camera.hold(); tapped(); },
     pointermove(e) {
       const p = fingers.get(e.pointerId);
       if (!p) return;
+      if (Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > 8) still = false;
       if (fingers.size === 1) camera.turnBy(e.clientX - p[0], e.clientY - p[1]);
       p[0] = e.clientX; p[1] = e.clientY;
       if (fingers.size !== 2) return;
@@ -705,8 +719,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
       if (gap && now && view !== "land") camera.zoomBy(gap / now);
       gap = now;
     },
-    pointerup(e) { fingers.delete(e.pointerId); gap = 0; },
-    pointercancel(e) { fingers.delete(e.pointerId); gap = 0; },
+    pointerup(e) { fingers.delete(e.pointerId); gap = 0; if (still) touch(...pressed); },
+    pointercancel(e) { fingers.delete(e.pointerId); gap = 0; still = false; },
     wheel(e) { e.preventDefault(); if (claims?.on) claims.stops.tap(); if (view !== "land") camera.zoomBy(Math.exp(e.deltaY * 0.0012)); },
     webglcontextrestored() { shadows = null; dirty = true; },
   };
@@ -744,6 +758,10 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     shows(flat) { return !!at && !opening && at.house.id === idOf(flat) && camera.state.haze < 0.5; },
     /** The height of the panel on a phone, in pixels: the picture moves into the free part. */
     setSheet(pixels) { sheet = pixels; if (at && view !== "land") camera.refit(target()); },
+    /** The switch "Furniture": shows or hides the sample furniture, in every flat. */
+    setFurniture(on) { rooms.furnish(!!on); piece = null; dirty = true; shadows = null; },
+    /** True when this flat has sample furniture: without it the page shows no switch. */
+    hasFurniture: (flat) => !!plans.get(idOf(flat))?.things?.length,
     /** The hour in the layer "sun", 6.6 to 17.8. */
     setHour(value) { sunRun = null; putHour(value); },
     /** "street" or "yard" lets the noise bars of that side beat, null none. With the layer "night" open the camera goes to that side. */

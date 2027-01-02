@@ -1,5 +1,5 @@
-// The invented flat in the Kreuzberg sample: rooms as the plan reader returns them, and furniture for the picture.
-// Copied from prototype/plans.json (kreuz) and prototype/app.js (FURN). For setFlat("kreuzberg", KREUZBERG_FLAT).
+// The invented flat in the Kreuzberg sample: rooms as the plan reader returns them, and sample furniture for the picture.
+// Copied from prototype/plans.json (kreuz); the furniture is placed by bake_furniture.mjs. For setFlat("kreuzberg", KREUZBERG_FLAT).
 export const KREUZBERG_FLAT = {
   size: 72, w: 7.19, d: 12.19, ms: 767, turn: 0,
   px: {"ppm":104.81339238008769,"cx":449.5,"cy":724.5,"w":900,"h":1450},
@@ -20,5 +20,5 @@ export const KREUZBERG_FLAT = {
   rooms: [2,3]},{"r":[0.654,-0.549,0.749,0.949],"axis":1,"kind":"door","side":null,
   rooms: [5,6]}],
   street: "bottom",
-  things: [["l",-2.2,-5.45,1.8,2.1,0.5],["w",-2.2,-5.49,1.8,0.14,1],["p",-2.1,-5.17,0.75,0.42,0.14,0.5],["p",-1.25,-5.17,0.75,0.42,0.14,0.5],["w",0,-2.55,0.6,1.7,1.4],["s",-3.1,2.15,0.95,2.2,0.42],["s",-3.1,2.15,0.24,2.2,0.85],["w",-1.6,2.7,0.65,1.1,0.36],["w",0.2,2.55,0.4,2,0.5],["w",1.1,4.55,1.5,0.7,0.74],["s",1.6,3.9,0.5,0.5,0.46],["w",0.85,1.05,0.35,1.1,1.4],["s",2.6,-5.45,0.6,2.6,0.9],["w",0.95,-5.45,0.9,0.9,0.74],["l",0.85,-2.4,0.75,1.65,0.55],["l",2.75,-2.25,0.45,0.6,0.45]], // kind, x, y, width, depth, height, from the floor
+  things: [["w",-3.239,-4.317,0.4,0.45,0.45,0,"Bedside table, 0.45 x 0.40 m"],["l",-3.189,-3.817,1.95,1.8,0.5,0,"Bed, 1.80 x 2.00 m"],["w",-3.239,-3.817,0.05,1.8,1,0,"Bed, 1.80 x 2.00 m"],["p",-3.119,-3.717,0.4,0.75,0.12,0.5,"Bed, 1.80 x 2.00 m"],["p",-3.119,-2.867,0.4,0.75,0.12,0.5,"Bed, 1.80 x 2.00 m"],["w",-3.239,-1.967,0.4,0.45,0.45,0,"Bedside table, 0.45 x 0.40 m"],["w",0.054,-3.417,0.6,1.8,1.4,0,"Wardrobe, 1.80 x 0.60 m"],["s",2.649,-5.717,0.6,2.4,0.9,0,"Kitchen counter, 2.40 x 0.60 m"],["w",2.709,-5.567,0.48,0.55,0.02,0.9,"Kitchen counter, 2.40 x 0.60 m"],["l",2.729,-4.067,0.44,0.6,0.02,0.9,"Kitchen counter, 2.40 x 0.60 m"],["w",0.861,-5.739,1.2,0.8,0.74,0,"Dining table, 1.20 x 0.80 m"],["s",1.236,-4.939,0.45,0.45,0.46,0,"Chair, 0.45 x 0.45 m"],["l",0.761,-2.543,0.9,0.9,0.12,0,"Shower, 0.90 x 0.90 m"],["l",2.561,-2.543,0.6,0.45,0.85,0,"Basin, 0.60 x 0.45 m"],["l",1.661,-2.363,0.4,0.47,0.42,0,"WC, 0.40 x 0.65 m"],["l",1.661,-2.543,0.4,0.18,0.9,0,"WC, 0.40 x 0.65 m"],["s",-3.146,4.798,2.2,0.71,0.42,0,"Sofa, 2.20 x 0.95 m"],["s",-3.146,5.508,2.2,0.24,0.85,0,"Sofa, 2.20 x 0.95 m"],["w",-2.596,3.798,1.1,0.6,0.36,0,"Low table, 1.10 x 0.60 m"],["w",-2.846,0.949,1.6,0.4,0.5,0,"TV board, 1.60 x 0.40 m"],["w",-0.746,4.948,1.4,0.8,0.74,0,"Dining table, 1.40 x 0.80 m"],["s",-0.271,4.498,0.45,0.45,0.46,0,"Chair, 0.45 x 0.45 m"],["w",0.761,5.048,1.4,0.7,0.74,0,"Desk, 1.40 x 0.70 m"],["s",1.236,4.598,0.45,0.45,0.46,0,"Chair, 0.45 x 0.45 m"],["w",2.899,4.461,0.35,1.2,1.4,0,"Shelf, 1.20 x 0.35 m"]], // kind, x, y, width, depth, height, from the floor, name and size: baked by bake_furniture.mjs
 };
