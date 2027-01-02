@@ -110,5 +110,13 @@
       "question": "May I paint the walls and keep a dog?",
       "rule": null
     }
+  ],
+  "replies": [
+    {
+      "question": "I have a dog, do they accept it?",
+      "reply": "A Labrador, 30 kg",
+      "rule": "A dog is allowed if you ask us before you bring the dog.",
+      "answer": "yes if"
+    }
   ]
 }
