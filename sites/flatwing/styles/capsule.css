@@ -80,7 +80,8 @@ p.who:not([data-who]),p.site{margin:0;font-size:15px;font-weight:400;color:var(-
 p.who:not([data-who])::before{content:none}
 @media(max-height:599px){#ask-card>:is(h3,div,p){margin-block:0 8px!important}} /* at 320 x 568 a warning headline stays whole over the card's buttons */
 #ask-card{position:relative}
-#ask-card>.x{position:absolute;right:4px;top:4px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink2)}
+#ask-card>.x{position:absolute;right:4px;top:22px;margin:0;width:44px;height:44px;display:grid;place-items:center;color:var(--ink2)} /* beside the heading: the sheet may rest 6 px above it, and the card's top is then out of view */
+@media(max-height:599px){#ask-card>.x{top:12px}}
 #ask-card>h3{padding-right:40px}
 #ask-card .sent p{margin:0;font-weight:600}
 #ask-card .sent p:first-child{font-weight:400;font-size:15px;color:var(--ink2)}
