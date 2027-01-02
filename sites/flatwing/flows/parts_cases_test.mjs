@@ -65,8 +65,10 @@ const AUDIT = (where) => {
   const apart = (a, b) => [Math.max(a.left - b.right, b.left - a.right), Math.max(a.top - b.bottom, b.top - a.bottom)];
 
   // 8 px between two controls that are not one group, and no control on another
+  // BH-369: All flats' ready questions stand beside the one box and stick there; what scrolls under that bar is not on it
+  const bar = (e) => e.closest(".chips.asks");
   controls.forEach((a, i) => controls.slice(i + 1).forEach((b) => {
-    if (a.contains(b) || b.contains(a)) return;
+    if (a.contains(b) || b.contains(a) || bar(a) !== bar(b)) return;
     const [dx, dy] = apart(box(a), box(b)), gap = Math.max(dx, dy);
     if (gap < -0.5) wrong.push("overlap: " + name(a) + " and " + name(b));
     else if (gap < 7.5 && !(group(a) && group(a) === group(b))) wrong.push("closer than 8 px (" + gap.toFixed(1) + "): " + name(a) + " and " + name(b));
@@ -262,6 +264,8 @@ for (const [width, height] of SIZES) atSize(width === 320, () => {
         if (panel === "ask" && !state.bare) { // a bare address has nothing to ask by
           // a sample's owner has an agent: "Really on offer?" holds its card (BH-325), so a question's panel is reached from the rent check
           if (!state.added) { await page.run(SHOW, id, "rent"); await sleep(400); }
+          // BH-366: a short panel folds what comes after its verdict, the owner's button too
+          await page.run(() => document.querySelectorAll("#pages .pan details:not([open])").forEach((d) => { d.open = true; }));
           await page.press('#pages [data-action="ask"]', { wait: 500 }).catch((error) => faults.push("ask: " + error.message));
         }
         // the sheet at its full height, so that the whole panel can be pressed

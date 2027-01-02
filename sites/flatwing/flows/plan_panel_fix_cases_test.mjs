@@ -40,6 +40,8 @@ const sample = async (page, id = "kreuzberg") => page.sample(id, 700);
 async function askPanel(page) {
   await page.click(inRow("money"));
   await page.click(inRow("rent"));
+  // BH-366: the short rent panel folds what comes after its verdict, the owner's button too
+  await page.run(() => document.querySelectorAll("#pages .pan details:not([open])").forEach((d) => { d.open = true; }));
   await page.click(act("ask", "built"));
 }
 /** A listing without a size and without an address the city knows: no plan yet, and the field for the listed size. */

@@ -186,6 +186,9 @@ for (const size of [390, 1280]) for (const night of [false, true]) {
   test(when + ": sample to sample, through the haze with no still, at most four pictures in a row are empty", LIMIT, (t) => run(t, async () => {
     const page = await start();
     try {
+      // By day with Cost open, as this case was measured while a flat opened on Cost (D-122): an empty picture is told by a
+      // share of the standing one's edges, and the plain house has three times as many, so the same haze would count as empty.
+      if (!night) await page.press('#pages [data-action="panel"][data-id="money"]', { wait: 2500 });
       const pictures = await movie(page, shot("sample-sample"), () => page.run(OPEN, "marzahn"));
       moves(t, pictures, "Kreuzberg to Marzahn", night);
       assert.ok(await page.run(CHANGED, pictures[0].png, pictures.at(-1).png) > 0.05, "the old house is gone");

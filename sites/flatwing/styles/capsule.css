@@ -43,7 +43,7 @@ body.night .pan:has([data-action$="send"]),body.night #ask-card{background:#1119
 /* no ask button while a consent card waits for its answer: it lay on "Do not send", and it is no moment to ask something else */
 #sheet:has(#pages :is([data-action$="send"],.ns-consent-actions,#ask-card):not([hidden] *))>#askround{display:none!important}
 /* and no room is kept for it under a scroll (sheet.css, 72 px on a low screen): it pushed a long card's title under the headline. */
-@media(max-height:599px){#sheet:has(#pages :is([data-action$="send"],.ns-consent-actions,#ask-card):not([hidden] *)) .page{padding-bottom:0;scroll-padding-bottom:0}}
+@media(max-height:599px){#sheet:has(#pages :is([data-action$="send"],.ns-consent-actions,#ask-card):not([hidden] *)) .page{padding-bottom:4px;scroll-padding-bottom:0}} /* 4 px: a last "Undo" stood half a pixel under the screen */
 /* Waiting for an owner's agent (BH-357, BH-359): the edge is a real clock; its length and where it stands come with it. */
 .waiting{position:relative;overflow:hidden}
 .clock{position:absolute;left:24px;right:24px;top:0;height:4px;border-radius:2px;background:#d98200;transform-origin:left;pointer-events:none;animation:clock linear both}
@@ -76,6 +76,7 @@ body.night .pan:has([data-action$="send"]),body.night #ask-card{background:#1119
 /* the card that asks an owner (BH-325): who is asked in small words, and the request in its box */
 p.who:not([data-who]),p.site{margin:0;font-size:15px;font-weight:400;color:var(--ink2)}
 p.who:not([data-who])::before{content:none}
+@media(max-height:599px){#ask-card>:is(h3,div,p){margin-block:0 8px!important}} /* at 320 x 568 a warning headline stays whole over the card's buttons */
 #ask-card .sent p{margin:0;font-weight:600}
 #ask-card .sent p:first-child{font-weight:400;font-size:15px;color:var(--ink2)}
 

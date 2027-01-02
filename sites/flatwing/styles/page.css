@@ -377,6 +377,7 @@ body.night #sheet:has(#pages .page:not(.l,.r) [data-d=allow]:not([hidden] *)) .p
 #decide .two,.asided{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}#decide .two{margin:12px 0}#decide .two .pill{flex:1;min-height:var(--h-field)}
 #pages .page>.float{bottom:40px}
 #pages .page>.chips.asks{position:sticky;bottom:-24px;z-index:1;flex-wrap:nowrap;overflow-x:auto;gap:var(--s2);margin:12px -16px 0;padding:8px 16px;background:#f3f5f8}.asks .pill{flex:none}
+#pages .page:has([data-action="all-send"])>.chips.asks{position:static}/* a card waits: nothing sticks over its button */
 /* With three flats or fewer the question is one quiet row (D-044). */
 .page:has(.flats):not(:has(.flats>.flat:nth-child(4)))>.note{background:#fff;color:var(--ink)}
 #compare th[lang],.go-row b{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}

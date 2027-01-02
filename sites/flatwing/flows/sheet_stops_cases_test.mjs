@@ -465,7 +465,8 @@ test("at least 290 px of reading space at 844 x 390 and 640 x 400: a flat, a fla
   }
 });
 
-test("as today: on a low screen the row of questions scrolls with the content and every question can still be pressed", LIMIT, async (t) => {
+// BH-369, changed by D-126: the ready questions stand beside the one box at the bottom, and stay there while the page scrolls.
+test("on a low screen the ready questions stay by the box while the page scrolls and every question can still be pressed", LIMIT, async (t) => {
   for (const [width, height] of [[844, 390], [640, 400], [320, 568]]) {
     const page = await visit(t, { width, height, at: "list" });
     if (!page) return;
@@ -483,7 +484,7 @@ test("as today: on a low screen the row of questions scrolls with the content an
       return { count: chips().length, scrolled, moved, covered };
     });
     assert.ok(found.count > 1 && found.scrolled > 0, "premise: there are questions and the page scrolls");
-    assert.deepEqual([found.moved, found.covered], [Math.round(found.scrolled), []], size([width, height]));
+    assert.deepEqual([found.moved, found.covered], [0, []], size([width, height]));
   }
 });
 
