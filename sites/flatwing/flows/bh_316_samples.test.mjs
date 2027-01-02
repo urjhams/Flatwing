@@ -149,10 +149,7 @@ test("BH-316 the whole expected table shows on the running page", async (t) => {
       } else {
         const button = byId(shown(), "register-here");
         has(e.button ?? "Can I register here?", words(button), ref);
-        // The table puts the question into "Check at the viewing". Lead ruling of 2 January, for Quân to confirm: it
-        // stands once, under this entry, and the list does not repeat it.
-        for (const part of e.list_holds ?? []) has(part, words(button), ref);
-        for (const part of e.list_holds ?? []) lacks(part, words(byId(shown(), "viewing-check")), ref);
+        for (const part of e.list_holds ?? []) has(part, words(byId(shown(), "viewing-check")), ref);
         if (e.sent_to_owner_keys) {
           const before = calls.length;
           await page.click("register-owner");

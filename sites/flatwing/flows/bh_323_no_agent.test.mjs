@@ -40,8 +40,7 @@ test("BH-323 WS-103 gives F1, F4, F5, F6 and a pasted reply with no request to a
   note();
 
   assert.ok(words(byId(shown(), "register-here")).includes("not asked yet"));
-  assert.ok(words(byId(shown(), "register-here")).includes("Wohnungsgeberbestätigung"));
-  assert.ok(!words(byId(shown(), "viewing-check")).includes("Wohnungsgeberbestätigung"));
+  assert.ok(words(byId(shown(), "viewing-check")).includes("Wohnungsgeberbestätigung"));
   const before = { ...used };
   await page.press("register-papers");
   await page.press("register-group", "non_eu");

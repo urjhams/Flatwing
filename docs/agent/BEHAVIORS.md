@@ -2166,7 +2166,6 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: waiting
 - Source: Quân's ruling I of 31 December 2026 on pull request 84, "A flat whose owner has no agent" (D-094); the title, the offered questions in the list, and the line that goes: his ruling G of the same day (D-101)
-- Changed: 2 January 2027: "Check at the viewing" does not repeat the sentence of step 1, which stands once, under "Can I register here?" (BH-314, BH-287) (lead ruling of 2 January 2027, for Quân to confirm)
 
 ## BH-320 A pasted reply fills in what it answers
 

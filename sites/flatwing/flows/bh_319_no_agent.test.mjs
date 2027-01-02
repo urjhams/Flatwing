@@ -33,8 +33,7 @@ test("BH-319 a flat whose owner has no agent says so once and shows the list, th
   const list = byId(section, "viewing-check");
   assert.match(words(list), /Check at the viewing/);
   const open_ = openQuestions(createState().flats.find((f) => f.id === "marzahn"));
-  assert.equal(items(list).length, open_.filter((q) => q.fact !== "signs").length, "one entry for each open question but step 1, which stands under its own entry");
-  assert.ok(!words(list).includes("Wohnungsgeberbestätigung"));
+  assert.equal(items(list).length, open_.length, "one entry for each open question");
   assert.ok(words(list).includes("Pets allowed?"));
   const fold = element(section, /<details\b[^>]*class="card-code"/);
   assert.doesNotMatch(fold.slice(0, fold.indexOf(">")), /\sopen\b/);
@@ -79,8 +78,7 @@ test("BH-320 a pasted reply fills in what it answers, with from the owner's repl
   for (const part of ["Pets", "from the owner's reply", TODAY]) assert.ok(answered.includes(part), part);
   assert.ok(!list().includes("Pets allowed?"));
 
-  assert.ok(words(byId(shown(), "register-here")).includes("not asked yet"), "premise: step 1 is open");
-  assert.ok(!list().includes("Wohnungsgeberbestätigung"));
+  assert.ok(list().includes("Wohnungsgeberbestätigung"), "premise: step 1 is in the list");
   await paste("Ja, die Wohnungsgeberbestätigung unterschreibe ich.");
   const step = words(byId(shown(), "register-here"));
   for (const part of ["signs it", "from the owner's reply", TODAY]) assert.ok(step.includes(part), part);
@@ -178,10 +176,7 @@ test("BH-322 on the running page a silent owner's agent brings the view of a fla
     assert.doesNotMatch(html, /id="ask-owner"|data-action="register-owner"/);
     assert.match(html, /id="reply"/);
     assert.match(html, /class="card-code"/);
-    // Step 1 stands under its own entry alone (lead ruling of 2 January); every other question is in the list.
-    const step1 = sent.includes("Wohnungsgeberbestätigung");
-    assert.ok(words(byId(html, step1 ? "register-here" : "viewing-check")).includes(sent), sent);
-    if (step1) assert.ok(!words(byId(html, "viewing-check")).includes(sent), sent);
+    assert.ok(words(byId(html, "viewing-check")).includes(sent), sent);
   };
 
   const typed = await silent();

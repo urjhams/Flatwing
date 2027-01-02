@@ -6,8 +6,6 @@ import { addText, createState, open } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
 import { LISTING, soon, visit, words } from "./bh_26_page.mjs";
 
-const SENTENCE = "Will the owner sign the Wohnungsgeberbestätigung?";
-const section = (html, id) => html.match(new RegExp(`<section[^>]*id="${id}"[\\s\\S]*?</section>`))?.[0] ?? "";
 const times = (html, part) => words(html).split(part).length - 1;
 
 test("the box is empty when Search redraws, with sample rows and a pasted listing", async (t) => {
@@ -49,13 +47,6 @@ test("a question a silent agent was asked stands once, also when it is an offere
   const flat = { ...state.flats.find((f) => f.id === "kreuzberg"), silent: { by: "Lindenhof" }, sentWords: [question] };
   const html = ownerView(flat, state, { questions: () => [{ question, why: "The listing asks a lot." }], list: (entries) => viewingView(state, flat, [], entries) });
   assert.equal(times(html, question), 1);
-});
-
-test("the signing question stands once, under Can I register here?", async () => {
-  const { flatView } = await import("../js/ui/views/flat.js");
-  const html = flatView(open(createState(), "marzahn"));
-  assert.equal(times(html, SENTENCE), 1);
-  assert.ok(!words(section(html, "viewing-check")).includes(SENTENCE));
 });
 
 test("the start screen names the flat whose listing it shows", async () => {

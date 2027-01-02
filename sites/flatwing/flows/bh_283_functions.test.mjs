@@ -264,7 +264,7 @@ test("BH-287 step 1 shows its sentence and what the owner said, and a no stands 
   assert.ok(words(hers).includes(SENTENCE));
   assert.match(words(hers), /not asked yet/);
   assert.equal(action(hers, "register-owner").length, 0);
-  assert.ok(!words(flatView(marzahn).match(/<section[^>]*id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "").includes(SENTENCE)); // once, under the entry (lead ruling of 2 January)
+  assert.ok(words(flatView(marzahn).match(/<section[^>]*id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "").includes(SENTENCE));
 
   const kept = state.flats.find((f) => f.id === "kreuzberg");
   const signed = words(registerEntryView({ ...kept, signs: SIGNED }, state));
