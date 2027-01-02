@@ -6,7 +6,7 @@ import { day, esc } from "./html.js";
 import { hardSign } from "../store.js";
 import { cityOf, rentOf } from "../../rent_agent.js";
 
-function item(flat, claim, evidenceFor, marks, praise) {
+function item(flat, claim, evidenceFor, marks, praise, asks) {
   const { quote, kind, place, result, source, date } = claim;
   const result_ = resultWords(claim), title = result_ ? `<b>${esc(kind.charAt(0).toUpperCase() + kind.slice(1))}: ${esc(result_)}</b>` : "";
   const said = [source, date && day(date)].filter(Boolean).map(esc).join(", ");
@@ -15,8 +15,8 @@ function item(flat, claim, evidenceFor, marks, praise) {
   const done = flat.cleared?.[quote];
   const can = clearable(claim) && flat.company?.knows !== false;
   const ask = can && asksOwner(flat) && !done?.by ? `<button class="lnk" data-action="clear-up" data-id="${flat.id}" data-quote="${esc(quote)}">Clear this up</button>` : can && !asksOwner(flat) ? itself(claim, evidenceFor) : "";
-  // "Is this rent normal?" (BH-315) is the rent claim's own action.
-  const rent = kind === "rent" && !rentOf(flat).missing?.includes("cold rent") ? `<button class="lnk" data-action="rent-normal">Is this rent normal?</button>${marks}` : "";
+  // "Is this rent normal?" (BH-315) is the rent claim's own action: once for a flat, at its cold rent.
+  const rent = claim === asks && !rentOf(flat).missing?.includes("cold rent") ? `<button class="lnk" data-action="rent-normal" data-id="${flat.id}">Is this rent normal?</button>${marks}` : "";
   return `<li data-result="${esc(result)}" data-place="${esc(place)}"${tone}>${title}<q>${esc(quote)}</q>${said ? `<span class="src">${said}</span>` : ""}${ask}${rent}${cleared(flat, claim, done)}</li>`;
 }
 
@@ -70,7 +70,8 @@ export function claimsView(flat, evidenceFor, marks = "") {
   const why = flat?.claimsWhy ? `<p class="say" role="status">${esc(flat.claimsWhy)}</p>` : "";
   if (!claims.length && !why) return "";
   const praise = !hardSign(flat) && !flat.early?.noPraise;
-  const list = (some) => (some.length ? `<ul>${some.map((claim) => item(flat, claim, evidenceFor, marks, praise)).join("")}</ul>` : "");
+  const rents = claims.filter((c) => c.kind === "rent"), asks = rents.find((c) => /kalt|cold/i.test(c.quote)) ?? rents[0];
+  const list = (some) => (some.length ? `<ul>${some.map((claim) => item(flat, claim, evidenceFor, marks, praise, asks)).join("")}</ul>` : "");
   const fit = claims.filter((c) => c.result === "fits");
   const look = claims.filter((c) => c.result !== "fits").sort((a, b) => (b.result === "differs") - (a.result === "differs"));
   const line = !look.length ? `${fit.length} ${fit.length === 1 ? "line of the listing fits" : "lines of the listing fit"}`

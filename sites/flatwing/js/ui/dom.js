@@ -30,7 +30,7 @@ import { settle } from "../settle.js";
 import { evidence, whichFits } from "../listing/check/which_fits.js";
 import { signsState } from "../tasks/register.js";
 import { rentMarks } from "../tasks/rent_marks.js";
-import { rentOf } from "../rent_agent.js";
+import { rentVerdict } from "../rent_agent.js";
 import { HEATING } from "../tasks/questions.js";
 import { askOwner, replyOwner } from "./ask_owner.js";
 import { askGuide, askPapers, askSigns } from "./ask_register.js";
@@ -2273,7 +2273,10 @@ function clicked(event) {
   } else if (action === "samples") update(addSamples(state));
   else if (action === "see-flat") see(id);
   // ponytail: no owner's agent offers a tool for a claim yet, so the press says so and nothing goes out
-  else if (action === "clear-up") clearClaim(id, button.dataset.quote);
+  else if (action === "clear-up") {
+    if (state.at !== id) see(id); // on the start page after Search: the card stands on the flat's page
+    clearClaim(id, button.dataset.quote);
+  }
   else if (action === "ask-offered") askTheOwner(id);
   else if (action === "owner-reply") replyToOwner();
   else if (action === "register-owner") askToSign();
@@ -2415,7 +2418,13 @@ function clicked(event) {
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));
   else if (action === "confirm") update(confirm(state, state.at, id));
   else if (action === "dismiss") update(dismiss(state, state.at, id));
-  else if (action === "rent-normal") keepTyping({ ...state, marks: { flat: state.at, result: rentMarks(rentOf(openFlat()).check, state.rents?.[state.at]?.rents ?? null) } });
+  else if (action === "rent-normal") {
+    const came = id && state.at !== id; // from the start page after Search
+    if (came) see(id);
+    const { words, now } = rentVerdict(openFlat()); // without a check the flat's view says the verdict's one sentence
+    keepTyping({ ...state, marks: { flat: state.at, result: words ? rentMarks(now.check, state.rents?.[state.at]?.rents ?? null) : null } });
+    if (came) reveal(".marks", { block: "center" }); // the answer stands far down the flat's page
+  }
   else if (action?.startsWith("rent-")) rentDesk.press(action, $("rent-year"));
 }
 document.addEventListener("change", (event) => {

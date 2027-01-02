@@ -8,8 +8,9 @@ const GREETING = /^\s*(?:(?:Viele|Beste|Liebe|Herzliche|Freundliche|Mit (?:freun
 const NAME_ALONE = /^\s*(?:(?:Dr|Prof)\.\s+)*\p{Lu}[\p{L}.-]*(?:\s+\p{Lu}[\p{L}.-]*){0,2}\s*$/u;
 const WITH_AT = /\S*@\S*/g;
 // A phone number: it starts with + or 0 and has seven digits or more. ponytail: written with dots it is an area code or
-// a country code and three digits or more after the first dot, so "01.02.2027" stays a date.
-const PHONE = /(?<![\d.,])(?:(?:\+|0)\d(?:[ \t/()-]{0,2}\d){5,}|\+\d{1,3}(?:\.\d{1,5})?\.\d{3,}(?:\.\d+)*|0[1-9]\d{1,4}\.\d{3,}(?:\.\d+)*)/g;
+// a country code and three digits or more after the first dot, so "01.02.2027" stays a date. Between two digits stand up to
+// three of: a space (also a no-break one), / ( ) and a dash of any length, as in "030 - 123 45 67". "06/2027 – 12/2027" is a date.
+const PHONE = /(?<![\d.,])(?:(?!\d{1,2}\/(?:19|20)\d\d(?!\d))(?:\+|0)\d(?:(?:[^\S\n]|[/()\u2010-\u2015-]){0,3}\d){5,}|\+\d{1,3}(?:\.\d{1,5})?\.\d{3,}(?:\.\d+)*|0[1-9]\d{1,4}\.\d{3,}(?:\.\d+)*)/g;
 // A name inside a sentence, after one of the six words (D-086). Code cannot find a name that stands without one.
 const NAMED = /(?<!\p{L})(Herrn?|Frau|Familie|Mrs|Mr|Ms)(?!\p{L})\.?(?:\s+(?:Dr|Prof)\.)*\s+\p{Lu}[\p{L}-]*(?:\s+\p{Lu}[\p{L}-]*)?/gu;
 

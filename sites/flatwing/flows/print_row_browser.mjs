@@ -37,7 +37,8 @@ const ROWS = (long) => Promise.all([import("/agents/page_link.js"), import("/js/
   const picture = () => new ImageData(new Uint8ClampedArray(60 * 90 * 4).fill(200), 60, 90);
   const result = (more) => ({ facts: { address: "Wiener Straße 12, 10999 Berlin" }, unsure: {}, streets: [], plan: null, why: null, text: "x", ...more });
   let state = rows.fileRow(page.get(), long, result({ pictures: [picture(), picture(), picture()] }));
-  state = rows.fileRow(state, "grundriss.pdf", result({ pictures: [picture()] }));
+  // another house, so that the page does not ask whether the two files are one flat
+  state = rows.fileRow(state, "grundriss.pdf", result({ facts: { address: "Ohlauer Straße 3, 10999 Berlin" }, pictures: [picture()] }));
   page.update(state);
 });
 const LOOK = () => {
@@ -59,7 +60,7 @@ test("BH-385 the row at 390 px: a long name ends with dots, the answers are plai
   assert.ok(long.row.right <= 390.5 && long.row.left >= 0, "the row stays inside the screen");
   assert.ok(long.name.cut && long.name.overflow === "ellipsis", "the long name is cut with dots");
   assert.ok(long.name.height < 30, "on one line: " + long.name.height);
-  for (const [row, texts] of [[long, ["None of these"]], [one, ["Yes", "No"]]]) {
+  for (const [row, texts] of [[long, ["None of these", "Let AI look at these pictures"]], [one, ["Yes", "No"]]]) {
     assert.deepEqual(row.picks.map((b) => b.text), texts);
     for (const b of row.picks) {
       assert.ok(b.height >= 43.5 && b.height <= 46, b.text + " is " + Math.round(b.height) + " px high");
@@ -94,9 +95,17 @@ test("BH-380 the full path at 390 px: the portal print in, its row, Search, and 
   await page.send("DOM.setFileInputFiles", { nodeId, files: [PRINT] });
   const row = () => document.querySelector("#land .row .found")?.textContent ?? "";
   await page.until(() => /found|could not|cannot|Add/i.test(document.querySelector("#land .row .found")?.textContent ?? ""), 90_000);
-  assert.equal(await page.run(row), "Address and floor plan found", "the row of the print");
+  // The stand-in for the model gives no answer here, and the row says so after its own words.
+  assert.match(await page.run(row), /^Address and floor plan found(?: The AI model did not answer, so the listing is read in your browser\.)?$/, "the row of the print");
   await page.press("#go");
   await page.until(() => Boolean(document.querySelector('[data-action="see-flat"]')), 30_000);
+  // After Search the next step is in view, and it is the one amber action (checkpoint 3).
+  const next = await page.run(() => {
+    const box = document.querySelector('[data-action="see-flat"]').getBoundingClientRect();
+    return { top: box.top, bottom: box.bottom, high: innerHeight, quiet: document.querySelector("#go").classList.contains("q") };
+  });
+  assert.ok(next.top >= 0 && next.bottom <= next.high, "See this flat is in view: " + JSON.stringify(next));
+  assert.ok(next.quiet, "Search is quiet beside it");
   await page.press('[data-action="see-flat"]');
   await page.until(() => Boolean(document.querySelector("#pages .page")), 15_000);
   const seen = await page.run(() => import("/agents/page_link.js").then(({ page }) => {

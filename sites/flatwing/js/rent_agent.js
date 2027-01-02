@@ -5,7 +5,7 @@ import { exceptions, outOfScope, rentCheck, whatChanged } from "./rent.js";
 import { AGES_SOURCE, blockAges, builtOf, PLACES_SOURCE, TOO_SLOW, UNREACHED, wohnlageOf } from "./rent_sources.js";
 import { LABELS } from "./ladder.js";
 import { isBuiltYear, isRentFact } from "./rent_questions.js";
-import { thisFlat } from "./read_input.js";
+import { readyDate, thisFlat } from "./read_input.js";
 import { day } from "./ui/views/html.js";
 import { MIETSPIEGEL } from "../data/baked/mietspiegel2026.js";
 import { SAMPLE_RENT } from "../data/baked/sample_rent.js";
@@ -53,22 +53,27 @@ function yearsInParts(clause) {
 }
 
 /** The year built that the listing gives the house, when it names one and only one. Nobody has checked it. */
-export function listedYear(text) {
+export function listedYear(text, latest) {
   const lines = thisFlat(text ?? "").normalize("NFC").split("\n").map((line) => line.replaceAll("*", "").replace(/(?<![\p{L}])Bj\.?(?=\s*:?\s*\d{4})/giu, "Baujahr").replace(/^[\s•·–-]+/u, "").trim()).filter(Boolean);
   const found = lines.flatMap((line, i) => {
     const under = HEADING.test(lines[i - 1] ?? "") && WORK.test(lines[i - 1]);
     const [, only] = ONLY.exec(LABEL.test(line) ? `${line} ${lines[i + 1] ?? ""}` : line) ?? [];
     return only ? (under ? [] : [only]) : line.split(/[;•·|]|(?<=[.!?])\s+/u).flatMap((clause) => [yearIn(clause), ...(under ? [] : yearsInParts(clause))]);
   });
-  const years = new Set(found.map(Number).filter((n) => isBuiltYear(n)));
+  const years = new Set(found.map(Number).filter((n) => isBuiltYear(n, latest)));
   return years.size === 1 ? [...years][0] : undefined;
 }
 
 // Berliner Mietspiegel 2026, section 3 "Geltungsbereich", page 7: only flats "bis zum 31. Dezember 2024 bezugsfertig" (https://mietspiegel.berlin.de/wp-content/uploads/2026/05/mietspiegel2026.pdf, read 1 January 2027).
 const LAST_READY = 2024;
-/** The listing's year while no person has said one, else null. apart: no house of the city's block is of that year. late: the table does not cover it. */
+/** Without a year built, the year a new house is ready when that is after the table's end: of "Fertigstellung", "Erstbezug" or "Neubau", and of "Bezugsfrei ab" only beside "Neubau" (an old flat is free from a day too). */
+function readyYear(text) {
+  const words = thisFlat(text ?? ""), year = parseInt(readyDate(/Neubau/iu.test(words) ? words : words.replace(/Bezugsfrei/giu, "")), 10);
+  return year > LAST_READY ? year : undefined;
+}
+/** The listing's year while no person has said one, else null. apart: no house of the city's block is of that year. late: the table does not cover it, also for a year still to come. */
 export function listedBuilt(flat) {
-  const year = flat.got?.built ? undefined : listedYear(flat.text), { value, date } = cityOf(flat).ages ?? {}, block = value?.built;
+  const year = flat.got?.built ? undefined : listedYear(flat.text, 2100) ?? readyYear(flat.text), { value, date } = cityOf(flat).ages ?? {}, block = value?.built;
   if (!year) return null;
   const apart = Boolean(block) && !block.some(({ from, to }) => (from ?? 0) <= year && year <= (to ?? 9999));
   return { year, apart, late: year > LAST_READY };
